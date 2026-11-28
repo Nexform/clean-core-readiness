@@ -3,6 +3,14 @@
 All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Removed
+
+- The diagnostic programs of the test system (`probes/`: `Z_CCR_PROBE`, `ZCL_CCR_TEST_LEVELS`).
+  They are specific to one test system and are kept outside the repository; what they confirmed
+  is listed under "Open points" in `docs/guide.md`.
+
 ## [0.2.0] - 2026-11-27
 
 ### Added

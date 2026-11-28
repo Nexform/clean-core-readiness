@@ -104,7 +104,7 @@ A result with zero findings on classic code usually means nothing was checked, n
 
 ## Open points
 
-Confirmed on S/4HANA 2025 Private Edition with the probe program of this repository (`probes/z_ccr_probe.prog.abap`):
+Confirmed on S/4HANA 2025 Private Edition with a diagnostic program run on the test system:
 
 - [x] The ATC result has no field for the clean core level; it follows from check and message kind.
 - [x] SUSG keeps usage per procedure, with the repository object on every row, for classes, function groups and programs only.
