@@ -169,12 +169,12 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
       ORDER BY checked~object_type, checked~object_name
       INTO TABLE @DATA(pools).
 
-    SELECT FROM @objects AS checked INNER JOIN seometarel AS parent
-        ON parent~clsname = checked~object_name
-      FIELDS checked~object_type, checked~object_name, parent~refclsname
+    SELECT FROM @objects AS checked INNER JOIN seometarel AS metarel
+        ON metarel~clsname = checked~object_name
+      FIELDS checked~object_type, checked~object_name, metarel~refclsname
       WHERE checked~object_type = @class_type
-        AND parent~version      = @active_version
-        AND parent~reltype      = @inheritance
+        AND metarel~version     = @active_version
+        AND metarel~reltype     = @inheritance
       ORDER BY checked~object_type, checked~object_name
       INTO TABLE @DATA(superclasses).
 
