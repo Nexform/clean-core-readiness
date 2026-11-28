@@ -45,6 +45,8 @@ SUSG measures classes, function groups and programs. Every other object (CDS vie
 
 A behavior pool (the class of a RAP behavior definition) that did not run is proposed **Retire with BDEF**: it can only go together with its behavior definition.
 
+A class that did not run is *usage unknown*, not *not used*, when a related object ran: another behavior pool of the same behavior definition, or its superclass. SUSG records the class whose code ran, so a class can be in use without usage data of its own, for example the generated MPC_EXT class of an OData service, whose code is inherited. The columns *Related by* (`BDEF` or `SUPERCLASS`) and *Related object* name the reason.
+
 This rule is the proposal of this project, not an SAP rule. *Retire* marks a candidate; the owner of the code decides.
 
 ## Requirements
@@ -79,14 +81,14 @@ No ATC run yet? The two buttons at the top of the selection screen help: **How t
 
 ATC run, packages and usage data set are required; the report says so when one is missing.
 
-The ALV list shows one row per object: type, name, level, findings per level (B, C, D), usage state, executions, last use and proposal. Above the list: the ATC run, the period of the usage data and a note when that data is weak ground for retirement (less than a year, or local data of this system). Objects the system generated (TADIR generation flag set) are left out. Export the list with the ALV toolbar (Export, Spreadsheet).
+The ALV list shows one row per object: type, name, level, findings per level (B, C, D), usage state, executions, last use, proposal, and the related object when a class that did not run is usage unknown because of it. Above the list: the ATC run, the period of the usage data and a note when that data is weak ground for retirement (less than a year, or local data of this system). Objects the system generated (TADIR generation flag set) are left out. Export the list with the ALV toolbar (Export, Spreadsheet).
 
 How to run ATC with the clean core variant and how to read the result by hand: [Clean Core Readiness: a short guide](docs/guide.md).
 
 ## Limits
 
 - An ATC result does not list the objects it checked. The report takes the objects of the packages and object types you enter; they are the scope, and findings of objects outside them are left out. Enter the packages of the ATC run, or a part of them to assess that part.
-- *Retire* is proposed per object. Behavior pools are marked *Retire with BDEF*; other parts of a larger object (for example the classes of an OData service) are not recognized yet.
+- *Retire* is proposed per object. Behavior pools are marked *Retire with BDEF*, and a class whose superclass ran is never retired. References from other code (where-used) are not checked yet, nor whether an OData service as a whole is called.
 - Local usage data of a development system says little about production. Use usage data imported from production, covering a full business year.
 - Exempted ATC findings: the test system had none, so it is not confirmed whether they are left out.
 - The three checks other than "Usage of APIs" are read from their message catalogs; on the test system they had findings only on a test object.

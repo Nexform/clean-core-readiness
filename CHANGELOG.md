@@ -5,6 +5,16 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A class that did not run was proposed for retirement although a related object ran: a
+  behavior pool of a behavior definition that another pool serves ("Retire with BDEF"), and a
+  class whose superclass ran, for example the MPC_EXT class of a used OData service, whose code
+  is inherited. Such a class is now "usage unknown" and never retired; the new columns "Related
+  by" and "Related object" name the reason. `ZIF_CCR_ATC_READER~BEHAVIOR_POOLS` is replaced by
+  `RELATIONS` (behavior definition from `SEOCLASSDF`, superclass from `SEOMETAREL`), and
+  `ZIF_CCR_ASSESSOR~ASSESS` takes these relations.
+
 ### Removed
 
 - The diagnostic programs of the test system (`probes/`: `Z_CCR_PROBE`, `ZCL_CCR_TEST_LEVELS`).

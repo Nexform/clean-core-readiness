@@ -2,7 +2,8 @@
 "! Adapter of ZIF_CCR_ATC_READER. Runs come from the result header table SATC_AC_RESULTH,
 "! findings from CL_SATC_API_FACTORY, their attributes from CL_SATC_API_MAPPINGS, titles of
 "! checks and messages from CL_SATC_CI_CHECK_DIRECTORY, objects from TADIR, class categories
-"! from SEOCLASSDF - as confirmed on S/4HANA 2025 (Z_CCR_PROBE and SE24). Keeps the findings
+"! and behavior definitions from SEOCLASSDF, superclasses from SEOMETAREL - as confirmed on
+"! S/4HANA 2025 (Z_CCR_PROBE and SE24). Keeps the findings
 "! of the run it read last, so the details of one object are read only when asked for.
 CLASS zcl_ccr_atc_reader DEFINITION
   PUBLIC
@@ -50,8 +51,11 @@ CLASS zcl_ccr_atc_reader DEFINITION
     CONSTANTS class_type TYPE zif_ccr_level_rules=>object_type VALUE 'CLAS'.
     "! Active version of a class in SEOCLASSDF
     CONSTANTS active_version TYPE seoclassdf-version VALUE '1'.
-    "! Category of a behavior pool in SEOCLASSDF: the BPCL classes of probe 1.4 have it
+    "! Category of a behavior pool in SEOCLASSDF: the BPCL classes of probe 1.4 have it; its
+    "! REFCLSNAME is the behavior definition (probe 1.6)
     CONSTANTS behavior_pool_category TYPE seoclassdf-category VALUE '06'.
+    "! Relation type of a superclass in SEOMETAREL (probe 1.6; 1 is an interface)
+    CONSTANTS inheritance TYPE seometarel-reltype VALUE '2'.
 
     "! Title of the check and text of the message, read once per check and message code.
     METHODS text_of
@@ -151,19 +155,40 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
   ENDMETHOD.
 
 
-  METHOD zif_ccr_atc_reader~behavior_pools.
+  METHOD zif_ccr_atc_reader~relations.
     IF objects IS INITIAL.
       RETURN.
     ENDIF.
 
     SELECT FROM @objects AS checked INNER JOIN seoclassdf AS class
         ON class~clsname = checked~object_name
-      FIELDS checked~object_type, checked~object_name
+      FIELDS checked~object_type, checked~object_name, class~refclsname
       WHERE checked~object_type = @class_type
         AND class~version       = @active_version
         AND class~category      = @behavior_pool_category
       ORDER BY checked~object_type, checked~object_name
-      INTO TABLE @result.
+      INTO TABLE @DATA(pools).
+
+    SELECT FROM @objects AS checked INNER JOIN seometarel AS parent
+        ON parent~clsname = checked~object_name
+      FIELDS checked~object_type, checked~object_name, parent~refclsname
+      WHERE checked~object_type = @class_type
+        AND parent~version      = @active_version
+        AND parent~reltype      = @inheritance
+      ORDER BY checked~object_type, checked~object_name
+      INTO TABLE @DATA(superclasses).
+
+    result = VALUE #( FOR pool IN pools
+                      ( object_type = pool-object_type
+                        object_name = pool-object_name
+                        relation    = zif_ccr_assessor=>relation-behavior_definition
+                        target_name = pool-refclsname ) ).
+    LOOP AT superclasses REFERENCE INTO DATA(superclass).
+      INSERT VALUE #( object_type = superclass->object_type
+                      object_name = superclass->object_name
+                      relation    = zif_ccr_assessor=>relation-superclass
+                      target_name = superclass->refclsname ) INTO TABLE result.
+    ENDLOOP.
   ENDMETHOD.
 
 

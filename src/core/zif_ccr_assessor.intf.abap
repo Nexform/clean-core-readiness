@@ -20,18 +20,35 @@ INTERFACE zif_ccr_assessor PUBLIC.
   "! One row per object that ran
   TYPES object_usages TYPE SORTED TABLE OF object_usage WITH UNIQUE KEY object_type object_name.
 
-  "! A custom object with its level, its usage and the proposal that follows from both
-  TYPES: BEGIN OF assessment,
+  "! How an object is tied to another one: one of the values of RELATION
+  TYPES relation_code TYPE c LENGTH 10.
+  "! An object tied to another one: a behavior pool to its behavior definition, a class to its
+  "! superclass
+  TYPES: BEGIN OF object_relation,
            object_type TYPE zif_ccr_level_rules=>object_type,
            object_name TYPE zif_ccr_level_rules=>object_name,
-           level       TYPE zif_ccr_level_rules=>clean_core_level,
-           findings_b  TYPE i,
-           findings_c  TYPE i,
-           findings_d  TYPE i,
-           usage_state TYPE usage_state_code,
-           executions  TYPE execution_count,
-           last_used   TYPE d,
-           proposal    TYPE proposal_code,
+           relation    TYPE relation_code,
+           target_name TYPE zif_ccr_level_rules=>object_name,
+         END OF object_relation.
+  "! Relations of the objects; an object can have several
+  TYPES object_relations TYPE SORTED TABLE OF object_relation WITH NON-UNIQUE KEY object_type object_name.
+
+  "! A custom object with its level, its usage and the proposal that follows from both
+  TYPES: BEGIN OF assessment,
+           object_type    TYPE zif_ccr_level_rules=>object_type,
+           object_name    TYPE zif_ccr_level_rules=>object_name,
+           level          TYPE zif_ccr_level_rules=>clean_core_level,
+           findings_b     TYPE i,
+           findings_c     TYPE i,
+           findings_d     TYPE i,
+           usage_state    TYPE usage_state_code,
+           executions     TYPE execution_count,
+           last_used      TYPE d,
+           proposal       TYPE proposal_code,
+           "! For a class that did not run but whose usage is unknown: the relation to the object
+           "! that ran, and that object - for a behavior pool its behavior definition
+           related_by     TYPE relation_code,
+           related_object TYPE zif_ccr_level_rules=>object_name,
          END OF assessment.
   "! One row per custom object
   TYPES assessments TYPE SORTED TABLE OF assessment WITH UNIQUE KEY object_type object_name.
@@ -55,6 +72,13 @@ INTERFACE zif_ccr_assessor PUBLIC.
                unknown  TYPE usage_state_code VALUE 'UNKNOWN',
              END OF usage_state.
 
+  "! BEHAVIOR_DEFINITION ties a behavior pool to its behavior definition; SUPERCLASS ties a
+  "! class to the class it inherits from.
+  CONSTANTS: BEGIN OF relation,
+               behavior_definition TYPE relation_code VALUE 'BDEF',
+               superclass          TYPE relation_code VALUE 'SUPERCLASS',
+             END OF relation.
+
   "! RETIRE marks a candidate: the owner of the object decides, nothing is deleted.
   "! RETIRE WITH BDEF is a behavior pool that did not run: it cannot go without its behavior
   "! definition, so the two are retired together or not at all.
@@ -71,15 +95,22 @@ INTERFACE zif_ccr_assessor PUBLIC.
   "! usage is unknown is never proposed for retirement. A behavior pool that did not run is
   "! proposed RETIRE WITH BDEF instead of RETIRE.
   "!
-  "! @parameter object_levels  | Custom objects with their clean core level
-  "! @parameter usages         | Usage of the objects that ran - other objects have no row
-  "! @parameter behavior_pools | Classes of OBJECT_LEVELS that are behavior pools
-  "! @parameter result         | The objects of OBJECT_LEVELS with usage and proposal
+  "! A class that did not run is not "not used" when a related object ran: SUSG records the
+  "! class whose code ran, so a class whose code is inherited, or a behavior pool whose
+  "! behavior definition another pool serves, can be in use without a row of its own. Its
+  "! usage is unknown, and the row names the relation and the related object.
+  "!
+  "! @parameter object_levels | Custom objects with their clean core level
+  "! @parameter usages        | Usage of the objects that ran - other objects have no row
+  "! @parameter relations     | Behavior definition of each behavior pool, superclass of each
+  "!                            class - a behavior pool is a class with a BEHAVIOR_DEFINITION
+  "!                            relation
+  "! @parameter result        | The objects of OBJECT_LEVELS with usage and proposal
   METHODS assess
-    IMPORTING object_levels  TYPE zif_ccr_classifier=>object_levels
-              usages         TYPE object_usages
-              behavior_pools TYPE zif_ccr_classifier=>object_keys OPTIONAL
-    RETURNING VALUE(result)  TYPE assessments.
+    IMPORTING object_levels TYPE zif_ccr_classifier=>object_levels
+              usages        TYPE object_usages
+              relations     TYPE object_relations OPTIONAL
+    RETURNING VALUE(result) TYPE assessments.
 
   "! Counts the assessed objects per level and usage state: how much custom code there is
   "! on each level, and how much of it is in use.

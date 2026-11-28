@@ -29,6 +29,33 @@ CLASS zcl_ccr_assessor DEFINITION
                 behavior_pool TYPE abap_bool
       RETURNING VALUE(result) TYPE zif_ccr_assessor=>proposal_code.
 
+    "! The first relation of an object whose other end ran; initial when there is none.
+    METHODS relation_that_ran
+      IMPORTING object_type   TYPE zif_ccr_level_rules=>object_type
+                object_name   TYPE zif_ccr_level_rules=>object_name
+                relations     TYPE zif_ccr_assessor=>object_relations
+                usages        TYPE zif_ccr_assessor=>object_usages
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relation.
+
+    "! Whether the superclass ran, or for a behavior pool another pool of its behavior definition.
+    METHODS other_end_ran
+      IMPORTING relation      TYPE zif_ccr_assessor=>object_relation
+                relations     TYPE zif_ccr_assessor=>object_relations
+                usages        TYPE zif_ccr_assessor=>object_usages
+      RETURNING VALUE(result) TYPE abap_bool.
+
+    METHODS other_pool_ran
+      IMPORTING pool          TYPE zif_ccr_assessor=>object_relation
+                relations     TYPE zif_ccr_assessor=>object_relations
+                usages        TYPE zif_ccr_assessor=>object_usages
+      RETURNING VALUE(result) TYPE abap_bool.
+
+    METHODS ran
+      IMPORTING object_type   TYPE zif_ccr_level_rules=>object_type
+                object_name   TYPE zif_ccr_level_rules=>object_name
+                usages        TYPE zif_ccr_assessor=>object_usages
+      RETURNING VALUE(result) TYPE abap_bool.
+
 ENDCLASS.
 
 
@@ -44,8 +71,21 @@ CLASS zcl_ccr_assessor IMPLEMENTATION.
       assessment-last_used   = usage-last_used.
       assessment-usage_state = usage_state_of( object_type = object_level->object_type
                                                executions  = usage-executions ).
-      DATA(behavior_pool) = xsdbool( line_exists( behavior_pools[ object_type = object_level->object_type
-                                                                  object_name = object_level->object_name ] ) ).
+      IF assessment-usage_state = zif_ccr_assessor=>usage_state-not_used.
+        DATA(related) = relation_that_ran( object_type = object_level->object_type
+                                           object_name = object_level->object_name
+                                           relations   = relations
+                                           usages      = usages ).
+        IF related IS NOT INITIAL.
+          assessment-usage_state    = zif_ccr_assessor=>usage_state-unknown.
+          assessment-related_by     = related-relation.
+          assessment-related_object = related-target_name.
+        ENDIF.
+      ENDIF.
+      DATA(behavior_pool) = xsdbool( line_exists(
+        relations[ object_type = object_level->object_type
+                   object_name = object_level->object_name
+                   relation    = zif_ccr_assessor=>relation-behavior_definition ] ) ).
       assessment-proposal    = proposal_for( level         = object_level->level
                                              usage_state   = assessment-usage_state
                                              behavior_pool = behavior_pool ).
@@ -89,6 +129,55 @@ CLASS zcl_ccr_assessor IMPLEMENTATION.
       WHEN OTHERS.
         result = zif_ccr_assessor=>usage_state-unknown.
     ENDCASE.
+  ENDMETHOD.
+
+
+  METHOD relation_that_ran.
+    LOOP AT relations REFERENCE INTO DATA(relation)
+         WHERE object_type = object_type AND object_name = object_name.
+      IF other_end_ran( relation  = relation->*
+                        relations = relations
+                        usages    = usages ).
+        result = relation->*.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD other_end_ran.
+    CASE relation-relation.
+      WHEN zif_ccr_assessor=>relation-superclass.
+        result = ran( object_type = measured_type-class
+                      object_name = relation-target_name
+                      usages      = usages ).
+      WHEN zif_ccr_assessor=>relation-behavior_definition.
+        result = other_pool_ran( pool      = relation
+                                 relations = relations
+                                 usages    = usages ).
+    ENDCASE.
+  ENDMETHOD.
+
+
+  METHOD other_pool_ran.
+    LOOP AT relations REFERENCE INTO DATA(other)
+         WHERE relation    = zif_ccr_assessor=>relation-behavior_definition
+           AND target_name = pool-target_name.
+      IF     other->object_name <> pool-object_name
+         AND ran( object_type = other->object_type
+                  object_name = other->object_name
+                  usages      = usages ).
+        result = abap_true.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD ran.
+    DATA(usage) = VALUE zif_ccr_assessor=>object_usage( usages[ object_type = object_type
+                                                                object_name = object_name ] OPTIONAL ).
+    result = xsdbool( usage-executions > 0 ).
   ENDMETHOD.
 
 
