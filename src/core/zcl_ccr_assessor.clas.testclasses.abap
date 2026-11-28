@@ -22,6 +22,10 @@ CLASS ltc_assessor DEFINITION FINAL FOR TESTING
     METHODS when_used_then_usage_shown FOR TESTING.
     METHODS when_pool_not_used_then_bdef FOR TESTING.
     METHODS when_pool_used_then_level FOR TESTING.
+    METHODS when_other_pool_ran_unknown FOR TESTING.
+    METHODS when_no_pool_ran_then_bdef FOR TESTING.
+    METHODS when_superclass_ran_unknown FOR TESTING.
+    METHODS when_superclass_idle_retire FOR TESTING.
     METHODS when_summarized_then_counted FOR TESTING.
     METHODS when_no_object_then_four_lines FOR TESTING.
 
@@ -30,6 +34,18 @@ CLASS ltc_assessor DEFINITION FINAL FOR TESTING
       IMPORTING level         TYPE zif_ccr_level_rules=>clean_core_level
                 executions    TYPE zif_ccr_assessor=>execution_count
       RETURNING VALUE(result) TYPE zif_ccr_assessor=>assessment.
+
+    "! Assesses two behavior pools of one behavior definition, ZBP_IDLE that did not run and
+    "! ZBP_OTHER, and hands back the row of ZBP_IDLE.
+    METHODS idle_pool_assessment
+      IMPORTING other_executions TYPE zif_ccr_assessor=>execution_count
+      RETURNING VALUE(result)    TYPE zif_ccr_assessor=>assessment.
+
+    "! Assesses ZCL_SUB that did not run and its superclass ZCL_SUPER, and hands back the row
+    "! of ZCL_SUB.
+    METHODS subclass_assessment
+      IMPORTING superclass_executions TYPE zif_ccr_assessor=>execution_count
+      RETURNING VALUE(result)         TYPE zif_ccr_assessor=>assessment.
 
 ENDCLASS.
 
@@ -159,12 +175,15 @@ CLASS ltc_assessor IMPLEMENTATION.
                       object_name = 'ZBP_ANY_BEHAVIOR'
                       executions  = executions
                       last_used   = '20261125' ) ) ).
-    DATA(behavior_pools) = VALUE zif_ccr_classifier=>object_keys( ( object_type = 'CLAS'
-                                                                    object_name = 'ZBP_ANY_BEHAVIOR' ) ).
+    DATA(relations) = VALUE zif_ccr_assessor=>object_relations(
+      ( object_type = 'CLAS'
+        object_name = 'ZBP_ANY_BEHAVIOR'
+        relation    = zif_ccr_assessor=>relation-behavior_definition
+        target_name = 'ZI_ANY_BEHAVIOR' ) ).
 
-    DATA(assessments) = cut->assess( object_levels  = object_levels
-                                     usages         = usages
-                                     behavior_pools = behavior_pools ).
+    DATA(assessments) = cut->assess( object_levels = object_levels
+                                     usages        = usages
+                                     relations     = relations ).
 
     result = assessments[ object_type = 'CLAS'
                           object_name = 'ZBP_ANY_BEHAVIOR' ].
@@ -193,6 +212,120 @@ CLASS ltc_assessor IMPLEMENTATION.
                                         exp = zif_ccr_assessor=>proposal-remediate
                                         msg = `A behavior pool that ran follows its level like any class` ).
   ENDMETHOD.
+
+  METHOD idle_pool_assessment.
+    DATA(object_levels) = VALUE zif_ccr_classifier=>object_levels(
+      ( object_type = 'CLAS' object_name = 'ZBP_IDLE'  level = zif_ccr_level_rules=>level-a )
+      ( object_type = 'CLAS' object_name = 'ZBP_OTHER' level = zif_ccr_level_rules=>level-a ) ).
+    DATA(usages) = COND zif_ccr_assessor=>object_usages(
+      WHEN other_executions > 0
+      THEN VALUE #( ( object_type = 'CLAS'
+                      object_name = 'ZBP_OTHER'
+                      executions  = other_executions
+                      last_used   = '20261126' ) ) ).
+    DATA(relations) = VALUE zif_ccr_assessor=>object_relations(
+      relation    = zif_ccr_assessor=>relation-behavior_definition
+      target_name = 'ZI_ROOT'
+      ( object_type = 'CLAS' object_name = 'ZBP_IDLE' )
+      ( object_type = 'CLAS' object_name = 'ZBP_OTHER' ) ).
+
+    DATA(assessments) = cut->assess( object_levels = object_levels
+                                     usages        = usages
+                                     relations     = relations ).
+
+    result = assessments[ object_type = 'CLAS'
+                          object_name = 'ZBP_IDLE' ].
+  ENDMETHOD.
+
+
+  METHOD subclass_assessment.
+    DATA(object_levels) = VALUE zif_ccr_classifier=>object_levels(
+      ( object_type = 'CLAS' object_name = 'ZCL_SUB'   level = zif_ccr_level_rules=>level-a )
+      ( object_type = 'CLAS' object_name = 'ZCL_SUPER' level = zif_ccr_level_rules=>level-a ) ).
+    DATA(usages) = COND zif_ccr_assessor=>object_usages(
+      WHEN superclass_executions > 0
+      THEN VALUE #( ( object_type = 'CLAS'
+                      object_name = 'ZCL_SUPER'
+                      executions  = superclass_executions
+                      last_used   = '20261117' ) ) ).
+    DATA(relations) = VALUE zif_ccr_assessor=>object_relations(
+      ( object_type = 'CLAS'
+        object_name = 'ZCL_SUB'
+        relation    = zif_ccr_assessor=>relation-superclass
+        target_name = 'ZCL_SUPER' ) ).
+
+    DATA(assessments) = cut->assess( object_levels = object_levels
+                                     usages        = usages
+                                     relations     = relations ).
+
+    result = assessments[ object_type = 'CLAS'
+                          object_name = 'ZCL_SUB' ].
+  ENDMETHOD.
+
+
+  METHOD when_other_pool_ran_unknown.
+    " ACT
+    DATA(assessment) = idle_pool_assessment( 4893 ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-unknown
+                                        msg = `Another pool of the behavior definition ran: it is in use` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-proposal
+                                        exp = zif_ccr_assessor=>proposal-keep
+                                        msg = `A pool of a behavior definition in use is not retired` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-related_by
+                                        exp = zif_ccr_assessor=>relation-behavior_definition
+                                        msg = `The row says why the usage is unknown` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-related_object
+                                        exp = CONV zif_ccr_level_rules=>object_name( 'ZI_ROOT' )
+                                        msg = `The row names the behavior definition` ).
+  ENDMETHOD.
+
+
+  METHOD when_no_pool_ran_then_bdef.
+    " ACT
+    DATA(assessment) = idle_pool_assessment( 0 ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-not_used
+                                        msg = `No pool of the behavior definition ran` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-proposal
+                                        exp = zif_ccr_assessor=>proposal-retire_with_bdef
+                                        msg = `The pool goes together with its behavior definition` ).
+    cl_abap_unit_assert=>assert_initial( act = assessment-related_by
+                                         msg = `Nothing related ran` ).
+  ENDMETHOD.
+
+
+  METHOD when_superclass_ran_unknown.
+    " ACT
+    DATA(assessment) = subclass_assessment( 1268 ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-unknown
+                                        msg = `Inherited code ran: the subclass may be in use` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-proposal
+                                        exp = zif_ccr_assessor=>proposal-keep
+                                        msg = `A class whose superclass ran is not retired` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-related_object
+                                        exp = CONV zif_ccr_level_rules=>object_name( 'ZCL_SUPER' )
+                                        msg = `The row names the superclass` ).
+  ENDMETHOD.
+
+
+  METHOD when_superclass_idle_retire.
+    " ACT
+    DATA(assessment) = subclass_assessment( 0 ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-proposal
+                                        exp = zif_ccr_assessor=>proposal-retire
+                                        msg = `Neither the class nor its superclass ran` ).
+  ENDMETHOD.
+
 
   METHOD when_summarized_then_counted.
     " ARRANGE

@@ -563,7 +563,9 @@ CLASS lcl_alv IMPLEMENTATION.
                                      ( name = 'EXECUTIONS'  text = TEXT-c08 )
                                      ( name = 'LAST_USED'   text = TEXT-c09 )
                                      ( name = 'PROPOSAL'    text = TEXT-c10 )
-                                     ( name = 'PACKAGE'     text = TEXT-c23 ) ) ).
+                                     ( name = 'PACKAGE'     text = TEXT-c23 )
+                                     ( name = 'RELATED_BY'     text = TEXT-c24 )
+                                     ( name = 'RELATED_OBJECT' text = TEXT-c25 ) ) ).
     TRY.
         alv->get_columns( )->set_column_position( columnname = 'PACKAGE'
                                                   position   = 3 ).
@@ -890,10 +892,10 @@ CLASS lcl_application IMPLEMENTATION.
                                                 objects  = objects ).
 
     " usage is read for every classified object: one missing here would count as not used
-    result = assessor->assess( object_levels  = object_levels
-                               usages         = usage_reader->usages( usage_id = usage_id
-                                                                      objects  = CORRESPONDING #( object_levels ) )
-                               behavior_pools = atc_reader->behavior_pools( objects ) ).
+    result = assessor->assess( object_levels = object_levels
+                               usages        = usage_reader->usages( usage_id = usage_id
+                                                                     objects  = CORRESPONDING #( object_levels ) )
+                               relations     = atc_reader->relations( objects ) ).
   ENDMETHOD.
 
 ENDCLASS.

@@ -86,6 +86,8 @@ Join usage and level per object, then apply one rule:
 
 This rule is the proposal of this project, not an SAP rule. Treat Retire as a candidate list: confirm with the owner before anything is deleted. Some objects cannot be retired alone: the behavior pool class of a RAP business object goes with its behavior definition, so the report proposes "Retire with BDEF" for a behavior pool that did not run (class category 06).
 
+SUSG records the class whose code ran. A class can therefore be in use without usage data of its own: a behavior pool whose behavior definition another pool serves, or a subclass whose code is inherited, such as the generated MPC_EXT class of an OData service. The report shows such a class as usage unknown, never retired, when another pool of the same behavior definition or its superclass ran; the columns "Related by" and "Related object" say which.
+
 ## Pitfalls
 
 A result with zero findings on classic code usually means nothing was checked, not that the code is clean.
@@ -110,7 +112,9 @@ Confirmed on S/4HANA 2025 Private Edition with a diagnostic program run on the t
 - [x] SUSG keeps usage per procedure, with the repository object on every row, for classes, function groups and programs only.
 - [x] An ATC result does not keep the list of objects it checked.
 - [x] The check classes of the four clean core checks, read from the variant through the Code Inspector API; all four use note, warning and error for B, C and D.
-- [x] Behavior pools have class category 06 in `SEOCLASSDF`.
+- [x] Behavior pools have class category 06 in `SEOCLASSDF`; their `REFCLSNAME` is the behavior definition. One behavior definition can have several pools.
+- [x] The superclass of a class is its `SEOMETAREL` row with relation type 2.
+- [x] SUSG records the class whose code ran: an inherited method counts for the superclass, so an MPC_EXT class without own code has no usage row while its service is called.
 
 Still marked verify:
 

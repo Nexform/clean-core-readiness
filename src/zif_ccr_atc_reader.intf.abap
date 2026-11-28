@@ -69,12 +69,13 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
               object_name   TYPE zif_ccr_level_rules=>object_name
     RETURNING VALUE(result) TYPE finding_detail_list.
 
-  "! Returns the classes of a list that are behavior pools of a RAP behavior definition.
+  "! The relations of the classes of a list: the behavior definition of each behavior pool,
+  "! the superclass of each class.
   "!
   "! @parameter objects | Objects of any type - only classes are looked at
-  "! @parameter result  | The behavior pools among them
-  METHODS behavior_pools
+  "! @parameter result  | Their relations; a behavior pool has a BEHAVIOR_DEFINITION relation
+  METHODS relations
     IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
-    RETURNING VALUE(result) TYPE zif_ccr_classifier=>object_keys.
+    RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
 
 ENDINTERFACE.
