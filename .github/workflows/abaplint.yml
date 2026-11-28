@@ -25,6 +25,6 @@ jobs:
         with:
           node-version: 22
       # abaplint.json is the On-Prem configuration of greltel/abap-llm-rulebook, unchanged.
-      # It checks /src only: the probe programs in /probes are diagnostics, not part of the tool.
+      # It checks /src, the tool itself.
       - name: Run abaplint (On-Prem rules, syntax of ABAP 7.58)
         run: npx --yes @abaplint/cli@2.120.107 abaplint.json

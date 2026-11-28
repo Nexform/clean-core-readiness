@@ -94,14 +94,14 @@ How to run ATC with the clean core variant and how to read the result by hand: [
 ## Design
 
 - The classification and the proposal are plain ABAP behind interfaces, covered by ABAP Unit (package `Z_CCR_CORE`). The unit tests also run off-stack in GitHub Actions, on every pull request.
-- ATC and SUSG are reached through two reader interfaces with one adapter each (`ZCL_CCR_ATC_READER`, `ZCL_CCR_USAGE_READER`), so the SAP internals stay in two classes. Every SAP table and API they use was first confirmed on a system with the probe program in [`probes/`](probes).
+- ATC and SUSG are reached through two reader interfaces with one adapter each (`ZCL_CCR_ATC_READER`, `ZCL_CCR_USAGE_READER`), so the SAP internals stay in two classes. Every SAP table and API they use was first confirmed on a test system with a diagnostic program (see [Open points](docs/guide.md#open-points) in the guide).
 - User interface: the classic report `Z_CCR_READINESS` with ALV.
 
 ## Roadmap
 
 | Step | State |
 |---|---|
-| Probe program that confirms the ATC and SUSG interfaces on a system | Done |
+| Confirm the ATC and SUSG interfaces on a test system | Done |
 | Core logic with unit tests | Done |
 | ATC reader | Done |
 | SUSG reader | Done |
@@ -113,7 +113,7 @@ How to run ATC with the clean core variant and how to read the result by hand: [
 
 ## Contributing
 
-Issues and pull requests are welcome. Results of the probe program from other releases are especially useful.
+Issues and pull requests are welcome. Reports from other releases (which ATC and SUSG objects exist there and how they behave) are especially useful.
 
 ## License
 
