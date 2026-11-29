@@ -73,10 +73,12 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
               object_name   TYPE zif_ccr_level_rules=>object_name
     RETURNING VALUE(result) TYPE finding_detail_list.
 
-  "! The relations of the classes of a list: the behavior definition of each behavior pool,
-  "! the superclass of each class, the AMDP marker interface of each AMDP class.
+  "! The relations of the objects of a list: the behavior definition of each behavior pool,
+  "! the superclass of each class, the AMDP marker interface of each AMDP class, the
+  "! enhancement implementation of each BAdI implementation class, the table or view of each
+  "! function group that is a maintenance dialog.
   "!
-  "! @parameter objects | Objects of any type - only classes are looked at
+  "! @parameter objects | Objects of any type - only classes and function groups are looked at
   "! @parameter result  | Their relations; a behavior pool has a BEHAVIOR_DEFINITION relation
   METHODS relations
     IMPORTING objects       TYPE zif_ccr_classifier=>object_keys

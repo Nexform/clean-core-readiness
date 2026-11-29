@@ -14,6 +14,12 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
+- Function groups of table maintenance dialogs (`TVDIR-AREA`) were proposed for retirement:
+  a dialog runs only when someone maintains its table, often once or in another system, and
+  `SM30` calls it dynamically. Such a function group is now "usage unknown", Related by
+  `MAINTAINS` and the table or view. A BAdI implementation class (`ENHOBJ`) that did not run
+  is proposed "Retire with ENHO": it goes with its enhancement implementation, and it is
+  "usage unknown" when another class of the same enhancement implementation ran.
 - Objects that other code still needs were proposed for retirement. Before an object that did
   not run is proposed Retire, the report now reads the code that refers to it: the where-used
   index for classes (`WBCROSSGT`), the callers of the function modules of a function group and

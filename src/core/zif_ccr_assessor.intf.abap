@@ -78,34 +78,42 @@ INTERFACE zif_ccr_assessor PUBLIC.
 
   "! BEHAVIOR_DEFINITION ties a behavior pool to its behavior definition; SUPERCLASS ties a
   "! class to the class it inherits from; AMDP marks a class with database procedures, which
-  "! the usage data does not show; REFERRER ties an object to other code that refers to it.
+  "! the usage data does not show; REFERRER ties an object to other code that refers to it;
+  "! MAINTENANCE ties the function group of a maintenance dialog to its table or view;
+  "! ENHANCEMENT ties a BAdI implementation class to its enhancement implementation.
   CONSTANTS: BEGIN OF relation,
                behavior_definition TYPE relation_code VALUE 'BDEF',
                superclass          TYPE relation_code VALUE 'SUPERCLASS',
                amdp                TYPE relation_code VALUE 'AMDP',
                referrer            TYPE relation_code VALUE 'REFERRER',
+               maintenance         TYPE relation_code VALUE 'MAINTAINS',
+               enhancement         TYPE relation_code VALUE 'ENHO',
              END OF relation.
 
   "! RETIRE marks a candidate: the owner of the object decides, nothing is deleted.
   "! RETIRE WITH BDEF is a behavior pool that did not run: it cannot go without its behavior
-  "! definition, so the two are retired together or not at all.
+  "! definition, so the two are retired together or not at all. RETIRE WITH ENHO is the same
+  "! for a BAdI implementation class and its enhancement implementation.
   CONSTANTS: BEGIN OF proposal,
                keep             TYPE proposal_code VALUE 'KEEP',
                remediate        TYPE proposal_code VALUE 'REMEDIATE',
                remediate_first  TYPE proposal_code VALUE 'REMEDIATE FIRST',
                retire           TYPE proposal_code VALUE 'RETIRE',
                retire_with_bdef TYPE proposal_code VALUE 'RETIRE WITH BDEF',
+               retire_with_enho TYPE proposal_code VALUE 'RETIRE WITH ENHO',
              END OF proposal.
 
   "! Proposes for every object: RETIRE when it can be measured and did not run; otherwise
   "! KEEP at level A or B, REMEDIATE at level C, REMEDIATE FIRST at level D. An object whose
   "! usage is unknown is never proposed for retirement. A behavior pool that did not run is
-  "! proposed RETIRE WITH BDEF instead of RETIRE.
+  "! proposed RETIRE WITH BDEF instead of RETIRE, a BAdI implementation class RETIRE WITH ENHO.
   "!
   "! An object that did not run is not "not used" when a related object keeps it: SUSG records
   "! the class whose code ran, so a class whose code is inherited, or a behavior pool whose
   "! behavior definition another pool serves, can be in use without a row of its own; SUSG does
-  "! not show database procedures (AMDP); and code that refers to the object may run. Its usage
+  "! not show database procedures (AMDP); a maintenance dialog runs only when someone maintains
+  "! its table, often once and in another system; another class of the same enhancement
+  "! implementation may run; and code that refers to the object may run. Its usage
   "! is unknown, and the row names the relation and the related object. A referrer keeps the
   "! object when it ran, when its usage cannot be measured or its type is not known, or when it
   "! is one of the assessed objects and is kept itself. When only referrers that did not run
@@ -115,7 +123,8 @@ INTERFACE zif_ccr_assessor PUBLIC.
   "! @parameter usages        | Usage of the objects that ran, also of referrers that are not
   "!                            assessed - other objects have no row
   "! @parameter relations     | Behavior definition of each behavior pool, superclass of each
-  "!                            class, AMDP classes, referrers - a behavior pool is a class with
+  "!                            class, AMDP classes, referrers, the table of a maintenance dialog,
+  "!                            the enhancement of a BAdI class - a behavior pool is a class with
   "!                            a BEHAVIOR_DEFINITION relation
   "! @parameter result        | The objects of OBJECT_LEVELS with usage and proposal
   METHODS assess

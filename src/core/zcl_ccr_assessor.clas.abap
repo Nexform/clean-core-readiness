@@ -55,7 +55,13 @@ CLASS zcl_ccr_assessor DEFINITION
     METHODS proposal_for
       IMPORTING level         TYPE zif_ccr_level_rules=>clean_core_level
                 usage_state   TYPE zif_ccr_assessor=>usage_state_code
-                behavior_pool TYPE abap_bool
+                retire_with   TYPE zif_ccr_assessor=>proposal_code
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>proposal_code.
+
+    "! RETIRE, or for an object that goes only with a larger one RETIRE WITH BDEF or ENHO.
+    METHODS retire_proposal_of
+      IMPORTING assessment    TYPE zif_ccr_assessor=>assessment
+                relations     TYPE zif_ccr_assessor=>object_relations
       RETURNING VALUE(result) TYPE zif_ccr_assessor=>proposal_code.
 
     "! The first relation of an object that keeps it; initial when there is none.
@@ -67,16 +73,18 @@ CLASS zcl_ccr_assessor DEFINITION
       RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relation.
 
     "! Whether a relation keeps an object that did not run: the superclass ran, another pool of
-    "! the behavior definition ran, the class is an AMDP class, or a referrer ran or cannot be
-    "! judged.
+    "! the behavior definition or another class of the enhancement ran, the class is an AMDP
+    "! class, the function group is a maintenance dialog, or a referrer ran or cannot be judged.
     METHODS keeps
       IMPORTING relation      TYPE zif_ccr_assessor=>object_relation
                 relations     TYPE zif_ccr_assessor=>object_relations
                 usages        TYPE zif_ccr_assessor=>object_usages
       RETURNING VALUE(result) TYPE abap_bool.
 
-    METHODS other_pool_ran
-      IMPORTING pool          TYPE zif_ccr_assessor=>object_relation
+    "! Whether another object with the same relation to the same target ran: another pool of a
+    "! behavior definition, another class of an enhancement implementation.
+    METHODS other_member_ran
+      IMPORTING member        TYPE zif_ccr_assessor=>object_relation
                 relations     TYPE zif_ccr_assessor=>object_relations
                 usages        TYPE zif_ccr_assessor=>object_usages
       RETURNING VALUE(result) TYPE abap_bool.
@@ -175,13 +183,10 @@ CLASS zcl_ccr_assessor IMPLEMENTATION.
         assessment->related_by     = referrer-relation.
         assessment->related_object = referrer-target_name.
       ENDIF.
-      DATA(behavior_pool) = xsdbool( line_exists(
-        relations[ object_type = assessment->object_type
-                   object_name = assessment->object_name
-                   relation    = zif_ccr_assessor=>relation-behavior_definition ] ) ).
-      assessment->proposal = proposal_for( level         = assessment->level
-                                           usage_state   = assessment->usage_state
-                                           behavior_pool = behavior_pool ).
+      assessment->proposal = proposal_for( level       = assessment->level
+                                           usage_state = assessment->usage_state
+                                           retire_with = retire_proposal_of( assessment = assessment->*
+                                                                             relations  = relations ) ).
     ENDLOOP.
   ENDMETHOD.
 
@@ -247,12 +252,13 @@ CLASS zcl_ccr_assessor IMPLEMENTATION.
         result = ran( object_type = measured_type-class
                       object_name = relation-target_name
                       usages      = usages ).
-      WHEN zif_ccr_assessor=>relation-behavior_definition.
-        result = other_pool_ran( pool      = relation
-                                 relations = relations
-                                 usages    = usages ).
-      WHEN zif_ccr_assessor=>relation-amdp.
-        " database procedures run without a usage row
+      WHEN zif_ccr_assessor=>relation-behavior_definition OR zif_ccr_assessor=>relation-enhancement.
+        result = other_member_ran( member    = relation
+                                   relations = relations
+                                   usages    = usages ).
+      WHEN zif_ccr_assessor=>relation-amdp OR zif_ccr_assessor=>relation-maintenance.
+        " database procedures run without a usage row; a maintenance dialog runs when someone
+        " maintains its table, which may be once, at go-live, or in another system
         result = abap_true.
       WHEN zif_ccr_assessor=>relation-referrer.
         result = xsdbool( is_measured( relation-target_type ) = abap_false
@@ -263,11 +269,11 @@ CLASS zcl_ccr_assessor IMPLEMENTATION.
   ENDMETHOD.
 
 
-  METHOD other_pool_ran.
+  METHOD other_member_ran.
     LOOP AT relations REFERENCE INTO DATA(other)
-         WHERE relation    = zif_ccr_assessor=>relation-behavior_definition
-           AND target_name = pool-target_name.
-      IF     other->object_name <> pool-object_name
+         WHERE relation    = member-relation
+           AND target_name = member-target_name.
+      IF     other->object_name <> member-object_name
          AND ran( object_type = other->object_type
                   object_name = other->object_name
                   usages      = usages ).
@@ -285,11 +291,24 @@ CLASS zcl_ccr_assessor IMPLEMENTATION.
   ENDMETHOD.
 
 
+  METHOD retire_proposal_of.
+    IF line_exists( relations[ object_type = assessment-object_type
+                               object_name = assessment-object_name
+                               relation    = zif_ccr_assessor=>relation-behavior_definition ] ).
+      result = zif_ccr_assessor=>proposal-retire_with_bdef.
+    ELSEIF line_exists( relations[ object_type = assessment-object_type
+                                   object_name = assessment-object_name
+                                   relation    = zif_ccr_assessor=>relation-enhancement ] ).
+      result = zif_ccr_assessor=>proposal-retire_with_enho.
+    ELSE.
+      result = zif_ccr_assessor=>proposal-retire.
+    ENDIF.
+  ENDMETHOD.
+
+
   METHOD proposal_for.
     IF usage_state = zif_ccr_assessor=>usage_state-not_used.
-      result = COND #( WHEN behavior_pool = abap_true
-                       THEN zif_ccr_assessor=>proposal-retire_with_bdef
-                       ELSE zif_ccr_assessor=>proposal-retire ).
+      result = retire_with.
       RETURN.
     ENDIF.
 
