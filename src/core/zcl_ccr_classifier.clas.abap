@@ -50,9 +50,13 @@ CLASS zcl_ccr_classifier IMPLEMENTATION.
                         object_name = finding->object_name
                         level       = zif_ccr_level_rules=>level-a ) INTO TABLE result.
       ENDIF.
+      DATA(object) = REF #( result[ object_type = finding->object_type
+                                    object_name = finding->object_name ] ).
       count_finding( level  = rules->level_of( finding->* )
-                     object = REF #( result[ object_type = finding->object_type
-                                             object_name = finding->object_name ] ) ).
+                     object = object ).
+      IF rules->breaks_at_upgrade( finding->* ) = abap_true.
+        object->findings_upgrade += 1.
+      ENDIF.
     ENDLOOP.
   ENDMETHOD.
 

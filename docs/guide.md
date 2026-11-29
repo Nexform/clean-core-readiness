@@ -61,6 +61,8 @@ You derive the level from the message kind of the clean core findings; the resul
 4. Take the worst kind per object: error gives D, warning gives C, note gives B.
 5. An object that was checked and has no clean core finding is A. The result does not list the checked objects, so take them from the packages of the run, without the objects the system generated (TADIR generation flag X or T).
 
+Findings with the codes `DFUNC`, `DFUNCPA`, `DMETH`, `DMETHPA` and `DTYPE` use an SAP object that SAP deletes in an upgrade; they break the custom object at the next upgrade, whatever its level. ATC reports them only when the changelog of SAP objects is loaded (SAP Note 3758771, Simplification Database); the report counts them in the column "Upgrade findings", flags them in the popup, and says in the header whether a changelog is loaded.
+
 Each finding of "Usage of APIs" names the SAP object it uses (attributes `REF_OBJ_TYPE`, `REF_OBJ_NAME`, `REF_PACKAGE`) and, for codes ending in `_SUC`, its successor (`ADD_INFO`). That is where remediation starts.
 
 Two totals describe the system: the number of objects per level, and the same count for objects in use. The second one is the number that matters for planning.
@@ -120,7 +122,8 @@ Confirmed on S/4HANA 2025 Private Edition with a diagnostic program run on the t
 - [x] The superclass of a class is its `SEOMETAREL` row with relation type 2.
 - [x] SUSG records the class whose code ran: an inherited method counts for the superclass, so an MPC_EXT class without own code has no usage row while its service is called.
 - [x] Where-used for retirement: `WBCROSSGT` holds classes, interfaces and CDS entities, and a component of a class never shows without a row for the class itself; function modules and programs are only in `CROSS`. The include of a referrer belongs to the object named before the `=` padding (class, interface, behavior definition `…BD`) or to its main program in `D010INC` (`[/ns/]SAPL<group>` for a function group). `…FT` includes are test frames of SE37 without a TADIR entry. AMDP classes have no SUSG rows.
-- [x] `TVDIR-AREA` is the function group of the maintenance dialog of a table or view (SE16 on the test system: 12 dialogs, among them all seven function groups without any reference).
+- [x] `TVDIR-AREA` is the function group of the maintenance dialog of a table or view; the generator also creates `TABLEFRAME_<function group>` (SE16 on the test system: 12 dialogs, all of them used; the seven function groups without any reference are other function groups, without `TABLEFRAME`).
+- [x] The changelog of SAP objects is in `SYCM_CHLG_HEADER` (release and patch level from and to); without it, "Usage of APIs" reports no deleted SAP object (codes `DFUNC`, `DFUNCPA`, `DMETH`, `DMETHPA`, `DTYPE`). The test system has none loaded.
 - [x] The system a run checked: `SATC_AC_SYS-SYSTEM_ID` of the run's system context (`SATC_AC_RESULTH-SYSTEM_IX`); the object provider of the run (`SATC_AC_RESULTH-DATA_SOURCE_ID`) is empty for objects of this system. `IS_CENTRAL_RUN` only makes a result visible to everybody.
 
 Still marked verify:

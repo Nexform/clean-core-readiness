@@ -34,6 +34,14 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
          END OF finding_detail.
   TYPES finding_detail_list TYPE STANDARD TABLE OF finding_detail WITH EMPTY KEY.
   TYPES object_type_range TYPE RANGE OF trobjtype.
+  "! A changelog of SAP objects loaded in the system: the upgrade it describes
+  TYPES: BEGIN OF changelog,
+           release_from     TYPE sycm_chlg_header-release_from,
+           patch_level_from TYPE sycm_chlg_header-patch_level_from,
+           release_to       TYPE sycm_chlg_header-release_to,
+           patch_level_to   TYPE sycm_chlg_header-patch_level_to,
+         END OF changelog.
+  TYPES changelog_list TYPE STANDARD TABLE OF changelog WITH EMPTY KEY.
 
   "! The complete runs of a check variant, to choose the run to assess. A run without a system
   "! context has an empty CHECKED_SYSTEM.
@@ -83,6 +91,13 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
   METHODS relations
     IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
     RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
+
+  "! The changelogs of SAP objects loaded in the system. Without one, ATC reports no finding
+  "! for SAP objects that an upgrade deletes (codes DFUNC, DMETH, DTYPE ...).
+  "!
+  "! @parameter result | The loaded changelogs, the one for the newest target release first
+  METHODS changelogs
+    RETURNING VALUE(result) TYPE changelog_list.
 
   "! Other code that refers to the objects of a list - meant for the objects proposed for
   "! retirement. For a class the where-used index (WBCROSSGT), for a function group the callers

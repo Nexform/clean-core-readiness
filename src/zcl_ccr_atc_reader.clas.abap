@@ -4,8 +4,9 @@
 "! CL_SATC_API_FACTORY, their attributes from CL_SATC_API_MAPPINGS, titles of checks and messages
 "! from CL_SATC_CI_CHECK_DIRECTORY, objects from TADIR, class categories and behavior definitions
 "! from SEOCLASSDF, superclasses from SEOMETAREL, maintenance dialogs from TVDIR, BAdI classes
-"! from ENHOBJ - as confirmed on S/4HANA 2025 (Z_CCR_PROBE, SE24, SE16). Keeps the findings of
-"! the run it read last, so the details of one object are read only when asked for.
+"! from ENHOBJ, changelogs from SYCM_CHLG_HEADER - as confirmed on S/4HANA 2025 (Z_CCR_PROBE,
+"! SE24, SE16). Keeps the findings of the run it read last, so the details of one object are read
+"! only when asked for.
 CLASS zcl_ccr_atc_reader DEFINITION
   PUBLIC
   FINAL
@@ -457,6 +458,15 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
                         relation    = zif_ccr_assessor=>relation-amdp
                         target_type = interface_type
                         target_name = amdp_marker ) ).
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_atc_reader~changelogs.
+    " the changelog is uploaded into the ATC system after note 3758771 (probes 1.5, 1.6)
+    SELECT FROM sycm_chlg_header
+      FIELDS release_from, patch_level_from, release_to, patch_level_to
+      ORDER BY release_to DESCENDING, patch_level_to DESCENDING, release_from, patch_level_from
+      INTO TABLE @result.
   ENDMETHOD.
 
 

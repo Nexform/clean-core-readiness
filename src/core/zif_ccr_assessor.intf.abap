@@ -37,22 +37,24 @@ INTERFACE zif_ccr_assessor PUBLIC.
 
   "! A custom object with its level, its usage and the proposal that follows from both
   TYPES: BEGIN OF assessment,
-           object_type    TYPE zif_ccr_level_rules=>object_type,
-           object_name    TYPE zif_ccr_level_rules=>object_name,
-           level          TYPE zif_ccr_level_rules=>clean_core_level,
-           findings_b     TYPE i,
-           findings_c     TYPE i,
-           findings_d     TYPE i,
-           usage_state    TYPE usage_state_code,
-           executions     TYPE execution_count,
-           last_used      TYPE d,
-           proposal       TYPE proposal_code,
+           object_type      TYPE zif_ccr_level_rules=>object_type,
+           object_name      TYPE zif_ccr_level_rules=>object_name,
+           level            TYPE zif_ccr_level_rules=>clean_core_level,
+           findings_b       TYPE i,
+           findings_c       TYPE i,
+           findings_d       TYPE i,
+           "! Findings that use an SAP object deleted in an upgrade (changelog of SAP objects)
+           findings_upgrade TYPE i,
+           usage_state      TYPE usage_state_code,
+           executions       TYPE execution_count,
+           last_used        TYPE d,
+           proposal         TYPE proposal_code,
            "! For an object that did not run but whose usage is unknown: the relation to the
            "! object that ran or cannot be judged, and that object - for a behavior pool its
            "! behavior definition. For an object proposed for retirement: code that refers to it
            "! and did not run either, to retire with it
-           related_by     TYPE relation_code,
-           related_object TYPE zif_ccr_level_rules=>object_name,
+           related_by       TYPE relation_code,
+           related_object   TYPE zif_ccr_level_rules=>object_name,
          END OF assessment.
   "! One row per custom object
   TYPES assessments TYPE SORTED TABLE OF assessment WITH UNIQUE KEY object_type object_name.

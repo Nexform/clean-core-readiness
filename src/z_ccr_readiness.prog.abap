@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.7 ()                \   #*
+*#      |       __)    /        Version: 1.8 ()                \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -61,6 +61,12 @@
 *& Description    : Parts of larger objects: maintenance dialogs are   *
 *&                  never "not used", BAdI implementation classes are  *
 *&                  retired with their enhancement implementation      *
+*& Author         : George Drakos                                      *
+*& Date           : 29/11/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
+*& Description    : Findings that break at upgrade: count in the list, *
+*&                  flag in the popup, loaded changelog in the header  *
 *& Author         : George Drakos                                      *
 *& Date           : 29/11/2026                                         *
 *& Change Request :                                                    *
@@ -180,7 +186,8 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
                 run         TYPE zif_ccr_atc_reader=>run
                 data_set    TYPE zif_ccr_usage_reader=>data_set
                 atc_reader  TYPE REF TO zif_ccr_atc_reader
-                objects     TYPE zif_ccr_classifier=>object_keys.
+                objects     TYPE zif_ccr_classifier=>object_keys
+                changelogs  TYPE zif_ccr_atc_reader=>changelog_list.
 
   PRIVATE SECTION.
     "! A row of the list: the assessment with the color of its level
@@ -200,6 +207,8 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
     TYPES level TYPE zif_ccr_level_rules=>clean_core_level.
     TYPES kind_text TYPE string.
     INCLUDE TYPE zif_ccr_atc_reader=>finding_detail.
+    "! The SAP object of the finding is deleted in an upgrade (changelog of SAP objects)
+    TYPES breaks_at_upgrade TYPE abap_bool.
     TYPES colors TYPE lvc_t_scol.
     TYPES END OF finding_row.
     TYPES finding_rows TYPE STANDARD TABLE OF finding_row WITH EMPTY KEY.
@@ -276,7 +285,13 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
       IMPORTING run           TYPE zif_ccr_atc_reader=>run
                 data_set      TYPE zif_ccr_usage_reader=>data_set
                 summary       TYPE zif_ccr_assessor=>summary
+                changelogs    TYPE zif_ccr_atc_reader=>changelog_list
       RETURNING VALUE(result) TYPE REF TO cl_salv_form_layout_grid.
+
+    "! "2023 SP 0000 - 2025 SP 0001" for the newest changelog, or a note that none is loaded
+    METHODS changelog_text
+      IMPORTING changelogs    TYPE zif_ccr_atc_reader=>changelog_list
+      RETURNING VALUE(result) TYPE string.
 
     "! Writes the summary below the other lines of the header: one line per level and a total
     "! line. A grid nested in the header shows only one cell per row, so each line is one text.
@@ -577,9 +592,10 @@ CLASS lcl_alv IMPLEMENTATION.
                                 CHANGING  t_table      = rows ).
         prepare_list( alv ).
         SET HANDLER on_double_click on_object_click FOR alv->get_event( ).
-        alv->set_top_of_list( list_header( run      = run
-                                           data_set = data_set
-                                           summary  = summary ) ).
+        alv->set_top_of_list( list_header( run        = run
+                                           data_set   = data_set
+                                           summary    = summary
+                                           changelogs = changelogs ) ).
         alv->display( ).
       CATCH cx_salv_msg INTO DATA(failure).
         MESSAGE failure TYPE 'S' DISPLAY LIKE 'E'.
@@ -609,7 +625,8 @@ CLASS lcl_alv IMPLEMENTATION.
                                      ( name = 'PROPOSAL'    text = TEXT-c10 )
                                      ( name = 'PACKAGE'     text = TEXT-c23 )
                                      ( name = 'RELATED_BY'     text = TEXT-c24 )
-                                     ( name = 'RELATED_OBJECT' text = TEXT-c25 ) ) ).
+                                     ( name = 'RELATED_OBJECT' text = TEXT-c25 )
+                                     ( name = 'FINDINGS_UPGRADE' text = TEXT-c26 ) ) ).
     TRY.
         alv->get_columns( )->set_column_position( columnname = 'PACKAGE'
                                                   position   = 3 ).
@@ -730,6 +747,9 @@ CLASS lcl_alv IMPLEMENTATION.
       DATA(finding) = CORRESPONDING finding_row( detail->* ).
       finding-level = level.
       finding-colors = colors_of( level ).
+      finding-breaks_at_upgrade = level_rules->breaks_at_upgrade(
+        VALUE #( check_name = detail->check_name
+                 code       = detail->code ) ).
       finding-kind_text = SWITCH #( detail->kind
                                     WHEN zif_ccr_level_rules=>finding_kind-note    THEN TEXT-k01
                                     WHEN zif_ccr_level_rules=>finding_kind-warning THEN TEXT-k02
@@ -770,7 +790,8 @@ CLASS lcl_alv IMPLEMENTATION.
                                          ( name = 'LINE'            text = TEXT-c16 )
                                          ( name = 'REF_OBJECT_TYPE' text = TEXT-c17 )
                                          ( name = 'REF_OBJECT_NAME' text = TEXT-c18 )
-                                         ( name = 'SUCCESSOR'       text = TEXT-c19 ) ) ).
+                                         ( name = 'SUCCESSOR'       text = TEXT-c19 )
+                                         ( name = 'BREAKS_AT_UPGRADE' text = TEXT-c27 ) ) ).
         " the check class is in the title already, and the kind in words
         popup->get_columns( )->get_column( 'CHECK_NAME' )->set_visible( abap_false ).
         popup->get_columns( )->get_column( 'KIND' )->set_visible( abap_false ).
@@ -801,6 +822,12 @@ CLASS lcl_alv IMPLEMENTATION.
                          text   = |{ data_set-description } ({ data_set-system_id }): |
                                && |{ data_set-date_from DATE = USER } - { data_set-date_to DATE = USER }, |
                                && |{ data_set-days_available } days| ).
+    result->create_label( row    = 3
+                          column = 1
+                          text   = TEXT-h15 ).
+    result->create_text( row    = 3
+                         column = 2
+                         text   = changelog_text( changelogs ) ).
 
     " notes on the usage data: both weaken a proposal to retire
     DATA(notes) = VALUE string_table( ( COND #( WHEN data_set-days_available < days_of_a_year
@@ -809,7 +836,7 @@ CLASS lcl_alv IMPLEMENTATION.
                                                 THEN CONV #( TEXT-h05 ) ) ) ).
     DELETE notes WHERE table_line IS INITIAL.
     LOOP AT notes REFERENCE INTO DATA(note).
-      DATA(row) = 2 + sy-tabix.
+      DATA(row) = 3 + sy-tabix.
       IF sy-tabix = 1.
         result->create_label( row    = row
                               column = 1
@@ -822,7 +849,18 @@ CLASS lcl_alv IMPLEMENTATION.
 
     summary_lines( summary   = summary
                    grid      = result
-                   first_row = 3 + lines( notes ) ).
+                   first_row = 4 + lines( notes ) ).
+  ENDMETHOD.
+
+
+  METHOD changelog_text.
+    IF changelogs IS INITIAL.
+      result = TEXT-h16.
+      RETURN.
+    ENDIF.
+    DATA(newest) = changelogs[ 1 ].
+    result = |{ newest-release_from } SP { newest-patch_level_from } - |
+          && |{ newest-release_to } SP { newest-patch_level_to }|.
   ENDMETHOD.
 
 
@@ -901,7 +939,8 @@ CLASS lcl_application IMPLEMENTATION.
                              run         = atc_run
                              data_set    = data_set
                              atc_reader  = atc_reader
-                             objects     = objects ).
+                             objects     = objects
+                             changelogs  = atc_reader->changelogs( ) ).
   ENDMETHOD.
 
 
