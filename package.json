@@ -12,7 +12,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "lint": "abaplint abaplint.json",
+    "lint": "abaplint abaplint.json && node scripts/check-names.mjs src",
     "transpile": "rimraf output && abap_transpile abap_transpile.json",
     "unit": "node output/index.mjs",
     "test": "npm run transpile && npm run unit"
