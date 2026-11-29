@@ -84,9 +84,11 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
   "! The relations of the objects of a list: the behavior definition of each behavior pool,
   "! the superclass of each class, the AMDP marker interface of each AMDP class, the
   "! enhancement implementation of each BAdI implementation class, the table or view of each
-  "! function group that is a maintenance dialog.
+  "! function group that is a maintenance dialog, the service bindings that expose each CDS
+  "! view, the classes that implement each interface.
   "!
-  "! @parameter objects | Objects of any type - only classes and function groups are looked at
+  "! @parameter objects | Objects of any type - only classes, function groups, CDS views and
+  "!                      interfaces are looked at
   "! @parameter result  | Their relations; a behavior pool has a BEHAVIOR_DEFINITION relation
   METHODS relations
     IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
@@ -100,14 +102,15 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
     RETURNING VALUE(result) TYPE changelog_list.
 
   "! Other code that refers to the objects of a list - meant for the objects proposed for
-  "! retirement. For a class the where-used index (WBCROSSGT), for a function group the callers
+  "! retirement and those whose usage cannot be measured. For a class, an interface, a CDS view
+  "! and a behavior definition the where-used index (WBCROSSGT), for a function group the callers
   "! of its function modules and for a program the entries that name it (CROSS), for an include
   "! program its main programs (D010INC); for a behavior pool also the code that refers to its
   "! behavior definition. Left out: the object's own includes, the behavior definition and the
   "! other pools of a behavior pool, and the test frames that SE37 generates.
   "!
-  "! @parameter objects | Objects of any type - only classes, function groups and programs are
-  "!                      looked at
+  "! @parameter objects | Objects of any type - only classes, interfaces, CDS views, behavior
+  "!                      definitions, function groups and programs are looked at
   "! @parameter result  | REFERRER relations to the objects the referring includes belong to;
   "!                      TARGET_TYPE is initial and TARGET_NAME the include when that object is
   "!                      not known

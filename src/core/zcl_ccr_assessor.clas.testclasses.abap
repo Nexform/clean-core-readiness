@@ -746,3 +746,347 @@ CLASS ltc_assessor IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+
+"! Used (derived): objects whose usage cannot be measured, used by an object that is in use.
+CLASS ltc_derived_usage DEFINITION FINAL FOR TESTING
+  RISK LEVEL HARMLESS
+  DURATION SHORT.
+
+  PRIVATE SECTION.
+    DATA cut TYPE REF TO zif_ccr_assessor.
+
+    METHODS setup.
+
+    METHODS when_service_called_derived FOR TESTING.
+    METHODS when_service_idle_unknown FOR TESTING.
+    METHODS when_pool_ran_then_bdef_used FOR TESTING.
+    METHODS when_badi_class_ran_enho_used FOR TESTING.
+    METHODS when_implemented_then_used FOR TESTING.
+    METHODS when_referrer_ran_then_used FOR TESTING.
+    METHODS when_referrer_idle_unknown FOR TESTING.
+    METHODS when_projection_then_chain FOR TESTING.
+    METHODS when_derived_then_counted FOR TESTING.
+    METHODS when_v4_call_then_binding FOR TESTING.
+    METHODS when_v2_call_then_binding FOR TESTING.
+    METHODS when_other_binding_no_usage FOR TESTING.
+
+    "! Assesses ZI_VIEW, level C, exposed in ZUI_VIEW_O4, and hands back its row.
+    METHODS exposed_view_assessment
+      IMPORTING binding_executions TYPE zif_ccr_assessor=>execution_count
+      RETURNING VALUE(result)      TYPE zif_ccr_assessor=>assessment.
+
+ENDCLASS.
+
+
+CLASS ltc_derived_usage IMPLEMENTATION.
+
+  METHOD setup.
+    cut = NEW zcl_ccr_assessor( ).
+  ENDMETHOD.
+
+
+  METHOD exposed_view_assessment.
+    DATA(object_levels) = VALUE zif_ccr_classifier=>object_levels(
+      ( object_type = 'DDLS' object_name = 'ZI_VIEW' level = zif_ccr_level_rules=>level-c ) ).
+    DATA(usages) = COND zif_ccr_assessor=>object_usages(
+      WHEN binding_executions > 0
+      THEN VALUE #( ( object_type = 'SRVB'
+                      object_name = 'ZUI_VIEW_O4'
+                      executions  = binding_executions
+                      last_used   = '20261126' ) ) ).
+    DATA(relations) = VALUE zif_ccr_assessor=>object_relations(
+      ( object_type = 'DDLS'
+        object_name = 'ZI_VIEW'
+        relation    = zif_ccr_assessor=>relation-service
+        target_type = 'SRVB'
+        target_name = 'ZUI_VIEW_O4' ) ).
+    DATA(assessed) = cut->assess( object_levels = object_levels
+                                  usages        = usages
+                                  relations     = relations ).
+    result = assessed[ object_name = 'ZI_VIEW' ].
+  ENDMETHOD.
+
+
+  METHOD when_service_called_derived.
+    " ACT
+    DATA(assessment) = exposed_view_assessment( 12 ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-derived
+                                        msg = `A CDS view exposed in a service that was called is used` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-related_by
+                                        exp = zif_ccr_assessor=>relation-service
+                                        msg = `The reason is the service` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-related_object
+                                        exp = 'ZUI_VIEW_O4'
+                                        msg = `The row names the binding` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-last_used
+                                        exp = '20261126'
+                                        msg = `Last use of the binding` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-proposal
+                                        exp = zif_ccr_assessor=>proposal-remediate
+                                        msg = `Used at level C: remediate` ).
+  ENDMETHOD.
+
+
+  METHOD when_service_idle_unknown.
+    " ACT
+    DATA(assessment) = exposed_view_assessment( 0 ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-unknown
+                                        msg = `No call: the usage of the view stays unknown` ).
+    cl_abap_unit_assert=>assert_initial( act = assessment-related_by
+                                         msg = `No reason without a call` ).
+  ENDMETHOD.
+
+
+  METHOD when_pool_ran_then_bdef_used.
+    " ARRANGE a behavior definition with two pools, one of them ran
+    DATA(object_levels) = VALUE zif_ccr_classifier=>object_levels(
+      ( object_type = 'BDEF' object_name = 'ZI_ROOT' level = zif_ccr_level_rules=>level-a )
+      ( object_type = 'CLAS' object_name = 'ZBP_IDLE' level = zif_ccr_level_rules=>level-a )
+      ( object_type = 'CLAS' object_name = 'ZBP_RAN' level = zif_ccr_level_rules=>level-a ) ).
+    DATA(usages) = VALUE zif_ccr_assessor=>object_usages(
+      ( object_type = 'CLAS' object_name = 'ZBP_RAN' executions = 5 last_used = '20261120' ) ).
+    DATA(relations) = VALUE zif_ccr_assessor=>object_relations(
+      ( object_type = 'CLAS' object_name = 'ZBP_IDLE'
+        relation = zif_ccr_assessor=>relation-behavior_definition target_type = 'BDEF' target_name = 'ZI_ROOT' )
+      ( object_type = 'CLAS' object_name = 'ZBP_RAN'
+        relation = zif_ccr_assessor=>relation-behavior_definition target_type = 'BDEF' target_name = 'ZI_ROOT' ) ).
+
+    " ACT
+    DATA(assessed) = cut->assess( object_levels = object_levels
+                                  usages        = usages
+                                  relations     = relations ).
+    DATA(assessment) = assessed[ object_type = 'BDEF' object_name = 'ZI_ROOT' ].
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-derived
+                                        msg = `A behavior definition with a pool that ran is used` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-related_by
+                                        exp = zif_ccr_assessor=>relation-behavior_pool
+                                        msg = `The reason is the pool` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-related_object
+                                        exp = 'ZBP_RAN'
+                                        msg = `The pool that ran, not the idle one` ).
+  ENDMETHOD.
+
+
+  METHOD when_badi_class_ran_enho_used.
+    " ARRANGE
+    DATA(object_levels) = VALUE zif_ccr_classifier=>object_levels(
+      ( object_type = 'ENHO' object_name = 'ZEI_BADI' level = zif_ccr_level_rules=>level-b ) ).
+    DATA(usages) = VALUE zif_ccr_assessor=>object_usages(
+      ( object_type = 'CLAS' object_name = 'ZCL_BADI' executions = 3 last_used = '20261101' ) ).
+    DATA(relations) = VALUE zif_ccr_assessor=>object_relations(
+      ( object_type = 'CLAS' object_name = 'ZCL_BADI'
+        relation = zif_ccr_assessor=>relation-enhancement target_type = 'ENHO' target_name = 'ZEI_BADI' ) ).
+
+    " ACT
+    DATA(assessed) = cut->assess( object_levels = object_levels
+                                  usages        = usages
+                                  relations     = relations ).
+    DATA(assessment) = assessed[ object_name = 'ZEI_BADI' ].
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-related_by
+                                        exp = zif_ccr_assessor=>relation-badi_class
+                                        msg = `An enhancement implementation whose class ran is used` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-derived
+                                        msg = `Used (derived)` ).
+  ENDMETHOD.
+
+
+  METHOD when_implemented_then_used.
+    " ARRANGE an interface, implemented by an idle class and by a class outside the scope that ran
+    DATA(object_levels) = VALUE zif_ccr_classifier=>object_levels(
+      ( object_type = 'INTF' object_name = 'ZIF_PORT' level = zif_ccr_level_rules=>level-a )
+      ( object_type = 'CLAS' object_name = 'ZCL_IDLE' level = zif_ccr_level_rules=>level-a ) ).
+    DATA(usages) = VALUE zif_ccr_assessor=>object_usages(
+      ( object_type = 'CLAS' object_name = 'ZCL_ELSEWHERE' executions = 9 last_used = '20261128' ) ).
+    DATA(relations) = VALUE zif_ccr_assessor=>object_relations(
+      ( object_type = 'INTF' object_name = 'ZIF_PORT'
+        relation = zif_ccr_assessor=>relation-implementation target_type = 'CLAS' target_name = 'ZCL_IDLE' )
+      ( object_type = 'INTF' object_name = 'ZIF_PORT'
+        relation = zif_ccr_assessor=>relation-implementation target_type = 'CLAS' target_name = 'ZCL_ELSEWHERE' ) ).
+
+    " ACT
+    DATA(assessed) = cut->assess( object_levels = object_levels
+                                  usages        = usages
+                                  relations     = relations ).
+    DATA(assessment) = assessed[ object_name = 'ZIF_PORT' ].
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-related_object
+                                        exp = 'ZCL_ELSEWHERE'
+                                        msg = `The implementing class that ran` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-related_by
+                                        exp = zif_ccr_assessor=>relation-implementation
+                                        msg = `The reason is the implementation` ).
+  ENDMETHOD.
+
+
+  METHOD when_referrer_ran_then_used.
+    " ARRANGE a CDS view read by a class that ran
+    DATA(object_levels) = VALUE zif_ccr_classifier=>object_levels(
+      ( object_type = 'DDLS' object_name = 'ZI_READ' level = zif_ccr_level_rules=>level-b )
+      ( object_type = 'CLAS' object_name = 'ZCL_READER' level = zif_ccr_level_rules=>level-b ) ).
+    DATA(usages) = VALUE zif_ccr_assessor=>object_usages(
+      ( object_type = 'CLAS' object_name = 'ZCL_READER' executions = 1 last_used = '20261010' ) ).
+    DATA(relations) = VALUE zif_ccr_assessor=>object_relations(
+      ( object_type = 'DDLS' object_name = 'ZI_READ'
+        relation = zif_ccr_assessor=>relation-referrer target_type = 'CLAS' target_name = 'ZCL_READER' ) ).
+
+    " ACT
+    DATA(assessed) = cut->assess( object_levels = object_levels
+                                  usages        = usages
+                                  relations     = relations ).
+    DATA(assessment) = assessed[ object_name = 'ZI_READ' ].
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-derived
+                                        msg = `A CDS view read by code that ran is used` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-last_used
+                                        exp = '20261010'
+                                        msg = `Last use of the reader` ).
+  ENDMETHOD.
+
+
+  METHOD when_referrer_idle_unknown.
+    " ARRANGE a CDS view read only by a class that did not run
+    DATA(object_levels) = VALUE zif_ccr_classifier=>object_levels(
+      ( object_type = 'DDLS' object_name = 'ZI_READ' level = zif_ccr_level_rules=>level-b )
+      ( object_type = 'CLAS' object_name = 'ZCL_READER' level = zif_ccr_level_rules=>level-b ) ).
+    DATA(relations) = VALUE zif_ccr_assessor=>object_relations(
+      ( object_type = 'DDLS' object_name = 'ZI_READ'
+        relation = zif_ccr_assessor=>relation-referrer target_type = 'CLAS' target_name = 'ZCL_READER' ) ).
+
+    " ACT
+    DATA(assessed) = cut->assess( object_levels = object_levels
+                                  usages        = VALUE #( )
+                                  relations     = relations ).
+    DATA(assessment) = assessed[ object_name = 'ZI_READ' ].
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-unknown
+                                        msg = `A reader that did not run says nothing: still unknown, never retire` ).
+  ENDMETHOD.
+
+
+  METHOD when_projection_then_chain.
+    " ARRANGE the service exposes the projection ZC_ROOT; its behavior definition refers to the
+    " base behavior ZI_ROOT, whose root view has the same name
+    DATA(object_levels) = VALUE zif_ccr_classifier=>object_levels(
+      ( object_type = 'DDLS' object_name = 'ZC_ROOT' level = zif_ccr_level_rules=>level-a )
+      ( object_type = 'BDEF' object_name = 'ZC_ROOT' level = zif_ccr_level_rules=>level-a )
+      ( object_type = 'BDEF' object_name = 'ZI_ROOT' level = zif_ccr_level_rules=>level-a )
+      ( object_type = 'DDLS' object_name = 'ZI_ROOT' level = zif_ccr_level_rules=>level-a ) ).
+    DATA(usages) = VALUE zif_ccr_assessor=>object_usages(
+      ( object_type = 'SRVB' object_name = 'ZUI_ROOT_O4' executions = 2 last_used = '20261127' ) ).
+    DATA(relations) = VALUE zif_ccr_assessor=>object_relations(
+      ( object_type = 'BDEF' object_name = 'ZI_ROOT'
+        relation = zif_ccr_assessor=>relation-referrer target_type = 'BDEF' target_name = 'ZC_ROOT' )
+      ( object_type = 'DDLS' object_name = 'ZC_ROOT'
+        relation = zif_ccr_assessor=>relation-service target_type = 'SRVB' target_name = 'ZUI_ROOT_O4' ) ).
+
+    " ACT
+    DATA(assessments) = cut->assess( object_levels = object_levels
+                                     usages        = usages
+                                     relations     = relations ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessments[ object_type = 'BDEF' object_name = 'ZC_ROOT' ]-related_by
+                                        exp = zif_ccr_assessor=>relation-entity
+                                        msg = `The projection behavior is used through its view` ).
+    cl_abap_unit_assert=>assert_equals( act = assessments[ object_type = 'BDEF' object_name = 'ZI_ROOT' ]-related_by
+                                        exp = zif_ccr_assessor=>relation-referrer
+                                        msg = `The base behavior through the projection behavior` ).
+    cl_abap_unit_assert=>assert_equals( act = assessments[ object_type = 'DDLS' object_name = 'ZI_ROOT' ]-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-derived
+                                        msg = `The base view through its behavior definition` ).
+  ENDMETHOD.
+
+
+  METHOD when_derived_then_counted.
+    " ARRANGE
+    DATA(assessments) = VALUE zif_ccr_assessor=>assessments(
+      ( object_type = 'CLAS' object_name = 'ZCL_RAN' level = 'A' usage_state = zif_ccr_assessor=>usage_state-used )
+      ( object_type = 'DDLS' object_name = 'ZI_VIEW' level = 'A'
+        usage_state = zif_ccr_assessor=>usage_state-derived ) ).
+
+    " ACT
+    DATA(summary) = cut->summarize( assessments ).
+    DATA(line) = summary[ level = zif_ccr_level_rules=>level-a ].
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = line-used
+                                        exp = 2
+                                        msg = `Used counts measured and derived` ).
+    cl_abap_unit_assert=>assert_equals( act = line-derived
+                                        exp = 1
+                                        msg = `Derived is the part of used that is derived` ).
+  ENDMETHOD.
+
+
+  METHOD when_v4_call_then_binding.
+    " ARRANGE two repositories of one OData V4 binding with a namespace
+    DATA(calls) = VALUE zif_ccr_assessor=>service_calls(
+      ( root_type  = '4' root_name = '/SAP/OPU/ODATA4/HEC1/UI_WORKLIST_O4/SRVD'
+        executions = 10  last_used = '20261120' )
+      ( root_type  = '4' root_name = '/SAP/OPU/ODATA4/HEC1/UI_WORKLIST_O4/SRVD_F4'
+        executions = 2   last_used = '20261125' ) ).
+
+    " ACT
+    DATA(usages) = cut->service_usages(
+      services = VALUE #( ( object_type = 'SRVB' object_name = '/HEC1/UI_WORKLIST_O4' ) )
+      calls    = calls ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = usages[ object_name = '/HEC1/UI_WORKLIST_O4' ]-executions
+                                        exp = 12
+                                        msg = `The calls of all repositories` ).
+    cl_abap_unit_assert=>assert_equals( act = usages[ object_name = '/HEC1/UI_WORKLIST_O4' ]-last_used
+                                        exp = '20261125'
+                                        msg = `The last call` ).
+  ENDMETHOD.
+
+
+  METHOD when_v2_call_then_binding.
+    " ARRANGE an OData V2 binding without a namespace
+    DATA(calls) = VALUE zif_ccr_assessor=>service_calls(
+      ( root_type = 'O' root_name = '/SAP/ZUI_ORDERS_O2/0001' executions = 4 last_used = '20261118' ) ).
+
+    " ACT
+    DATA(usages) = cut->service_usages( services = VALUE #( ( object_type = 'SRVB' object_name = 'ZUI_ORDERS_O2' ) )
+                                        calls    = calls ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = usages[ object_name = 'ZUI_ORDERS_O2' ]-executions
+                                        exp = 4
+                                        msg = `A binding without a namespace is under /SAP/` ).
+  ENDMETHOD.
+
+
+  METHOD when_other_binding_no_usage.
+    " ARRANGE a binding whose name starts the name of another one
+    DATA(calls) = VALUE zif_ccr_assessor=>service_calls(
+      ( root_type = 'O' root_name = '/SAP/ZUI_ORDERS_O2/0001' executions = 4 last_used = '20261118' ) ).
+
+    " ACT
+    DATA(usages) = cut->service_usages( services = VALUE #( ( object_type = 'SRVB' object_name = 'ZUI_ORDERS' ) )
+                                        calls    = calls ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_initial( act = usages
+                                         msg = `ZUI_ORDERS is not ZUI_ORDERS_O2` ).
+  ENDMETHOD.
+
+ENDCLASS.

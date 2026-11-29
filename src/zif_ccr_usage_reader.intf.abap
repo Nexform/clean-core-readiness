@@ -35,4 +35,14 @@ INTERFACE zif_ccr_usage_reader PUBLIC.
               objects       TYPE zif_ccr_classifier=>object_keys
     RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_usages.
 
+  "! Calls of the OData entry points in one usage data set (SUSG_I_ODATA): OData V4 (root type
+  "! 4) and OData V2 (O). ZIF_CCR_ASSESSOR~SERVICE_USAGES joins them to the service bindings.
+  "!
+  "! @parameter usage_id | The data set, as listed by DATA_SETS
+  "! @parameter result   | One row per entry point: the executions of the object that ran most
+  "!                       often under it, and the last use
+  METHODS service_calls
+    IMPORTING usage_id      TYPE susg_admin-usgid
+    RETURNING VALUE(result) TYPE zif_ccr_assessor=>service_calls.
+
 ENDINTERFACE.

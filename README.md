@@ -37,11 +37,22 @@ An object takes the level of its worst finding. An object of the selected packag
 
 | | Level A or B | Level C | Level D |
 |---|---|---|---|
-| **Used** | Keep | Remediate | Remediate first |
+| **Used** or **used (derived)** | Keep | Remediate | Remediate first |
 | **Usage unknown** | Keep | Remediate | Remediate first |
 | **Not used** | Retire | Retire | Retire |
 
-SUSG measures classes, function groups and programs. Every other object (CDS views, behavior definitions, interfaces, enhancements) has usage "unknown" and is never proposed for retirement.
+SUSG measures classes, function groups and programs. Every other object (CDS views, behavior definitions, interfaces, enhancements) is never proposed for retirement. Its usage is *used (derived)* (`DERIVED`) when an object that uses it is in use, otherwise unknown:
+
+| Object | Used (derived) when | Related by |
+|---|---|---|
+| CDS view | a service binding that exposes it was called (OData V4 or V2 in SUSG) | `SERVICE` |
+| Behavior definition | one of its behavior pools ran | `POOL` |
+| Enhancement implementation | one of its BAdI implementation classes ran | `BADI CLASS` |
+| CDS view and behavior definition of the same name | the other one is used | `ENTITY` |
+| Interface | a class that implements it ran | `IMPL CLASS` |
+| Any of them | code that refers to it is in use (where-used index) | `REFERRER` |
+
+The chain is followed: a service exposes a projection view, so its behavior definition is used, so the base behavior it projects, so the base view. Dependencies between CDS views are not in the where-used index: a view used only by other views stays unknown. The summary counts derived objects as used and names how many.
 
 A behavior pool (the class of a RAP behavior definition) that did not run is proposed **Retire with BDEF**: it can only go together with its behavior definition.
 

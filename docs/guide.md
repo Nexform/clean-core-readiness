@@ -82,11 +82,19 @@ Usage comes from transaction `SUSG`, which aggregates the call records of the AB
 
 SUSG keeps usage per procedure (method, function module, form) with the repository object on every row, but only for classes, function groups and programs. CDS views, behavior definitions, interfaces and enhancements have no usage data: their usage is unknown, not zero.
 
+Their usage can be derived from objects that use them ("used (derived)", `DERIVED`):
+
+- A CDS view is used when a service binding that exposes it was called. The service definition lists its entities (`SRVD_RT_ENTITIES`), the binding names its service definition (`SRVB_SERVICES`), and SUSG keeps the calls per entry point (`SUSG_I_ODATA`): OData V4 as `/SAP/OPU/ODATA4/<namespace>/<binding>/<repository>`, OData V2 as `/<namespace>/<binding>/<version>`, the namespace `SAP` for a binding without one. Related by `SERVICE`.
+- A behavior definition is used when one of its pools ran (`POOL`), an enhancement implementation when one of its BAdI classes ran (`BADI CLASS`), an interface when a class that implements it ran (`IMPL CLASS`, `SEOMETAREL`). A behavior definition and its root CDS view have the same name; when one is used, so is the other (`ENTITY`).
+- Any of them is used when code that refers to it is in use, measured or derived (`REFERRER`, where-used index `WBCROSSGT`). The projection behavior definition refers to its base behavior, so a called service carries the whole stack.
+
+What is not derived: a CDS view read only by other CDS views (those dependencies are not in the where-used index), a service called only through a URL whose name SUSG cut at the front, and code called dynamically. Such objects stay unknown, which never leads to Retire.
+
 Join usage and level per object, then apply one rule:
 
 |  | Level A or B | Level C | Level D |
 | --- | --- | --- | --- |
-| **Used** | Keep | Remediate | Remediate first |
+| **Used**, **used (derived)** | Keep | Remediate | Remediate first |
 | **Usage unknown** | Keep | Remediate | Remediate first |
 | **Not used** | Retire | Retire | Retire |
 

@@ -366,6 +366,12 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>H19</KEY>
+     <ENTRY>derived</ENTRY>
+     <LENGTH>7</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>K01</KEY>
      <ENTRY>Note</ENTRY>
      <LENGTH>4</LENGTH>

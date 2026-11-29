@@ -66,7 +66,10 @@ INTERFACE zif_ccr_assessor PUBLIC.
   "! Number of objects of one level, by usage state
   TYPES: BEGIN OF summary_line,
            level      TYPE zif_ccr_level_rules=>clean_core_level,
+           "! Objects in use, measured or derived
            used       TYPE i,
+           "! Part of USED that is derived from related objects
+           derived    TYPE i,
            unknown    TYPE i,
            not_used   TYPE i,
            total      TYPE i,
@@ -75,10 +78,23 @@ INTERFACE zif_ccr_assessor PUBLIC.
   "! One line per level, A to D
   TYPES summary TYPE STANDARD TABLE OF summary_line WITH EMPTY KEY.
 
+  "! Calls of one OData entry point in the usage data: ROOT_NAME names the service binding or
+  "! gateway service, EXECUTIONS are the runs of the object that ran most often under it
+  TYPES: BEGIN OF service_call,
+           root_type  TYPE c LENGTH 1,
+           root_name  TYPE c LENGTH 60,
+           executions TYPE execution_count,
+           last_used  TYPE d,
+         END OF service_call.
+  "! One row per entry point
+  TYPES service_calls TYPE STANDARD TABLE OF service_call WITH EMPTY KEY.
+
   "! UNKNOWN is the state of an object whose usage cannot be measured: usage data exists for
-  "! classes, function groups and programs only.
+  "! classes, function groups and programs only. DERIVED is "used (derived)": an object whose
+  "! usage cannot be measured, but a related object that uses it is in use.
   CONSTANTS: BEGIN OF usage_state,
                used     TYPE usage_state_code VALUE 'USED',
+               derived  TYPE usage_state_code VALUE 'DERIVED',
                not_used TYPE usage_state_code VALUE 'NOT USED',
                unknown  TYPE usage_state_code VALUE 'UNKNOWN',
              END OF usage_state.
@@ -88,6 +104,11 @@ INTERFACE zif_ccr_assessor PUBLIC.
   "! the usage data does not show; REFERRER ties an object to other code that refers to it;
   "! MAINTENANCE ties the function group of a maintenance dialog to its table or view;
   "! ENHANCEMENT ties a BAdI implementation class to its enhancement implementation.
+  "! SERVICE ties a CDS view to a service binding that exposes it; IMPLEMENTATION ties an
+  "! interface to a class that implements it. BEHAVIOR_POOL, BADI_CLASS and ENTITY only name
+  "! why an object is used (derived): one of the pools of a behavior definition or one of the
+  "! classes of an enhancement implementation ran, or the behavior definition or CDS view of
+  "! the same name is used.
   CONSTANTS: BEGIN OF relation,
                behavior_definition TYPE relation_code VALUE 'BDEF',
                superclass          TYPE relation_code VALUE 'SUPERCLASS',
@@ -95,6 +116,11 @@ INTERFACE zif_ccr_assessor PUBLIC.
                referrer            TYPE relation_code VALUE 'REFERRER',
                maintenance         TYPE relation_code VALUE 'MAINTAINS',
                enhancement         TYPE relation_code VALUE 'ENHO',
+               service             TYPE relation_code VALUE 'SERVICE',
+               implementation      TYPE relation_code VALUE 'IMPL CLASS',
+               behavior_pool       TYPE relation_code VALUE 'POOL',
+               badi_class          TYPE relation_code VALUE 'BADI CLASS',
+               entity              TYPE relation_code VALUE 'ENTITY',
              END OF relation.
 
   "! Weight of one finding in the technical debt score: the worse the level, the more effort it
@@ -135,13 +161,23 @@ INTERFACE zif_ccr_assessor PUBLIC.
   "! is one of the assessed objects and is kept itself. When only referrers that did not run
   "! refer to an object, it stays "not used" and the row names one of them: they go together.
   "!
+  "! An object whose usage cannot be measured is "used (derived)" when an object that uses it
+  "! is in use: a CDS view exposed in a service binding that was called or whose behavior
+  "! definition is used, a behavior definition one of whose pools ran or whose CDS view is
+  "! used, an enhancement implementation one of
+  "! whose BAdI classes ran, an interface that a class which ran implements, and any of them
+  "! when code that refers to it is in use, measured or derived. The row names the relation and
+  "! the object, and LAST_USED is the last use of that object.
+  "!
   "! @parameter object_levels | Custom objects with their clean core level
-  "! @parameter usages        | Usage of the objects that ran, also of referrers that are not
-  "!                            assessed - other objects have no row
+  "! @parameter usages        | Usage of the objects that ran, also of referrers and
+  "!                            implementing classes that are not assessed, and of the service
+  "!                            bindings (type SRVB, see SERVICE_USAGES) - other objects have no row
   "! @parameter relations     | Behavior definition of each behavior pool, superclass of each
   "!                            class, AMDP classes, referrers, the table of a maintenance dialog,
-  "!                            the enhancement of a BAdI class - a behavior pool is a class with
-  "!                            a BEHAVIOR_DEFINITION relation
+  "!                            the enhancement of a BAdI class, the service bindings of a CDS
+  "!                            view, the classes of an interface - a behavior pool is a class
+  "!                            with a BEHAVIOR_DEFINITION relation
   "! @parameter result        | The objects of OBJECT_LEVELS with usage and proposal
   METHODS assess
     IMPORTING object_levels TYPE zif_ccr_classifier=>object_levels
@@ -157,6 +193,20 @@ INTERFACE zif_ccr_assessor PUBLIC.
   METHODS summarize
     IMPORTING assessments   TYPE assessments
     RETURNING VALUE(result) TYPE summary.
+
+  "! Usage of service bindings from the calls of OData entry points. An entry point belongs to a
+  "! binding when its name holds /<namespace>/<binding>/ or ends with /<namespace>/<binding>,
+  "! the namespace without slashes and SAP for a binding without one: OData V4
+  "! /SAP/OPU/ODATA4/<namespace>/<binding>/<repository>, OData V2 /<namespace>/<binding>/<version>
+  "! (probes 1.5, 1.6). A name cut at the front can miss; the binding then has no row.
+  "!
+  "! @parameter services | Service bindings, type SRVB
+  "! @parameter calls    | Calls of the OData entry points in the usage data
+  "! @parameter result   | One row per binding that was called: executions summed, last use
+  METHODS service_usages
+    IMPORTING services      TYPE zif_ccr_classifier=>object_keys
+              calls         TYPE service_calls
+    RETURNING VALUE(result) TYPE object_usages.
 
   "! Clean core share: the objects at level A or B, in percent of all objects - the KPI SAP
   "! Cloud ALM reports for the extensibility of a system.
