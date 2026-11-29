@@ -74,20 +74,21 @@ No ATC run yet? The two buttons at the top of the selection screen help: **How t
 | Field | What to enter |
 |---|---|
 | Check variant | The variant of the ATC run, default `ABAP_CLEAN_CORE_DEVELOPMENT` |
-| ATC run | F4 lists the complete runs of that variant with title, run series and time |
+| ATC run | F4 lists the complete runs of that variant with title, run series, time and the system they checked |
 | Packages of the run | The packages the ATC run checked; their subpackages are included |
 | Object types | Default CLAS, INTF, PROG, FUGR, DDLS, BDEF, ENHO. Other types carry no code and would all be level A |
 | Usage data set | F4 lists the usage data sets of `SUSG` with system and period |
 
 ATC run, packages and usage data set are required; the report says so when one is missing.
 
-The ALV list shows one row per object: type, name, level, findings per level (B, C, D), usage state, executions, last use, proposal, and the related object when a class that did not run is usage unknown because of it. Above the list: the ATC run, the period of the usage data and a note when that data is weak ground for retirement (less than a year, or local data of this system). Objects the system generated (TADIR generation flag set) are left out. Export the list with the ALV toolbar (Export, Spreadsheet).
+The ALV list shows one row per object: type, name, level, findings per level (B, C, D), usage state, executions, last use, proposal, and the related object when a class that did not run is usage unknown because of it. Above the list: the ATC run and the system it checked, the period and system of the usage data, and a note when that data is weak ground for retirement (less than a year, or local data of this system). Objects the system generated (TADIR generation flag set) are left out. Export the list with the ALV toolbar (Export, Spreadsheet).
 
 How to run ATC with the clean core variant and how to read the result by hand: [Clean Core Readiness: a short guide](docs/guide.md).
 
 ## Limits
 
 - An ATC result does not list the objects it checked. The report takes the objects of the packages and object types you enter; they are the scope, and findings of objects outside them are left out. Enter the packages of the ATC run, or a part of them to assess that part.
+- The objects are read in the system where the report runs, so the ATC run must have checked this system. A run of a central ATC system on a remote system (another system ID, or an object provider) stops with a message.
 - *Retire* is proposed per object. Behavior pools are marked *Retire with BDEF*, and a class whose superclass ran is never retired. References from other code (where-used) are not checked yet, nor whether an OData service as a whole is called.
 - Local usage data of a development system says little about production. Use usage data imported from production, covering a full business year.
 - Exempted ATC findings: the test system had none, so it is not confirmed whether they are left out.

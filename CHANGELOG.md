@@ -5,6 +5,13 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The report checks that the ATC run checked this system: the objects are read from this
+  system, so a run of another system (system context in `SATC_AC_SYS`) or of objects from an
+  object provider stops with a message. The run value help and the list header show the
+  checked system; the list header also shows the system of the usage data.
+
 ### Fixed
 
 - A class that did not run was proposed for retirement although a related object ran: a

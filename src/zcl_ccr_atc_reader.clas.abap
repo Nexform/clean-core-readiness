@@ -1,10 +1,11 @@
 "! <p class="shorttext synchronized" lang="EN">Reads ATC results through the classic ATC API</p>
-"! Adapter of ZIF_CCR_ATC_READER. Runs come from the result header table SATC_AC_RESULTH,
-"! findings from CL_SATC_API_FACTORY, their attributes from CL_SATC_API_MAPPINGS, titles of
-"! checks and messages from CL_SATC_CI_CHECK_DIRECTORY, objects from TADIR, class categories
-"! and behavior definitions from SEOCLASSDF, superclasses from SEOMETAREL - as confirmed on
-"! S/4HANA 2025 (Z_CCR_PROBE and SE24). Keeps the findings
-"! of the run it read last, so the details of one object are read only when asked for.
+"! Adapter of ZIF_CCR_ATC_READER. Runs come from the result header table SATC_AC_RESULTH, the
+"! system they checked from their system context in SATC_AC_SYS, findings from
+"! CL_SATC_API_FACTORY, their attributes from CL_SATC_API_MAPPINGS, titles of checks and messages
+"! from CL_SATC_CI_CHECK_DIRECTORY, objects from TADIR, class categories and behavior definitions
+"! from SEOCLASSDF, superclasses from SEOMETAREL - as confirmed on S/4HANA 2025 (Z_CCR_PROBE and
+"! SE24). Keeps the findings of the run it read last, so the details of one object are read only
+"! when asked for.
 CLASS zcl_ccr_atc_reader DEFINITION
   PUBLIC
   FINAL
@@ -84,11 +85,17 @@ ENDCLASS.
 CLASS zcl_ccr_atc_reader IMPLEMENTATION.
 
   METHOD zif_ccr_atc_reader~runs.
-    SELECT FROM satc_ac_resulth
-      FIELDS display_id, title, run_series_name, scheduled_on_ts, is_central_run
-      WHERE chk_profile_name = @check_variant
-        AND is_complete      = @abap_true
-      ORDER BY scheduled_on_ts DESCENDING
+    " SYSTEM_IX of the run is its system context; DATA_SOURCE_ID of the run is the object
+    " provider, empty for a run on the objects of this system (Z_CCR_PROBE 1.7 and 1.8)
+    SELECT FROM satc_ac_resulth AS run_header
+      LEFT OUTER JOIN satc_ac_sys AS system_context
+        ON system_context~system_ix = run_header~system_ix
+      FIELDS run_header~display_id, run_header~title, run_header~run_series_name,
+             run_header~scheduled_on_ts, run_header~is_central_run,
+             system_context~system_id, run_header~data_source_id
+      WHERE run_header~chk_profile_name = @check_variant
+        AND run_header~is_complete      = @abap_true
+      ORDER BY run_header~scheduled_on_ts DESCENDING
       INTO TABLE @result.
   ENDMETHOD.
 
