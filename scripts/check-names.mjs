@@ -5,6 +5,9 @@
 //    name: ZIF_CCR_ATC_READER with type and method RUNS (#7), FINDING_DETAILS (#24).
 // 2. A method that declares a name both as the variable of a FOR expression and as a data
 //    object: ZCL_CCR_CLASSIFIER, "FOR object IN objects" and DATA(object) (#38, fixed in #39).
+// 3. A class or interface whose description in the abapGit XML differs from the short text of
+//    its ABAP Doc ("! <p class="shorttext synchronized" ...>): the system takes the short text,
+//    and abapGit then shows a difference after every pull (#46, #47, fixed in #49).
 //
 // Usage: node scripts/check-names.mjs [folder ...]   (default: src). Exit code 1 on a finding.
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -100,6 +103,17 @@ for (const file of folders.flatMap(abapFiles)) {
   }
 }
 
+for (const folder of folders) {
+  for (const file of abapFiles(folder).filter((path) => /\.(clas|intf)\.abap$/.test(path))) {
+    const shortText = readFileSync(file, "utf8").match(/shorttext synchronized[^>]*>([^<]*)</);
+    if (!shortText) continue;
+    const xml = readFileSync(file.replace(/\.abap$/, ".xml"), "utf8").match(/<DESCRIPT>([^<]*)</);
+    if (xml && xml[1] !== shortText[1]) {
+      findings.push(`${file}: the short text "${shortText[1]}" differs from the description "${xml[1]}" ` +
+                    `of the XML: abapGit would show a difference after every pull`);
+    }
+  }
+}
 for (const finding of findings) console.error(finding);
 console.log(`check-names: ${findings.length} finding(s)`);
 process.exit(findings.length > 0 ? 1 : 0);
