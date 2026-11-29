@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.11 ()               \   #*
+*#      |       __)    /        Version: 1.12 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -86,6 +86,13 @@
 *&--------------------------------------------------------------------&*
 *& Description    : Findings popup: procedure of each finding, whether *
 *&                  it ran, hint to delete a procedure that never ran  *
+*& Author         : George Drakos                                      *
+*& Date           : 29/11/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
+*& Description    : Worklist: successor findings, potential score,    *
+*&                  findings that never ran, next step; objects in use *
+*&                  with the highest debt first                        *
 *& Author         : George Drakos                                      *
 *& Date           : 29/11/2026                                         *
 *& Change Request :                                                    *
@@ -188,6 +195,65 @@ CLASS lcl_atc_guide DEFINITION FINAL CREATE PUBLIC.
 ENDCLASS.
 
 *&----------------------------------------------------------------------*
+*&CLASS lcl_procedure_runs DEFINITION
+*&----------------------------------------------------------------------*
+"! The procedure of findings and whether it ran, for the list and the findings popup: reads the
+"! source of each include once and the usage per procedure of the object.
+CLASS lcl_procedure_runs DEFINITION FINAL CREATE PUBLIC.
+
+  PUBLIC SECTION.
+    "! A finding by its include and line, with its procedure and whether that ran
+    TYPES: BEGIN OF place,
+             include         TYPE zif_ccr_procedures=>include_name,
+             line            TYPE i,
+             procedure_class TYPE zif_ccr_procedures=>class_name,
+             procedure_name  TYPE zif_ccr_procedures=>procedure_name,
+             ran             TYPE zif_ccr_procedures=>ran_code,
+             executions      TYPE zif_ccr_assessor=>execution_count,
+           END OF place.
+    TYPES places TYPE STANDARD TABLE OF place WITH EMPTY KEY.
+
+    METHODS constructor
+      IMPORTING atc_reader   TYPE REF TO zif_ccr_atc_reader
+                usage_reader TYPE REF TO zif_ccr_usage_reader
+                usage_id     TYPE susg_admin-usgid.
+
+    "! The procedure of each place of an object's findings and whether it ran.
+    METHODS resolve
+      IMPORTING object_type TYPE zif_ccr_level_rules=>object_type
+                object_name TYPE zif_ccr_level_rules=>object_name
+      CHANGING  places      TYPE places.
+
+  PRIVATE SECTION.
+    TYPES: BEGIN OF include_source,
+             include TYPE zif_ccr_procedures=>include_name,
+             lines   TYPE zif_ccr_procedures=>source_lines,
+           END OF include_source.
+    CONSTANTS class_type TYPE zif_ccr_level_rules=>object_type VALUE 'CLAS'.
+
+    DATA atc_reader TYPE REF TO zif_ccr_atc_reader.
+    DATA usage_reader TYPE REF TO zif_ccr_usage_reader.
+    DATA usage_id TYPE susg_admin-usgid.
+    DATA procedures TYPE REF TO zif_ccr_procedures.
+    "! Sources read so far, one per include
+    DATA sources TYPE HASHED TABLE OF include_source WITH UNIQUE KEY include.
+
+    METHODS source_of
+      IMPORTING include       TYPE zif_ccr_procedures=>include_name
+      RETURNING VALUE(result) TYPE zif_ccr_procedures=>source_lines.
+
+    "! The object and the global classes of the procedures, to read their usage: a finding can
+    "! lie in an include of another class (probe 1.6); a local class has no object of its own,
+    "! its usage rows belong to the object.
+    METHODS owners_of
+      IMPORTING object_type   TYPE zif_ccr_level_rules=>object_type
+                object_name   TYPE zif_ccr_level_rules=>object_name
+                places        TYPE places
+      RETURNING VALUE(result) TYPE zif_ccr_classifier=>object_keys.
+
+ENDCLASS.
+
+*&----------------------------------------------------------------------*
 *&CLASS lcl_alv DEFINITION
 *&----------------------------------------------------------------------*
 "! Shows the assessment as ALV list. Above it: the ATC run and the system it checked, the usage
@@ -214,6 +280,8 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
     TYPES BEGIN OF output_row.
     INCLUDE TYPE zif_ccr_assessor=>assessment.
     TYPES package TYPE zif_ccr_classifier=>package_name.
+    "! Order of the worklist: 1 objects in use, 2 usage unknown, 3 not used
+    TYPES work_group TYPE i.
     TYPES colors TYPE lvc_t_scol.
     TYPES END OF output_row.
     TYPES output_rows TYPE STANDARD TABLE OF output_row WITH EMPTY KEY.
@@ -265,14 +333,17 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
     "! The object whose findings the popup shows
     DATA popup_object TYPE zif_ccr_assessor=>assessment.
     DATA reader TYPE REF TO zif_ccr_atc_reader.
-    DATA usage_reader TYPE REF TO zif_ccr_usage_reader.
-    "! The usage data set of the list
-    DATA usage_id TYPE susg_admin-usgid.
+    DATA procedure_runs TYPE REF TO lcl_procedure_runs.
     DATA level_rules TYPE REF TO zif_ccr_level_rules.
 
     METHODS name_columns
       IMPORTING columns TYPE REF TO cl_salv_columns_table
                 texts   TYPE column_texts.
+
+    "! 1 for an object in use, 2 for usage unknown, 3 for not used
+    METHODS work_group_of
+      IMPORTING usage_state   TYPE zif_ccr_assessor=>usage_state_code
+      RETURNING VALUE(result) TYPE i.
 
     "! The cell color of the column LEVEL for a level
     METHODS colors_of
@@ -316,16 +387,6 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
     METHODS add_procedures
       IMPORTING assessment TYPE zif_ccr_assessor=>assessment
       CHANGING  findings   TYPE finding_rows.
-
-    "! The procedure of each finding, from the source of its include, read once per include.
-    METHODS find_procedures
-      CHANGING findings TYPE finding_rows.
-
-    "! The object and the global classes of the procedures, to read their usage.
-    METHODS procedure_owners
-      IMPORTING assessment    TYPE zif_ccr_assessor=>assessment
-                findings      TYPE finding_rows
-      RETURNING VALUE(result) TYPE zif_ccr_classifier=>object_keys.
 
     METHODS show_findings
       IMPORTING assessment TYPE zif_ccr_assessor=>assessment.
@@ -418,6 +479,12 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
       IMPORTING result_id     TYPE satc_d_result_id
                 usage_id      TYPE susg_admin-usgid
       RETURNING VALUE(result) TYPE zif_ccr_assessor=>assessments.
+
+    "! For the objects that ran: their clean core findings in procedures that never ran.
+    METHODS never_ran_counts
+      IMPORTING assessments   TYPE zif_ccr_assessor=>assessments
+                usage_id      TYPE susg_admin-usgid
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>finding_counts.
 
     "! Usage of the targets of relations - referrers, implementing classes - whose usage is not
     "! read yet.
@@ -639,19 +706,75 @@ ENDCLASS.
 *&----------------------------------------------------------------------*
 *&CLASS lcl_alv IMPLEMENTATION
 *&----------------------------------------------------------------------*
+CLASS lcl_procedure_runs IMPLEMENTATION.
+
+  METHOD constructor.
+    me->atc_reader   = atc_reader.
+    me->usage_reader = usage_reader.
+    me->usage_id     = usage_id.
+    procedures = NEW zcl_ccr_procedures( ).
+  ENDMETHOD.
+
+
+  METHOD resolve.
+    LOOP AT places REFERENCE INTO DATA(place) WHERE include IS NOT INITIAL.
+      DATA(procedure) = procedures->procedure_at( source  = source_of( place->include )
+                                                  line    = place->line
+                                                  include = place->include ).
+      place->procedure_class = procedure-class_name.
+      place->procedure_name  = procedure-name.
+    ENDLOOP.
+    DATA(owners) = owners_of( object_type = object_type
+                              object_name = object_name
+                              places      = places ).
+    DATA(usages) = usage_reader->procedure_usages( usage_id = usage_id
+                                                   objects  = owners ).
+    LOOP AT places REFERENCE INTO place.
+      DATA(run) = procedures->run_of( procedure = VALUE #( class_name = place->procedure_class
+                                                           name       = place->procedure_name )
+                                      usages    = usages ).
+      place->ran        = run-ran.
+      place->executions = run-executions.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD source_of.
+    IF NOT line_exists( sources[ include = include ] ).
+      INSERT VALUE #( include = include
+                      lines   = atc_reader->source_of( include ) ) INTO TABLE sources.
+    ENDIF.
+    result = sources[ include = include ]-lines.
+  ENDMETHOD.
+
+
+  METHOD owners_of.
+    result = VALUE #( ( object_type = object_type
+                        object_name = object_name ) ).
+    LOOP AT places REFERENCE INTO DATA(place) WHERE procedure_class IS NOT INITIAL.
+      INSERT VALUE #( object_type = class_type
+                      object_name = place->procedure_class ) INTO TABLE result.
+    ENDLOOP.
+  ENDMETHOD.
+
+ENDCLASS.
+
+
 CLASS lcl_alv IMPLEMENTATION.
 
   METHOD display.
     rows = VALUE #( FOR assessment IN assessments
                     ( VALUE #( BASE CORRESPONDING output_row( assessment )
-                               package = VALUE #( objects[ object_type = assessment-object_type
-                                                           object_name = assessment-object_name ]-package OPTIONAL )
-                               colors  = colors_of( assessment-level ) ) ) ).
-    " the worst level first: that is where the work is
-    SORT rows BY level DESCENDING object_type object_name.
+                               package    = VALUE #( objects[ object_type = assessment-object_type
+                                                              object_name = assessment-object_name ]-package OPTIONAL )
+                               colors     = colors_of( assessment-level )
+                               work_group = work_group_of( assessment-usage_state ) ) ) ).
+    " the worklist: objects in use with the highest debt first, the ones to retire last
+    SORT rows BY work_group debt_score DESCENDING level DESCENDING object_type object_name.
     reader = atc_reader.
-    me->usage_reader = usage_reader.
-    usage_id = data_set-usage_id.
+    procedure_runs = NEW #( atc_reader   = atc_reader
+                            usage_reader = usage_reader
+                            usage_id     = data_set-usage_id ).
     level_rules = NEW zcl_ccr_level_rules( ).
     TRY.
         cl_salv_table=>factory( IMPORTING r_salv_table = DATA(alv)
@@ -693,10 +816,15 @@ CLASS lcl_alv IMPLEMENTATION.
                                      ( name = 'RELATED_BY'     text = TEXT-c24 )
                                      ( name = 'RELATED_OBJECT' text = TEXT-c25 )
                                      ( name = 'FINDINGS_UPGRADE' text = TEXT-c26 short = TEXT-c29 )
-                                     ( name = 'DEBT_SCORE' text = TEXT-c28 ) ) ).
+                                     ( name = 'DEBT_SCORE' text = TEXT-c28 )
+                                     ( name = 'FINDINGS_SUCCESSOR' text = TEXT-c35 short = TEXT-c36 )
+                                     ( name = 'POTENTIAL_SCORE'    text = TEXT-c37 short = TEXT-c38 )
+                                     ( name = 'FINDINGS_NEVER_RAN' text = TEXT-c39 short = TEXT-c40 )
+                                     ( name = 'NEXT_STEP'          text = TEXT-c41 ) ) ).
     TRY.
         alv->get_columns( )->set_column_position( columnname = 'PACKAGE'
                                                   position   = 3 ).
+        alv->get_columns( )->get_column( 'WORK_GROUP' )->set_technical( abap_true ).
         CAST cl_salv_column_table( alv->get_columns( )->get_column( 'OBJECT_NAME' )
           )->set_cell_type( if_salv_c_cell_type=>hotspot ).
       CATCH cx_salv_not_found ##NO_HANDLER.
@@ -718,6 +846,14 @@ CLASS lcl_alv IMPLEMENTATION.
           CONTINUE.
       ENDTRY.
     ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD work_group_of.
+    result = SWITCH #( usage_state
+                       WHEN zif_ccr_assessor=>usage_state-used OR zif_ccr_assessor=>usage_state-derived THEN 1
+                       WHEN zif_ccr_assessor=>usage_state-not_used THEN 3
+                       ELSE 2 ).
   ENDMETHOD.
 
 
@@ -838,61 +974,26 @@ CLASS lcl_alv IMPLEMENTATION.
        AND assessment-usage_state <> zif_ccr_assessor=>usage_state-not_used.
       RETURN.
     ENDIF.
-    find_procedures( CHANGING findings = findings ).
-    DATA(owners) = procedure_owners( assessment = assessment
-                                     findings   = findings ).
-    DATA(procedure_usages) = usage_reader->procedure_usages( usage_id = usage_id
-                                                             objects  = owners ).
-    DATA(procedures) = CAST zif_ccr_procedures( NEW zcl_ccr_procedures( ) ).
+    DATA(places) = VALUE lcl_procedure_runs=>places( FOR row IN findings
+                                                     ( include = row-sub_object
+                                                       line    = row-line ) ).
+    procedure_runs->resolve( EXPORTING object_type = assessment-object_type
+                                       object_name = assessment-object_name
+                             CHANGING  places      = places ).
     LOOP AT findings REFERENCE INTO DATA(finding).
-      DATA(run) = procedures->run_of( procedure = VALUE #( class_name = finding->procedure_class
-                                                           name       = finding->procedure_name )
-                                      usages    = procedure_usages ).
-      finding->ran_code       = run-ran.
-      finding->procedure_runs = run-executions.
-      finding->ran = SWITCH #( run-ran
+      DATA(place) = places[ sy-tabix ].
+      finding->procedure_class = place-procedure_class.
+      finding->procedure_name  = place-procedure_name.
+      finding->ran_code        = place-ran.
+      finding->procedure_runs  = place-executions.
+      finding->ran = SWITCH #( place-ran
                                WHEN zif_ccr_procedures=>ran_state-yes THEN TEXT-k04
                                WHEN zif_ccr_procedures=>ran_state-no  THEN TEXT-k05 ).
       " an object that did not run at all is retired as a whole
-      IF     run-ran = zif_ccr_procedures=>ran_state-no
+      IF     place-ran = zif_ccr_procedures=>ran_state-no
          AND assessment-usage_state = zif_ccr_assessor=>usage_state-used.
         finding->hint = TEXT-h20.
       ENDIF.
-    ENDLOOP.
-  ENDMETHOD.
-
-
-  METHOD find_procedures.
-    TYPES: BEGIN OF include_source,
-             include TYPE zif_ccr_procedures=>include_name,
-             lines   TYPE zif_ccr_procedures=>source_lines,
-           END OF include_source.
-    DATA sources TYPE HASHED TABLE OF include_source WITH UNIQUE KEY include.
-
-    DATA(procedures) = CAST zif_ccr_procedures( NEW zcl_ccr_procedures( ) ).
-    LOOP AT findings REFERENCE INTO DATA(finding) WHERE sub_object IS NOT INITIAL.
-      DATA(include) = CONV zif_ccr_procedures=>include_name( finding->sub_object ).
-      IF NOT line_exists( sources[ include = include ] ).
-        INSERT VALUE #( include = include
-                        lines   = reader->source_of( include ) ) INTO TABLE sources.
-      ENDIF.
-      DATA(procedure) = procedures->procedure_at( source  = sources[ include = include ]-lines
-                                                  line    = finding->line
-                                                  include = include ).
-      finding->procedure_class = procedure-class_name.
-      finding->procedure_name  = procedure-name.
-    ENDLOOP.
-  ENDMETHOD.
-
-
-  METHOD procedure_owners.
-    result = VALUE #( ( object_type = assessment-object_type
-                        object_name = assessment-object_name ) ).
-    " a finding can lie in an include of another class (probe 1.6); a local class has no row
-    " of its own in the object directory, and its usage rows belong to the object
-    LOOP AT findings REFERENCE INTO DATA(finding) WHERE procedure_class IS NOT INITIAL.
-      INSERT VALUE #( object_type = class_type
-                      object_name = finding->procedure_class ) INTO TABLE result.
     ENDLOOP.
   ENDMETHOD.
 
@@ -1027,6 +1128,7 @@ CLASS lcl_alv IMPLEMENTATION.
       total-total    += line->total.
       total-derived  += line->derived.
       total-debt_score += line->debt_score.
+      total-potential  += line->potential.
     ENDLOOP.
 
     DATA(total_row) = first_row + lines( summary ).
@@ -1043,7 +1145,7 @@ CLASS lcl_alv IMPLEMENTATION.
   METHOD summary_text.
     result = |{ line-total } { TEXT-h11 }: { line-used } { TEXT-h08 } ({ line-derived } { TEXT-h19 }), |
           && |{ line-unknown } { TEXT-h09 }, { line-not_used } { TEXT-h10 }; |
-          && |{ TEXT-h18 } { line-debt_score }|.
+          && |{ TEXT-h18 } { line-debt_score }, { TEXT-h21 } { line-potential }|.
   ENDMETHOD.
 
 ENDCLASS.
@@ -1166,9 +1268,6 @@ CLASS lcl_application IMPLEMENTATION.
                                        AND usage_state <> zif_ccr_assessor=>usage_state-derived )
       ( object_type = assessment-object_type
         object_name = assessment-object_name ) ).
-    IF candidates IS INITIAL.
-      RETURN.
-    ENDIF.
     DATA(referrers) = atc_reader->referrers( candidates ).
     INSERT LINES OF referrers INTO TABLE relations.
     INSERT LINES OF target_usages( usage_id  = usage_id
@@ -1177,6 +1276,45 @@ CLASS lcl_application IMPLEMENTATION.
     result = assessor->assess( object_levels = object_levels
                                usages        = usages
                                relations     = relations ).
+    " the objects that ran stay so: their findings in procedures that never ran set the next step
+    result = assessor->assess( object_levels = object_levels
+                               usages        = usages
+                               relations     = relations
+                               never_ran     = never_ran_counts( assessments = result
+                                                                 usage_id    = usage_id ) ).
+  ENDMETHOD.
+
+
+  METHOD never_ran_counts.
+    DATA(level_rules) = CAST zif_ccr_level_rules( NEW zcl_ccr_level_rules( ) ).
+    DATA(procedure_runs) = NEW lcl_procedure_runs( atc_reader   = atc_reader
+                                                   usage_reader = usage_reader
+                                                   usage_id     = usage_id ).
+    DATA(places) = atc_reader->finding_places( ).
+    LOOP AT assessments REFERENCE INTO DATA(assessment)
+         WHERE usage_state = zif_ccr_assessor=>usage_state-used
+           AND level      <> zif_ccr_level_rules=>level-a.
+      DATA(object_places) = VALUE lcl_procedure_runs=>places( ).
+      LOOP AT places REFERENCE INTO DATA(place)
+           WHERE object_type = assessment->object_type AND object_name = assessment->object_name.
+        IF level_rules->level_of( CORRESPONDING #( place->* ) ) <> zif_ccr_level_rules=>level-none.
+          INSERT VALUE #( include = place->include
+                          line    = place->line ) INTO TABLE object_places.
+        ENDIF.
+      ENDLOOP.
+      procedure_runs->resolve( EXPORTING object_type = assessment->object_type
+                                         object_name = assessment->object_name
+                               CHANGING  places      = object_places ).
+      DATA(count) = REDUCE i( INIT sum = 0
+                              FOR object_place IN object_places
+                              WHERE ( ran = zif_ccr_procedures=>ran_state-no )
+                              NEXT sum = sum + 1 ).
+      IF count > 0.
+        INSERT VALUE #( object_type = assessment->object_type
+                        object_name = assessment->object_name
+                        findings    = count ) INTO TABLE result.
+      ENDIF.
+    ENDLOOP.
   ENDMETHOD.
 
 

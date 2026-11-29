@@ -9,6 +9,8 @@ INTERFACE zif_ccr_assessor PUBLIC.
   TYPES usage_state_code TYPE c LENGTH 8.
   "! What to do with an object: one of the values of PROPOSAL
   TYPES proposal_code TYPE c LENGTH 16.
+  "! The first thing to do with an object: one of the values of NEXT_STEP
+  TYPES next_step_code TYPE c LENGTH 16.
   "! Share of objects in percent, one decimal
   TYPES share_percent TYPE p LENGTH 4 DECIMALS 1.
 
@@ -39,29 +41,44 @@ INTERFACE zif_ccr_assessor PUBLIC.
 
   "! A custom object with its level, its usage and the proposal that follows from both
   TYPES: BEGIN OF assessment,
-           object_type      TYPE zif_ccr_level_rules=>object_type,
-           object_name      TYPE zif_ccr_level_rules=>object_name,
-           level            TYPE zif_ccr_level_rules=>clean_core_level,
-           findings_b       TYPE i,
-           findings_c       TYPE i,
-           findings_d       TYPE i,
+           object_type        TYPE zif_ccr_level_rules=>object_type,
+           object_name        TYPE zif_ccr_level_rules=>object_name,
+           level              TYPE zif_ccr_level_rules=>clean_core_level,
+           findings_b         TYPE i,
+           findings_c         TYPE i,
+           findings_d         TYPE i,
            "! Findings that use an SAP object deleted in an upgrade (changelog of SAP objects)
-           findings_upgrade TYPE i,
+           findings_upgrade   TYPE i,
            "! Findings weighted by level: B 1, C 3, D 10 (DEBT_WEIGHT)
-           debt_score       TYPE i,
-           usage_state      TYPE usage_state_code,
-           executions       TYPE execution_count,
-           last_used        TYPE d,
-           proposal         TYPE proposal_code,
+           debt_score         TYPE i,
+           "! Findings whose SAP object has a successor, and their debt score: what a switch to
+           "! the successors removes
+           findings_successor TYPE i,
+           potential_score    TYPE i,
+           "! Findings of an object that ran, in procedures that never ran
+           findings_never_ran TYPE i,
+           usage_state        TYPE usage_state_code,
+           executions         TYPE execution_count,
+           last_used          TYPE d,
+           proposal           TYPE proposal_code,
+           next_step          TYPE next_step_code,
            "! For an object that did not run but whose usage is unknown: the relation to the
            "! object that ran or cannot be judged, and that object - for a behavior pool its
            "! behavior definition. For an object proposed for retirement: code that refers to it
            "! and did not run either, to retire with it
-           related_by       TYPE relation_code,
-           related_object   TYPE zif_ccr_level_rules=>object_name,
+           related_by         TYPE relation_code,
+           related_object     TYPE zif_ccr_level_rules=>object_name,
          END OF assessment.
   "! One row per custom object
   TYPES assessments TYPE SORTED TABLE OF assessment WITH UNIQUE KEY object_type object_name.
+
+  "! Number of findings of an object
+  TYPES: BEGIN OF finding_count,
+           object_type TYPE zif_ccr_level_rules=>object_type,
+           object_name TYPE zif_ccr_level_rules=>object_name,
+           findings    TYPE i,
+         END OF finding_count.
+  TYPES finding_counts TYPE SORTED TABLE OF finding_count WITH UNIQUE KEY object_type object_name.
 
   "! Number of objects of one level, by usage state
   TYPES: BEGIN OF summary_line,
@@ -74,6 +91,8 @@ INTERFACE zif_ccr_assessor PUBLIC.
            not_used   TYPE i,
            total      TYPE i,
            debt_score TYPE i,
+           "! Sum of the potential scores: the debt that switches to successors remove
+           potential  TYPE i,
          END OF summary_line.
   "! One line per level, A to D
   TYPES summary TYPE STANDARD TABLE OF summary_line WITH EMPTY KEY.
@@ -145,6 +164,17 @@ INTERFACE zif_ccr_assessor PUBLIC.
                retire_with_enho TYPE proposal_code VALUE 'RETIRE WITH ENHO',
              END OF proposal.
 
+  "! The first step with an object: RETIRE it when it is not used; DELETE PROCEDURE for an
+  "! object in use with findings in procedures that never ran; USE SUCCESSOR when SAP names a
+  "! successor for a finding; REMEDIATE at level C or D; NONE otherwise.
+  CONSTANTS: BEGIN OF next_step,
+               retire           TYPE next_step_code VALUE 'RETIRE',
+               delete_procedure TYPE next_step_code VALUE 'DELETE PROCEDURE',
+               use_successor    TYPE next_step_code VALUE 'USE SUCCESSOR',
+               remediate        TYPE next_step_code VALUE 'REMEDIATE',
+               none             TYPE next_step_code VALUE 'NONE',
+             END OF next_step.
+
   "! Proposes for every object: RETIRE when it can be measured and did not run; otherwise
   "! KEEP at level A or B, REMEDIATE at level C, REMEDIATE FIRST at level D. An object whose
   "! usage is unknown is never proposed for retirement. A behavior pool that did not run is
@@ -178,11 +208,14 @@ INTERFACE zif_ccr_assessor PUBLIC.
   "!                            the enhancement of a BAdI class, the service bindings of a CDS
   "!                            view, the classes of an interface - a behavior pool is a class
   "!                            with a BEHAVIOR_DEFINITION relation
-  "! @parameter result        | The objects of OBJECT_LEVELS with usage and proposal
+  "! @parameter never_ran     | For objects that ran: their findings in procedures that never
+  "!                            ran (see ZIF_CCR_PROCEDURES)
+  "! @parameter result        | The objects of OBJECT_LEVELS with usage, proposal and next step
   METHODS assess
     IMPORTING object_levels TYPE zif_ccr_classifier=>object_levels
               usages        TYPE object_usages
               relations     TYPE object_relations OPTIONAL
+              never_ran     TYPE finding_counts OPTIONAL
     RETURNING VALUE(result) TYPE assessments.
 
   "! Counts the assessed objects per level and usage state, and sums their debt score: how

@@ -522,6 +522,18 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
   ENDMETHOD.
 
 
+  METHOD zif_ccr_atc_reader~finding_places.
+    result = VALUE #( FOR atc_finding IN last_findings
+                      ( object_type = atc_finding-objtype
+                        object_name = atc_finding-objname
+                        check_name  = atc_finding-test
+                        code        = atc_finding-code
+                        kind        = atc_finding-kind
+                        include     = atc_finding-sobjname
+                        line        = atc_finding-line ) ).
+  ENDMETHOD.
+
+
   METHOD zif_ccr_atc_reader~source_of.
     IF include IS INITIAL.
       RETURN.

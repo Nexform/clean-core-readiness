@@ -1090,3 +1090,159 @@ CLASS ltc_derived_usage IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+
+"! The next step with an object and the worklist figures behind it.
+CLASS ltc_next_step DEFINITION FINAL FOR TESTING
+  RISK LEVEL HARMLESS
+  DURATION SHORT.
+
+  PRIVATE SECTION.
+    DATA cut TYPE REF TO zif_ccr_assessor.
+
+    METHODS setup.
+
+    "! Assesses one object of the given type and hands back its row; ZOBJECT ran when
+    "! EXECUTIONS > 0 and has NEVER_RAN findings in procedures that never ran.
+    METHODS assessment_of
+      IMPORTING object_type   TYPE zif_ccr_level_rules=>object_type DEFAULT 'CLAS'
+                object_level  TYPE zif_ccr_classifier=>object_level
+                executions    TYPE zif_ccr_assessor=>execution_count
+                never_ran     TYPE i DEFAULT 0
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>assessment.
+
+    METHODS when_not_used_then_retire FOR TESTING.
+    METHODS when_never_ran_then_delete FOR TESTING.
+    METHODS when_successor_then_use_it FOR TESTING.
+    METHODS when_level_d_then_remediate FOR TESTING.
+    METHODS when_level_a_then_none FOR TESTING.
+    METHODS when_unknown_then_no_never_ran FOR TESTING.
+    METHODS when_summarized_then_potential FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltc_next_step IMPLEMENTATION.
+
+  METHOD setup.
+    cut = NEW zcl_ccr_assessor( ).
+  ENDMETHOD.
+
+
+  METHOD assessment_of.
+    DATA(level_row) = object_level.
+    level_row-object_type = object_type.
+    level_row-object_name = 'ZOBJECT'.
+    DATA(usages) = COND zif_ccr_assessor=>object_usages(
+      WHEN executions > 0 THEN VALUE #( ( object_type = object_type
+                                          object_name = 'ZOBJECT'
+                                          executions  = executions ) ) ).
+    DATA(assessments) = cut->assess( object_levels = VALUE #( ( level_row ) )
+                                     usages        = usages
+                                     never_ran     = VALUE #( ( object_type = object_type
+                                                                object_name = 'ZOBJECT'
+                                                                findings    = never_ran ) ) ).
+    result = assessments[ object_name = 'ZOBJECT' ].
+  ENDMETHOD.
+
+
+  METHOD when_not_used_then_retire.
+    " ACT
+    DATA(assessment) = assessment_of( object_level = VALUE #( level = 'C' findings_c = 1 findings_successor = 1 )
+                                      executions   = 0 ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-next_step
+                                        exp = zif_ccr_assessor=>next_step-retire
+                                        msg = `An object that is not used goes, whatever its findings` ).
+  ENDMETHOD.
+
+
+  METHOD when_never_ran_then_delete.
+    " ACT
+    DATA(assessment) = assessment_of( object_level = VALUE #( level = 'C' findings_c = 3 findings_successor = 1 )
+                                      executions   = 10
+                                      never_ran    = 2 ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-next_step
+                                        exp = zif_ccr_assessor=>next_step-delete_procedure
+                                        msg = `Deleting a procedure that never ran comes first` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-findings_never_ran
+                                        exp = 2
+                                        msg = `The findings in procedures that never ran` ).
+  ENDMETHOD.
+
+
+  METHOD when_successor_then_use_it.
+    " ACT
+    DATA(assessment) = assessment_of( object_level = VALUE #( level = 'C' findings_c = 1
+                                                              findings_successor = 1 potential_score = 3 )
+                                      executions   = 10 ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-next_step
+                                        exp = zif_ccr_assessor=>next_step-use_successor
+                                        msg = `SAP names a successor` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-potential_score
+                                        exp = 3
+                                        msg = `The potential score comes from the classifier` ).
+  ENDMETHOD.
+
+
+  METHOD when_level_d_then_remediate.
+    " ACT
+    DATA(assessment) = assessment_of( object_level = VALUE #( level = 'D' findings_d = 1 )
+                                      executions   = 10 ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-next_step
+                                        exp = zif_ccr_assessor=>next_step-remediate
+                                        msg = `Level D without a successor` ).
+  ENDMETHOD.
+
+
+  METHOD when_level_a_then_none.
+    " ACT
+    DATA(assessment) = assessment_of( object_level = VALUE #( level = 'A' )
+                                      executions   = 10 ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-next_step
+                                        exp = zif_ccr_assessor=>next_step-none
+                                        msg = `Nothing to do at level A` ).
+  ENDMETHOD.
+
+
+  METHOD when_unknown_then_no_never_ran.
+    " ACT a CDS view cannot be measured: "never ran" says nothing
+    DATA(assessment) = assessment_of( object_type  = 'DDLS'
+                                      object_level = VALUE #( level = 'C' findings_c = 1 )
+                                      executions   = 0
+                                      never_ran    = 1 ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_initial( act = assessment-findings_never_ran
+                                         msg = `Only objects that ran` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-next_step
+                                        exp = zif_ccr_assessor=>next_step-remediate
+                                        msg = `Usage unknown at level C: remediate` ).
+  ENDMETHOD.
+
+
+  METHOD when_summarized_then_potential.
+    " ARRANGE
+    DATA(assessments) = VALUE zif_ccr_assessor=>assessments(
+      ( object_type = 'CLAS' object_name = 'ZCL_1' level = 'C' potential_score = 3 )
+      ( object_type = 'CLAS' object_name = 'ZCL_2' level = 'C' potential_score = 10 ) ).
+
+    " ACT
+    DATA(summary) = cut->summarize( assessments ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = summary[ level = zif_ccr_level_rules=>level-c ]-potential
+                                        exp = 13
+                                        msg = `The potential of a level is the sum of its objects` ).
+  ENDMETHOD.
+
+ENDCLASS.

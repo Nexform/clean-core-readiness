@@ -46,6 +46,9 @@ CLASS zcl_ccr_level_rules DEFINITION
                  type               TYPE zif_ccr_level_rules=>message_code VALUE 'DTYPE',
                END OF upgrade_code.
 
+    "! Codes of "Usage of APIs" whose finding names a successor (probe 1.6)
+    CONSTANTS successor_code_pattern TYPE string VALUE `*_SUC`.
+
     METHODS is_clean_core_check
       IMPORTING check_name    TYPE zif_ccr_level_rules=>check_name
       RETURNING VALUE(result) TYPE abap_bool.
@@ -82,6 +85,12 @@ CLASS zcl_ccr_level_rules IMPLEMENTATION.
                       OR finding-code = upgrade_code-method
                       OR finding-code = upgrade_code-method_parameter
                       OR finding-code = upgrade_code-type ).
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_level_rules~has_successor.
+    result = xsdbool( finding-check_name = clean_core_check-api_usage
+                      AND finding-code CP successor_code_pattern ).
   ENDMETHOD.
 
 

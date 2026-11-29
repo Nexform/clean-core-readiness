@@ -7,6 +7,12 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Worklist: the columns *Successor findings* and *Potential score* (findings whose SAP object
+  has a successor, codes `*_SUC` of "Usage of APIs", and their debt), *Never-ran findings*
+  (findings of an object in use, in procedures that never ran) and *Next step* (Retire, Delete
+  procedure, Use successor, Remediate, None). The list starts with the objects in use with
+  the highest debt score; the summary gives the potential score per level.
+
 - Findings in code that never ran: the findings popup shows the procedure of each finding
   (method with its class, form, function module; read from the source of its include,
   `ZCL_CCR_PROCEDURES`), whether it ran in the usage data (SUSG per procedure: `CLASSNAME`,
