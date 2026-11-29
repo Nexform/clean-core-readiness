@@ -522,6 +522,17 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
   ENDMETHOD.
 
 
+  METHOD zif_ccr_atc_reader~source_of.
+    IF include IS INITIAL.
+      RETURN.
+    ENDIF.
+    READ REPORT include INTO result.
+    IF sy-subrc <> 0.
+      CLEAR result.
+    ENDIF.
+  ENDMETHOD.
+
+
   METHOD zif_ccr_atc_reader~changelogs.
     " the changelog is uploaded into the ATC system after note 3758771 (probes 1.5, 1.6)
     SELECT FROM sycm_chlg_header

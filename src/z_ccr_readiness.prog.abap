@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.10 ()               \   #*
+*#      |       __)    /        Version: 1.11 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -80,6 +80,12 @@
 *& Description    : Used (derived): CDS views of called services, and  *
 *&                  definitions, interfaces, enhancements, CDS views   *
 *&                  used by code that is in use                        *
+*& Author         : George Drakos                                      *
+*& Date           : 29/11/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
+*& Description    : Findings popup: procedure of each finding, whether *
+*&                  it ran, hint to delete a procedure that never ran  *
 *& Author         : George Drakos                                      *
 *& Date           : 29/11/2026                                         *
 *& Change Request :                                                    *
@@ -194,13 +200,14 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
 
   PUBLIC SECTION.
     METHODS display
-      IMPORTING assessments TYPE zif_ccr_assessor=>assessments
-                summary     TYPE zif_ccr_assessor=>summary
-                run         TYPE zif_ccr_atc_reader=>run
-                data_set    TYPE zif_ccr_usage_reader=>data_set
-                atc_reader  TYPE REF TO zif_ccr_atc_reader
-                objects     TYPE zif_ccr_classifier=>object_keys
-                changelogs  TYPE zif_ccr_atc_reader=>changelog_list.
+      IMPORTING assessments  TYPE zif_ccr_assessor=>assessments
+                summary      TYPE zif_ccr_assessor=>summary
+                run          TYPE zif_ccr_atc_reader=>run
+                data_set     TYPE zif_ccr_usage_reader=>data_set
+                atc_reader   TYPE REF TO zif_ccr_atc_reader
+                usage_reader TYPE REF TO zif_ccr_usage_reader
+                objects      TYPE zif_ccr_classifier=>object_keys
+                changelogs   TYPE zif_ccr_atc_reader=>changelog_list.
 
   PRIVATE SECTION.
     "! A row of the list: the assessment with the color of its level
@@ -224,6 +231,13 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
     INCLUDE TYPE zif_ccr_atc_reader=>finding_detail.
     "! The SAP object of the finding is deleted in an upgrade (changelog of SAP objects)
     TYPES breaks_at_upgrade TYPE abap_bool.
+    "! The procedure the finding lies in, whether it ran and how often
+    TYPES procedure_class TYPE zif_ccr_procedures=>class_name.
+    TYPES procedure_name TYPE zif_ccr_procedures=>procedure_name.
+    TYPES ran TYPE string.
+    TYPES procedure_runs TYPE zif_ccr_assessor=>execution_count.
+    TYPES hint TYPE string.
+    TYPES ran_code TYPE zif_ccr_procedures=>ran_code.
     TYPES colors TYPE lvc_t_scol.
     TYPES END OF finding_row.
     TYPES finding_rows TYPE STANDARD TABLE OF finding_row WITH EMPTY KEY.
@@ -251,6 +265,9 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
     "! The object whose findings the popup shows
     DATA popup_object TYPE zif_ccr_assessor=>assessment.
     DATA reader TYPE REF TO zif_ccr_atc_reader.
+    DATA usage_reader TYPE REF TO zif_ccr_usage_reader.
+    "! The usage data set of the list
+    DATA usage_id TYPE susg_admin-usgid.
     DATA level_rules TYPE REF TO zif_ccr_level_rules.
 
     METHODS name_columns
@@ -293,8 +310,30 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
       IMPORTING assessment    TYPE zif_ccr_assessor=>assessment
       RETURNING VALUE(result) TYPE finding_rows.
 
+    "! Procedure of each finding and whether it ran - for an object whose usage is measured: an
+    "! object that ran or did not run at all. A finding of an object that ran, in a procedure
+    "! that never ran, gets the hint to delete the procedure.
+    METHODS add_procedures
+      IMPORTING assessment TYPE zif_ccr_assessor=>assessment
+      CHANGING  findings   TYPE finding_rows.
+
+    "! The procedure of each finding, from the source of its include, read once per include.
+    METHODS find_procedures
+      CHANGING findings TYPE finding_rows.
+
+    "! The object and the global classes of the procedures, to read their usage.
+    METHODS procedure_owners
+      IMPORTING assessment    TYPE zif_ccr_assessor=>assessment
+                findings      TYPE finding_rows
+      RETURNING VALUE(result) TYPE zif_ccr_classifier=>object_keys.
+
     METHODS show_findings
       IMPORTING assessment TYPE zif_ccr_assessor=>assessment.
+
+    "! Look and column names of the findings popup
+    METHODS prepare_popup
+      IMPORTING popup TYPE REF TO cl_salv_table
+      RAISING   cx_salv_not_found.
 
     METHODS list_header
       IMPORTING run           TYPE zif_ccr_atc_reader=>run
@@ -611,6 +650,8 @@ CLASS lcl_alv IMPLEMENTATION.
     " the worst level first: that is where the work is
     SORT rows BY level DESCENDING object_type object_name.
     reader = atc_reader.
+    me->usage_reader = usage_reader.
+    usage_id = data_set-usage_id.
     level_rules = NEW zcl_ccr_level_rules( ).
     TRY.
         cl_salv_table=>factory( IMPORTING r_salv_table = DATA(alv)
@@ -784,7 +825,103 @@ CLASS lcl_alv IMPLEMENTATION.
                                     ELSE detail->kind ).
       INSERT finding INTO TABLE result.
     ENDLOOP.
+    add_procedures( EXPORTING assessment = assessment
+                    CHANGING  findings   = result ).
     SORT result BY level DESCENDING check_title code.
+  ENDMETHOD.
+
+
+  METHOD add_procedures.
+    " only measured objects: for an object whose usage is unknown (AMDP, inherited code, a
+    " pool of a used behavior definition), "never ran" would say too much
+    IF     assessment-usage_state <> zif_ccr_assessor=>usage_state-used
+       AND assessment-usage_state <> zif_ccr_assessor=>usage_state-not_used.
+      RETURN.
+    ENDIF.
+    find_procedures( CHANGING findings = findings ).
+    DATA(owners) = procedure_owners( assessment = assessment
+                                     findings   = findings ).
+    DATA(procedure_usages) = usage_reader->procedure_usages( usage_id = usage_id
+                                                             objects  = owners ).
+    DATA(procedures) = CAST zif_ccr_procedures( NEW zcl_ccr_procedures( ) ).
+    LOOP AT findings REFERENCE INTO DATA(finding).
+      DATA(run) = procedures->run_of( procedure = VALUE #( class_name = finding->procedure_class
+                                                           name       = finding->procedure_name )
+                                      usages    = procedure_usages ).
+      finding->ran_code       = run-ran.
+      finding->procedure_runs = run-executions.
+      finding->ran = SWITCH #( run-ran
+                               WHEN zif_ccr_procedures=>ran_state-yes THEN TEXT-k04
+                               WHEN zif_ccr_procedures=>ran_state-no  THEN TEXT-k05 ).
+      " an object that did not run at all is retired as a whole
+      IF     run-ran = zif_ccr_procedures=>ran_state-no
+         AND assessment-usage_state = zif_ccr_assessor=>usage_state-used.
+        finding->hint = TEXT-h20.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD find_procedures.
+    TYPES: BEGIN OF include_source,
+             include TYPE zif_ccr_procedures=>include_name,
+             lines   TYPE zif_ccr_procedures=>source_lines,
+           END OF include_source.
+    DATA sources TYPE HASHED TABLE OF include_source WITH UNIQUE KEY include.
+
+    DATA(procedures) = CAST zif_ccr_procedures( NEW zcl_ccr_procedures( ) ).
+    LOOP AT findings REFERENCE INTO DATA(finding) WHERE sub_object IS NOT INITIAL.
+      DATA(include) = CONV zif_ccr_procedures=>include_name( finding->sub_object ).
+      IF NOT line_exists( sources[ include = include ] ).
+        INSERT VALUE #( include = include
+                        lines   = reader->source_of( include ) ) INTO TABLE sources.
+      ENDIF.
+      DATA(procedure) = procedures->procedure_at( source  = sources[ include = include ]-lines
+                                                  line    = finding->line
+                                                  include = include ).
+      finding->procedure_class = procedure-class_name.
+      finding->procedure_name  = procedure-name.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD procedure_owners.
+    result = VALUE #( ( object_type = assessment-object_type
+                        object_name = assessment-object_name ) ).
+    " a finding can lie in an include of another class (probe 1.6); a local class has no row
+    " of its own in the object directory, and its usage rows belong to the object
+    LOOP AT findings REFERENCE INTO DATA(finding) WHERE procedure_class IS NOT INITIAL.
+      INSERT VALUE #( object_type = class_type
+                      object_name = finding->procedure_class ) INTO TABLE result.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD prepare_popup.
+    popup->get_columns( )->set_optimize( ).
+    set_look( popup ).
+    name_columns( columns = popup->get_columns( )
+                  texts   = VALUE #( ( name = 'LEVEL'           text = TEXT-c03 )
+                                     ( name = 'CHECK_NAME'      text = TEXT-c20 )
+                                     ( name = 'CHECK_TITLE'     text = TEXT-c13 )
+                                     ( name = 'CODE'            text = TEXT-c14 )
+                                     ( name = 'MESSAGE'         text = TEXT-c22 )
+                                     ( name = 'KIND_TEXT'       text = TEXT-c21 )
+                                     ( name = 'SUB_OBJECT'      text = TEXT-c15 )
+                                     ( name = 'LINE'            text = TEXT-c16 )
+                                     ( name = 'REF_OBJECT_TYPE' text = TEXT-c17 )
+                                     ( name = 'REF_OBJECT_NAME' text = TEXT-c18 )
+                                     ( name = 'SUCCESSOR'       text = TEXT-c19 )
+                                     ( name = 'BREAKS_AT_UPGRADE' text = TEXT-c27 )
+                                     ( name = 'PROCEDURE_CLASS' text = TEXT-c30 )
+                                     ( name = 'PROCEDURE_NAME'  text = TEXT-c31 )
+                                     ( name = 'RAN'             text = TEXT-c32 )
+                                     ( name = 'PROCEDURE_RUNS'  text = TEXT-c33 )
+                                     ( name = 'HINT'            text = TEXT-c34 ) ) ).
+    " the check class is in the title already, and the kind in words
+    popup->get_columns( )->get_column( 'CHECK_NAME' )->set_visible( abap_false ).
+    popup->get_columns( )->get_column( 'KIND' )->set_visible( abap_false ).
+    popup->get_columns( )->get_column( 'RAN_CODE' )->set_technical( abap_true ).
   ENDMETHOD.
 
 
@@ -804,24 +941,7 @@ CLASS lcl_alv IMPLEMENTATION.
                                  start_line   = 3
                                  end_line     = 20 ).
         popup->get_display_settings( )->set_list_header( |{ TEXT-t02 } { assessment-object_name }| ).
-        popup->get_columns( )->set_optimize( ).
-        set_look( popup ).
-        name_columns( columns = popup->get_columns( )
-                      texts   = VALUE #( ( name = 'LEVEL'           text = TEXT-c03 )
-                                         ( name = 'CHECK_NAME'      text = TEXT-c20 )
-                                         ( name = 'CHECK_TITLE'     text = TEXT-c13 )
-                                         ( name = 'CODE'            text = TEXT-c14 )
-                                         ( name = 'MESSAGE'         text = TEXT-c22 )
-                                         ( name = 'KIND_TEXT'       text = TEXT-c21 )
-                                         ( name = 'SUB_OBJECT'      text = TEXT-c15 )
-                                         ( name = 'LINE'            text = TEXT-c16 )
-                                         ( name = 'REF_OBJECT_TYPE' text = TEXT-c17 )
-                                         ( name = 'REF_OBJECT_NAME' text = TEXT-c18 )
-                                         ( name = 'SUCCESSOR'       text = TEXT-c19 )
-                                         ( name = 'BREAKS_AT_UPGRADE' text = TEXT-c27 ) ) ).
-        " the check class is in the title already, and the kind in words
-        popup->get_columns( )->get_column( 'CHECK_NAME' )->set_visible( abap_false ).
-        popup->get_columns( )->get_column( 'KIND' )->set_visible( abap_false ).
+        prepare_popup( popup ).
         SET HANDLER on_finding_double_click FOR popup->get_event( ).
         popup->display( ).
       CATCH cx_salv_msg cx_salv_not_found INTO DATA(failure).
@@ -965,13 +1085,14 @@ CLASS lcl_application IMPLEMENTATION.
       RETURN.
     ENDIF.
 
-    NEW lcl_alv( )->display( assessments = assessments
-                             summary     = assessor->summarize( assessments )
-                             run         = atc_run
-                             data_set    = data_set
-                             atc_reader  = atc_reader
-                             objects     = objects
-                             changelogs  = atc_reader->changelogs( ) ).
+    NEW lcl_alv( )->display( assessments  = assessments
+                             summary      = assessor->summarize( assessments )
+                             run          = atc_run
+                             data_set     = data_set
+                             atc_reader   = atc_reader
+                             usage_reader = usage_reader
+                             objects      = objects
+                             changelogs   = atc_reader->changelogs( ) ).
   ENDMETHOD.
 
 

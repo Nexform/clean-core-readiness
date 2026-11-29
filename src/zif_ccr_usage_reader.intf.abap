@@ -45,4 +45,15 @@ INTERFACE zif_ccr_usage_reader PUBLIC.
     IMPORTING usage_id      TYPE susg_admin-usgid
     RETURNING VALUE(result) TYPE zif_ccr_assessor=>service_calls.
 
+  "! Executions and last use of the procedures of objects in one usage data set: methods by
+  "! class (CLASSNAME, global or local) and name (SUB_NAME), forms and function modules by name.
+  "!
+  "! @parameter usage_id | The data set, as listed by DATA_SETS
+  "! @parameter objects  | The objects whose procedures to read; empty gives none
+  "! @parameter result   | One row per procedure that ran
+  METHODS procedure_usages
+    IMPORTING usage_id      TYPE susg_admin-usgid
+              objects       TYPE zif_ccr_classifier=>object_keys
+    RETURNING VALUE(result) TYPE zif_ccr_procedures=>procedure_usages.
+
 ENDINTERFACE.

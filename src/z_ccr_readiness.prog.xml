@@ -204,6 +204,36 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>C30</KEY>
+     <ENTRY>Procedure class</ENTRY>
+     <LENGTH>15</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C31</KEY>
+     <ENTRY>Procedure</ENTRY>
+     <LENGTH>9</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C32</KEY>
+     <ENTRY>Ran</ENTRY>
+     <LENGTH>3</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C33</KEY>
+     <ENTRY>Procedure runs</ENTRY>
+     <LENGTH>14</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C34</KEY>
+     <ENTRY>Hint</ENTRY>
+     <LENGTH>4</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>E01</KEY>
      <ENTRY>The ATC run is not a complete run of this check variant</ENTRY>
      <LENGTH>55</LENGTH>
@@ -372,6 +402,12 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>H20</KEY>
+     <ENTRY>Never ran: delete the procedure, do not remediate</ENTRY>
+     <LENGTH>49</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>K01</KEY>
      <ENTRY>Note</ENTRY>
      <LENGTH>4</LENGTH>
@@ -387,6 +423,18 @@
      <KEY>K03</KEY>
      <ENTRY>Error</ENTRY>
      <LENGTH>5</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>K04</KEY>
+     <ENTRY>Yes</ENTRY>
+     <LENGTH>3</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>K05</KEY>
+     <ENTRY>No</ENTRY>
+     <LENGTH>2</LENGTH>
     </item>
     <item>
      <ID>I</ID>
