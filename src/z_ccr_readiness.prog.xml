@@ -696,8 +696,8 @@
     <item>
      <ID>S</ID>
      <KEY>P_HTML</KEY>
-     <ENTRY>        HTML summary (download)</ENTRY>
-     <LENGTH>39</LENGTH>
+     <ENTRY>        HTML page (download)</ENTRY>
+     <LENGTH>36</LENGTH>
     </item>
     <item>
      <ID>S</ID>
@@ -720,8 +720,8 @@
     <item>
      <ID>S</ID>
      <KEY>P_PREV</KEY>
-     <ENTRY>        Previous run to compare (F4)</ENTRY>
-     <LENGTH>44</LENGTH>
+     <ENTRY>        Compare with run (F4)</ENTRY>
+     <LENGTH>37</LENGTH>
     </item>
     <item>
      <ID>S</ID>

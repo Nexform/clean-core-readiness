@@ -15,7 +15,7 @@ Versions 0.3 to 0.6 were milestones without a release; their changes are listed 
   the PC (`ZCL_CCR_EXPORT`, plain ABAP, unit tested; members in `docs/export.md`). An agent
   skill (`skills/clean-core-readiness/SKILL.md`) reads the JSON and plans the work.
 
-- Compare two runs: the field *Previous run to compare* (F4). The header names the previous
+- Compare two runs: the field *Compare with run* (F4). The header names the previous
   run with the objects better and worse and the findings new and fixed; the list shows the
   level before, new and fixed findings and the change per object (`ZCL_CCR_COMPARISON`;
   findings are matched by check and message code, not by line).
