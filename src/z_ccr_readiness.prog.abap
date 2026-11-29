@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.13 ()               \   #*
+*#      |       __)    /        Version: 1.14 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -103,6 +103,12 @@
 *& Date           : 29/11/2026                                         *
 *& Change Request :                                                    *
 *&--------------------------------------------------------------------&*
+*& Description    : Compare with a previous ATC run: level then, new   *
+*&                  and fixed findings, better or worse                *
+*& Author         : George Drakos                                      *
+*& Date           : 29/11/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
 REPORT z_ccr_readiness.
 *&---------------------------------------------------------------------*
 *& GLOBAL DATA DECLARATION
@@ -119,6 +125,9 @@ CLASS lcl_value_help DEFINITION FINAL CREATE PUBLIC.
   PUBLIC SECTION.
     "! Offers the complete runs of the check variant on the screen and puts the chosen one there.
     CLASS-METHODS choose_run.
+
+    "! The same for the previous run, to compare with.
+    CLASS-METHODS choose_previous_run.
 
     "! Offers the usage data sets and puts the chosen one on the screen.
     CLASS-METHODS choose_data_set.
@@ -148,6 +157,7 @@ CLASS lcl_value_help DEFINITION FINAL CREATE PUBLIC.
     CONSTANTS: BEGIN OF screen_field,
                  check_variant TYPE dynpread-fieldname VALUE 'P_CHKV',
                  run           TYPE dynpread-fieldname VALUE 'P_RUN',
+                 previous_run  TYPE dynpread-fieldname VALUE 'P_PREV',
                  data_set      TYPE dynpread-fieldname VALUE 'P_USAGE',
                END OF screen_field.
     CONSTANTS: BEGIN OF value_column,
@@ -159,6 +169,10 @@ CLASS lcl_value_help DEFINITION FINAL CREATE PUBLIC.
     "! The check variant as typed on the screen - a value help event does not transport it.
     CLASS-METHODS check_variant_on_screen
       RETURNING VALUE(result) TYPE zif_ccr_atc_reader=>check_variant.
+
+    "! Offers the complete runs of the check variant on the screen for a screen field.
+    CLASS-METHODS offer_runs
+      IMPORTING screen_field TYPE dynpread-fieldname.
 
     CLASS-METHODS offer
       IMPORTING value_column TYPE dfies-fieldname
@@ -271,6 +285,12 @@ ENDCLASS.
 CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
 
   PUBLIC SECTION.
+    "! The previous run and the changes since then, when the list compares two runs
+    TYPES: BEGIN OF comparison,
+             run     TYPE zif_ccr_atc_reader=>run,
+             changes TYPE zif_ccr_comparison=>object_changes,
+           END OF comparison.
+
     METHODS display
       IMPORTING assessments  TYPE zif_ccr_assessor=>assessments
                 summary      TYPE zif_ccr_assessor=>summary
@@ -279,7 +299,8 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
                 atc_reader   TYPE REF TO zif_ccr_atc_reader
                 usage_reader TYPE REF TO zif_ccr_usage_reader
                 objects      TYPE zif_ccr_classifier=>object_keys
-                changelogs   TYPE zif_ccr_atc_reader=>changelog_list.
+                changelogs   TYPE zif_ccr_atc_reader=>changelog_list
+                comparison   TYPE comparison OPTIONAL.
 
   PRIVATE SECTION.
     "! A row of the list: the assessment with the color of its level
@@ -288,6 +309,11 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
     TYPES package TYPE zif_ccr_classifier=>package_name.
     "! Order of the worklist: 1 objects in use, 2 usage unknown, 3 not used
     TYPES work_group TYPE i.
+    "! Compared with a previous run: level then, new and fixed findings, better or worse
+    TYPES previous_level TYPE zif_ccr_level_rules=>clean_core_level.
+    TYPES findings_new TYPE i.
+    TYPES findings_fixed TYPE i.
+    TYPES change TYPE zif_ccr_comparison=>change_code.
     TYPES colors TYPE lvc_t_scol.
     TYPES END OF output_row.
     TYPES output_rows TYPE STANDARD TABLE OF output_row WITH EMPTY KEY.
@@ -356,9 +382,20 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
       IMPORTING level         TYPE zif_ccr_level_rules=>clean_core_level
       RETURNING VALUE(result) TYPE lvc_t_scol.
 
-    "! Functions, look, layouts and column names of the list
+    "! Functions, look, layouts and column names of the list; the columns of the comparison only
+    "! when two runs are compared
     METHODS prepare_list
-      IMPORTING alv TYPE REF TO cl_salv_table.
+      IMPORTING alv      TYPE REF TO cl_salv_table
+                compared TYPE abap_bool.
+
+    "! The level before, new and fixed findings, and the change of each row.
+    METHODS add_changes
+      IMPORTING changes TYPE zif_ccr_comparison=>object_changes.
+
+    "! "<run>: 3 objects better, 1 worse; 12 findings new, 40 fixed", empty without a comparison
+    METHODS comparison_text
+      IMPORTING comparison    TYPE comparison
+      RETURNING VALUE(result) TYPE string.
 
     "! Zebra pattern and the level colors, the same in list and popup
     METHODS set_look
@@ -407,7 +444,17 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
                 data_set      TYPE zif_ccr_usage_reader=>data_set
                 summary       TYPE zif_ccr_assessor=>summary
                 changelogs    TYPE zif_ccr_atc_reader=>changelog_list
+                comparison    TYPE string
       RETURNING VALUE(result) TYPE REF TO cl_salv_form_layout_grid.
+
+    "! Writes the notes on the usage data below a row: both weaken a proposal to retire.
+    "!
+    "! @parameter result | The number of lines written
+    METHODS note_lines
+      IMPORTING data_set      TYPE zif_ccr_usage_reader=>data_set
+                grid          TYPE REF TO cl_salv_form_layout_grid
+                after_row     TYPE i
+      RETURNING VALUE(result) TYPE i.
 
     "! "2023 SP 0000 - 2025 SP 0001" for the newest changelog, or a note that none is loaded
     METHODS changelog_text
@@ -485,6 +532,8 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
     TYPES: BEGIN OF screen_selection,
              check_variant TYPE zif_ccr_atc_reader=>check_variant,
              run_id        TYPE sysuuid_c32,
+             "! A previous run of the same objects, to compare with; optional
+             previous_id   TYPE sysuuid_c32,
              packages      TYPE zif_ccr_atc_reader=>package_range,
              object_types  TYPE zif_ccr_atc_reader=>object_type_range,
              usage_id      TYPE sysuuid_c32,
@@ -509,6 +558,8 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
     DATA assessor TYPE REF TO zif_ccr_assessor.
     "! The objects of the packages and object types on the screen, with their package
     DATA objects TYPE zif_ccr_classifier=>object_keys.
+    "! The findings of the chosen run, for the comparison with a previous run
+    DATA run_findings TYPE zif_ccr_level_rules=>findings.
 
     "! The chosen run, if it is a complete run of the check variant; initial otherwise.
     METHODS chosen_run
@@ -539,6 +590,12 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
       IMPORTING result_id     TYPE satc_d_result_id
                 usage_id      TYPE susg_admin-usgid
       RETURNING VALUE(result) TYPE zif_ccr_assessor=>assessments.
+
+    "! The changes since the previous run on the screen; initial without one, or when it is not a
+    "! complete run of the check variant that checked this system.
+    METHODS comparison_of
+      IMPORTING assessments   TYPE zif_ccr_assessor=>assessments
+      RETURNING VALUE(result) TYPE lcl_alv=>comparison.
 
     "! Shows the result in the output chosen on the screen.
     METHODS show
@@ -586,6 +643,7 @@ SELECTION-SCREEN END OF BLOCK b03.
 SELECTION-SCREEN BEGIN OF BLOCK b01 WITH FRAME TITLE TEXT-b01.
 PARAMETERS p_chkv TYPE satc_ac_resulth-chk_profile_name DEFAULT 'ABAP_CLEAN_CORE_DEVELOPMENT'.
 PARAMETERS p_run TYPE sysuuid_c32.
+PARAMETERS p_prev TYPE sysuuid_c32.
 SELECT-OPTIONS s_pack FOR package_name.
 SELECT-OPTIONS s_type FOR object_type.
 SELECTION-SCREEN END OF BLOCK b01.
@@ -628,6 +686,9 @@ AT SELECTION-SCREEN.
 AT SELECTION-SCREEN ON VALUE-REQUEST FOR p_run.
   lcl_value_help=>choose_run( ).
 
+AT SELECTION-SCREEN ON VALUE-REQUEST FOR p_prev.
+  lcl_value_help=>choose_previous_run( ).
+
 AT SELECTION-SCREEN ON VALUE-REQUEST FOR p_usage.
   lcl_value_help=>choose_data_set( ).
 
@@ -637,6 +698,7 @@ AT SELECTION-SCREEN ON VALUE-REQUEST FOR p_usage.
 START-OF-SELECTION.
   NEW lcl_application( VALUE #( check_variant = p_chkv
                                 run_id        = p_run
+                                previous_id   = p_prev
                                 packages      = s_pack[]
                                 object_types  = s_type[]
                                 usage_id      = p_usage
@@ -657,6 +719,16 @@ START-OF-SELECTION.
 CLASS lcl_value_help IMPLEMENTATION.
 
   METHOD choose_run.
+    offer_runs( screen_field-run ).
+  ENDMETHOD.
+
+
+  METHOD choose_previous_run.
+    offer_runs( screen_field-previous_run ).
+  ENDMETHOD.
+
+
+  METHOD offer_runs.
     DATA(atc_reader) = CAST zif_ccr_atc_reader( NEW zcl_ccr_atc_reader( ) ).
     DATA(values) = VALUE run_values( FOR run IN atc_reader->runs( check_variant_on_screen( ) )
                                      ( result_id      = |{ run-result_id }|
@@ -665,7 +737,7 @@ CLASS lcl_value_help IMPLEMENTATION.
                                        scheduled_on   = run-scheduled_on
                                        checked_system = run-checked_system ) ).
     offer( EXPORTING value_column = value_column-run
-                     screen_field = screen_field-run
+                     screen_field = screen_field
            CHANGING  values       = values ).
   ENDMETHOD.
 
@@ -848,6 +920,7 @@ CLASS lcl_alv IMPLEMENTATION.
                                                               object_name = assessment-object_name ]-package OPTIONAL )
                                colors     = colors_of( assessment-level )
                                work_group = work_group_of( assessment-usage_state ) ) ) ).
+    add_changes( comparison-changes ).
     " the worklist: objects in use with the highest debt first, the ones to retire last
     SORT rows BY work_group debt_score DESCENDING level DESCENDING object_type object_name.
     reader = atc_reader.
@@ -858,12 +931,14 @@ CLASS lcl_alv IMPLEMENTATION.
     TRY.
         cl_salv_table=>factory( IMPORTING r_salv_table = DATA(alv)
                                 CHANGING  t_table      = rows ).
-        prepare_list( alv ).
+        prepare_list( alv      = alv
+                      compared = xsdbool( comparison-run IS NOT INITIAL ) ).
         SET HANDLER on_double_click on_object_click FOR alv->get_event( ).
         alv->set_top_of_list( list_header( run        = run
                                            data_set   = data_set
                                            summary    = summary
-                                           changelogs = changelogs ) ).
+                                           changelogs = changelogs
+                                           comparison = comparison_text( comparison ) ) ).
         alv->display( ).
       CATCH cx_salv_msg INTO DATA(failure).
         MESSAGE failure TYPE 'S' DISPLAY LIKE 'E'.
@@ -899,11 +974,21 @@ CLASS lcl_alv IMPLEMENTATION.
                                      ( name = 'FINDINGS_SUCCESSOR' text = TEXT-c35 short = TEXT-c36 )
                                      ( name = 'POTENTIAL_SCORE'    text = TEXT-c37 short = TEXT-c38 )
                                      ( name = 'FINDINGS_NEVER_RAN' text = TEXT-c39 short = TEXT-c40 )
-                                     ( name = 'NEXT_STEP'          text = TEXT-c41 ) ) ).
+                                     ( name = 'NEXT_STEP'          text = TEXT-c41 )
+                                     ( name = 'PREVIOUS_LEVEL'     text = TEXT-c45 short = TEXT-c46 )
+                                     ( name = 'FINDINGS_NEW'       text = TEXT-c47 short = TEXT-c48 )
+                                     ( name = 'FINDINGS_FIXED'     text = TEXT-c49 short = TEXT-c50 )
+                                     ( name = 'CHANGE'             text = TEXT-c51 ) ) ).
     TRY.
         alv->get_columns( )->set_column_position( columnname = 'PACKAGE'
                                                   position   = 3 ).
         alv->get_columns( )->get_column( 'WORK_GROUP' )->set_technical( abap_true ).
+        IF compared = abap_false.
+          alv->get_columns( )->get_column( 'PREVIOUS_LEVEL' )->set_technical( abap_true ).
+          alv->get_columns( )->get_column( 'FINDINGS_NEW' )->set_technical( abap_true ).
+          alv->get_columns( )->get_column( 'FINDINGS_FIXED' )->set_technical( abap_true ).
+          alv->get_columns( )->get_column( 'CHANGE' )->set_technical( abap_true ).
+        ENDIF.
         CAST cl_salv_column_table( alv->get_columns( )->get_column( 'OBJECT_NAME' )
           )->set_cell_type( if_salv_c_cell_type=>hotspot ).
       CATCH cx_salv_not_found ##NO_HANDLER.
@@ -1155,28 +1240,80 @@ CLASS lcl_alv IMPLEMENTATION.
     result->create_text( row    = 3
                          column = 2
                          text   = changelog_text( changelogs ) ).
+    DATA(last_row) = 3.
+    IF comparison IS NOT INITIAL.
+      last_row = 4.
+      result->create_label( row    = last_row
+                            column = 1
+                            text   = TEXT-h22 ).
+      result->create_text( row    = last_row
+                           column = 2
+                           text   = comparison ).
+    ENDIF.
 
-    " notes on the usage data: both weaken a proposal to retire
+    last_row += note_lines( data_set  = data_set
+                            grid      = result
+                            after_row = last_row ).
+    summary_lines( summary   = summary
+                   grid      = result
+                   first_row = last_row + 1 ).
+  ENDMETHOD.
+
+
+  METHOD add_changes.
+    LOOP AT rows REFERENCE INTO DATA(row).
+      DATA(object_change) = VALUE zif_ccr_comparison=>object_change( changes[ object_type = row->object_type
+                                                                              object_name = row->object_name ]
+                                                                     OPTIONAL ).
+      row->previous_level = object_change-previous_level.
+      row->findings_new   = object_change-findings_new.
+      row->findings_fixed = object_change-findings_fixed.
+      row->change         = object_change-change.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD note_lines.
     DATA(notes) = VALUE string_table( ( COND #( WHEN data_set-days_available < days_of_a_year
                                                 THEN CONV #( TEXT-h04 ) ) )
                                       ( COND #( WHEN data_set-kind = local_data
                                                 THEN CONV #( TEXT-h05 ) ) ) ).
     DELETE notes WHERE table_line IS INITIAL.
     LOOP AT notes REFERENCE INTO DATA(note).
-      DATA(row) = 3 + sy-tabix.
+      DATA(row) = after_row + sy-tabix.
       IF sy-tabix = 1.
-        result->create_label( row    = row
-                              column = 1
-                              text   = TEXT-h03 ).
+        grid->create_label( row    = row
+                            column = 1
+                            text   = TEXT-h03 ).
       ENDIF.
-      result->create_text( row    = row
-                           column = 2
-                           text   = note->* ).
+      grid->create_text( row    = row
+                         column = 2
+                         text   = note->* ).
     ENDLOOP.
+    result = lines( notes ).
+  ENDMETHOD.
 
-    summary_lines( summary   = summary
-                   grid      = result
-                   first_row = 4 + lines( notes ) ).
+
+  METHOD comparison_text.
+    IF comparison-run IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA(better) = REDUCE i( INIT sum = 0
+                             FOR better_change IN comparison-changes
+                             WHERE ( change = zif_ccr_comparison=>change-better )
+                             NEXT sum = sum + 1 ).
+    DATA(worse) = REDUCE i( INIT sum = 0
+                            FOR worse_change IN comparison-changes
+                            WHERE ( change = zif_ccr_comparison=>change-worse )
+                            NEXT sum = sum + 1 ).
+    DATA(new) = REDUCE i( INIT sum = 0
+                          FOR new_change IN comparison-changes
+                          NEXT sum = sum + new_change-findings_new ).
+    DATA(fixed) = REDUCE i( INIT sum = 0
+                            FOR fixed_change IN comparison-changes
+                            NEXT sum = sum + fixed_change-findings_fixed ).
+    result = |{ comparison-run-title } ({ comparison-run-result_id }): { better } { TEXT-h23 }, |
+          && |{ worse } { TEXT-h24 }; { new } { TEXT-h25 }, { fixed } { TEXT-h26 }|.
   ENDMETHOD.
 
 
@@ -1382,8 +1519,38 @@ CLASS lcl_application IMPLEMENTATION.
                                  atc_reader   = atc_reader
                                  usage_reader = usage_reader
                                  objects      = objects
-                                 changelogs   = atc_reader->changelogs( ) ).
+                                 changelogs   = atc_reader->changelogs( )
+                                 comparison   = comparison_of( assessments ) ).
     ENDCASE.
+  ENDMETHOD.
+
+
+  METHOD comparison_of.
+    DATA previous_id TYPE satc_d_result_id.
+
+    IF selection-previous_id IS INITIAL.
+      RETURN.
+    ENDIF.
+    previous_id = selection-previous_id.
+    DATA(runs) = atc_reader->runs( selection-check_variant ).
+    DATA(previous_run) = VALUE zif_ccr_atc_reader=>run( runs[ result_id = previous_id ] OPTIONAL ).
+    IF previous_run IS INITIAL OR checks_this_system( previous_run ) = abap_false.
+      MESSAGE TEXT-e11 TYPE 'S' DISPLAY LIKE 'W'.
+      RETURN.
+    ENDIF.
+    " a reader of its own: the other one keeps the findings of the chosen run for the popup
+    DATA(previous_reader) = CAST zif_ccr_atc_reader( NEW zcl_ccr_atc_reader( ) ).
+    DATA(previous_findings) = previous_reader->findings( previous_run-result_id ).
+    DATA(rules) = CAST zif_ccr_level_rules( NEW zcl_ccr_level_rules( ) ).
+    DATA(classifier) = CAST zif_ccr_classifier( NEW zcl_ccr_classifier( rules ) ).
+    DATA(comparison) = CAST zif_ccr_comparison( NEW zcl_ccr_comparison( rules ) ).
+    result = VALUE #( run     = previous_run
+                      changes = comparison->compare( current           = CORRESPONDING #( assessments )
+                                                     previous          = classifier->classify(
+                                                                           findings = previous_findings
+                                                                           objects  = objects )
+                                                     current_findings  = run_findings
+                                                     previous_findings = previous_findings ) ).
   ENDMETHOD.
 
 
@@ -1432,6 +1599,7 @@ CLASS lcl_application IMPLEMENTATION.
       RETURN.
     ENDIF.
     DATA(findings) = atc_reader->findings( result_id ).
+    run_findings = findings.
 
     DATA(classifier) = CAST zif_ccr_classifier( NEW zcl_ccr_classifier( NEW zcl_ccr_level_rules( ) ) ).
     DATA(object_levels) = classifier->classify( findings = findings
