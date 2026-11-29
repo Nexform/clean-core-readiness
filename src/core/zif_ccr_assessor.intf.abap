@@ -9,6 +9,8 @@ INTERFACE zif_ccr_assessor PUBLIC.
   TYPES usage_state_code TYPE c LENGTH 8.
   "! What to do with an object: one of the values of PROPOSAL
   TYPES proposal_code TYPE c LENGTH 16.
+  "! Share of objects in percent, one decimal
+  TYPES share_percent TYPE p LENGTH 4 DECIMALS 1.
 
   "! Usage of one object, summed over its procedures
   TYPES: BEGIN OF object_usage,
@@ -45,6 +47,8 @@ INTERFACE zif_ccr_assessor PUBLIC.
            findings_d       TYPE i,
            "! Findings that use an SAP object deleted in an upgrade (changelog of SAP objects)
            findings_upgrade TYPE i,
+           "! Findings weighted by level: B 1, C 3, D 10 (DEBT_WEIGHT)
+           debt_score       TYPE i,
            usage_state      TYPE usage_state_code,
            executions       TYPE execution_count,
            last_used        TYPE d,
@@ -61,11 +65,12 @@ INTERFACE zif_ccr_assessor PUBLIC.
 
   "! Number of objects of one level, by usage state
   TYPES: BEGIN OF summary_line,
-           level    TYPE zif_ccr_level_rules=>clean_core_level,
-           used     TYPE i,
-           unknown  TYPE i,
-           not_used TYPE i,
-           total    TYPE i,
+           level      TYPE zif_ccr_level_rules=>clean_core_level,
+           used       TYPE i,
+           unknown    TYPE i,
+           not_used   TYPE i,
+           total      TYPE i,
+           debt_score TYPE i,
          END OF summary_line.
   "! One line per level, A to D
   TYPES summary TYPE STANDARD TABLE OF summary_line WITH EMPTY KEY.
@@ -91,6 +96,15 @@ INTERFACE zif_ccr_assessor PUBLIC.
                maintenance         TYPE relation_code VALUE 'MAINTAINS',
                enhancement         TYPE relation_code VALUE 'ENHO',
              END OF relation.
+
+  "! Weight of one finding in the technical debt score: the worse the level, the more effort it
+  "! stands for. This tool's weights, after the key figures of the custom code migration
+  "! (software-heroes.com, "CCM - Calculate key figures"); SAP Cloud ALM computes its own score.
+  CONSTANTS: BEGIN OF debt_weight,
+               b TYPE i VALUE 1,
+               c TYPE i VALUE 3,
+               d TYPE i VALUE 10,
+             END OF debt_weight.
 
   "! RETIRE marks a candidate: the owner of the object decides, nothing is deleted.
   "! RETIRE WITH BDEF is a behavior pool that did not run: it cannot go without its behavior
@@ -135,13 +149,22 @@ INTERFACE zif_ccr_assessor PUBLIC.
               relations     TYPE object_relations OPTIONAL
     RETURNING VALUE(result) TYPE assessments.
 
-  "! Counts the assessed objects per level and usage state: how much custom code there is
-  "! on each level, and how much of it is in use.
+  "! Counts the assessed objects per level and usage state, and sums their debt score: how
+  "! much custom code there is on each level, and how much of it is in use.
   "!
   "! @parameter assessments | Assessed objects
   "! @parameter result      | One line for each level A to D, also for a level without objects
   METHODS summarize
     IMPORTING assessments   TYPE assessments
     RETURNING VALUE(result) TYPE summary.
+
+  "! Clean core share: the objects at level A or B, in percent of all objects - the KPI SAP
+  "! Cloud ALM reports for the extensibility of a system.
+  "!
+  "! @parameter summary | Summary of the assessed objects
+  "! @parameter result  | Share in percent; 0 without objects
+  METHODS clean_core_share
+    IMPORTING summary       TYPE summary
+    RETURNING VALUE(result) TYPE share_percent.
 
 ENDINTERFACE.

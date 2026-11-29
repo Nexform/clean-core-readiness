@@ -76,12 +76,12 @@ No ATC run yet? The two buttons at the top of the selection screen help: **How t
 | Check variant | The variant of the ATC run, default `ABAP_CLEAN_CORE_DEVELOPMENT` |
 | ATC run | F4 lists the complete runs of that variant with title, run series, time and the system they checked |
 | Packages of the run | The packages the ATC run checked; their subpackages are included |
-| Object types | Default CLAS, INTF, PROG, FUGR, DDLS, BDEF, ENHO. Other types carry no code and would all be level A |
+| Object types | Default CLAS, INTF, PROG, FUGR, DDLS, BDEF, ENHO: the types that carry logic, as SAP Cloud ALM counts "focus object types" for its extensibility KPIs. Dictionary types carry no code and would all be level A |
 | Usage data set | F4 lists the usage data sets of `SUSG` with system and period |
 
 ATC run, packages and usage data set are required; the report says so when one is missing.
 
-The ALV list shows one row per object: type, name, level, findings per level (B, C, D), usage state, executions, last use, proposal, and the related object: why an object that did not run is usage unknown, or which idle code goes with an object proposed for retirement. A column counts the findings that use an SAP object deleted in an upgrade (changelog of SAP objects); the popup flags them. Above the list: the ATC run and the system it checked, the period and system of the usage data, whether a changelog of SAP objects is loaded, and a note when that data is weak ground for retirement (less than a year, or local data of this system). Objects the system generated (TADIR generation flag set) are left out. Export the list with the ALV toolbar (Export, Spreadsheet).
+The ALV list shows one row per object: type, name, level, findings per level (B, C, D), usage state, executions, last use, proposal, and the related object: why an object that did not run is usage unknown, or which idle code goes with an object proposed for retirement. The column "Debt score" weighs the findings of an object (B 1, C 3, D 10); the summary above the list sums it per level, and the total line gives the clean core share (objects at level A or B). A column counts the findings that use an SAP object deleted in an upgrade (changelog of SAP objects); the popup flags them. Above the list: the ATC run and the system it checked, the period and system of the usage data, whether a changelog of SAP objects is loaded, and a note when that data is weak ground for retirement (less than a year, or local data of this system). Objects the system generated (TADIR generation flag set) are left out. Export the list with the ALV toolbar (Export, Spreadsheet).
 
 How to run ATC with the clean core variant and how to read the result by hand: [Clean Core Readiness: a short guide](docs/guide.md).
 

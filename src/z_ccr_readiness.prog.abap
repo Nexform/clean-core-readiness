@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.8 ()                \   #*
+*#      |       __)    /        Version: 1.9 ()                \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -67,6 +67,12 @@
 *&--------------------------------------------------------------------&*
 *& Description    : Findings that break at upgrade: count in the list, *
 *&                  flag in the popup, loaded changelog in the header  *
+*& Author         : George Drakos                                      *
+*& Date           : 29/11/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
+*& Description    : Technical debt score per object and level, clean   *
+*&                  core share in the total line                       *
 *& Author         : George Drakos                                      *
 *& Date           : 29/11/2026                                         *
 *& Change Request :                                                    *
@@ -197,9 +203,11 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
     TYPES colors TYPE lvc_t_scol.
     TYPES END OF output_row.
     TYPES output_rows TYPE STANDARD TABLE OF output_row WITH EMPTY KEY.
+    "! SHORT is for a narrow column; without it the first 10 characters of TEXT are used
     TYPES: BEGIN OF column_text,
-             name TYPE lvc_fname,
-             text TYPE scrtext_m,
+             name  TYPE lvc_fname,
+             text  TYPE scrtext_m,
+             short TYPE scrtext_s,
            END OF column_text.
     TYPES column_texts TYPE STANDARD TABLE OF column_text WITH EMPTY KEY.
     "! A clean core finding of one object, as the popup shows it
@@ -626,7 +634,8 @@ CLASS lcl_alv IMPLEMENTATION.
                                      ( name = 'PACKAGE'     text = TEXT-c23 )
                                      ( name = 'RELATED_BY'     text = TEXT-c24 )
                                      ( name = 'RELATED_OBJECT' text = TEXT-c25 )
-                                     ( name = 'FINDINGS_UPGRADE' text = TEXT-c26 ) ) ).
+                                     ( name = 'FINDINGS_UPGRADE' text = TEXT-c26 short = TEXT-c29 )
+                                     ( name = 'DEBT_SCORE' text = TEXT-c28 ) ) ).
     TRY.
         alv->get_columns( )->set_column_position( columnname = 'PACKAGE'
                                                   position   = 3 ).
@@ -642,7 +651,8 @@ CLASS lcl_alv IMPLEMENTATION.
     LOOP AT texts INTO DATA(text).
       TRY.
           DATA(column) = columns->get_column( text-name ).
-          column->set_short_text( CONV #( text-text ) ).
+          column->set_short_text( COND #( WHEN text-short IS NOT INITIAL THEN text-short
+                                          ELSE CONV #( text-text ) ) ).
           column->set_medium_text( text-text ).
           column->set_long_text( CONV #( text-text ) ).
         CATCH cx_salv_not_found.
@@ -878,21 +888,24 @@ CLASS lcl_alv IMPLEMENTATION.
       total-unknown  += line->unknown.
       total-not_used += line->not_used.
       total-total    += line->total.
+      total-debt_score += line->debt_score.
     ENDLOOP.
 
     DATA(total_row) = first_row + lines( summary ).
     grid->create_label( row    = total_row
                         column = 1
                         text   = TEXT-h12 ).
+    DATA(share) = NEW zcl_ccr_assessor( )->zif_ccr_assessor~clean_core_share( summary ).
     grid->create_text( row    = total_row
                        column = 2
-                       text   = summary_text( total ) ).
+                       text   = |{ summary_text( total ) }; { TEXT-h17 } { share } %| ).
   ENDMETHOD.
 
 
   METHOD summary_text.
     result = |{ line-total } { TEXT-h11 }: { line-used } { TEXT-h08 }, |
-          && |{ line-unknown } { TEXT-h09 }, { line-not_used } { TEXT-h10 }|.
+          && |{ line-unknown } { TEXT-h09 }, { line-not_used } { TEXT-h10 }; |
+          && |{ TEXT-h18 } { line-debt_score }|.
   ENDMETHOD.
 
 ENDCLASS.
