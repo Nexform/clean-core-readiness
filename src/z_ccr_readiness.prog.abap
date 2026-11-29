@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.6 ()                \   #*
+*#      |       __)    /        Version: 1.7 ()                \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -54,6 +54,13 @@
 *& Description    : Retire safety: where-used of the objects proposed  *
 *&                  for retirement and the usage of their referrers;   *
 *&                  AMDP classes are never "not used"                  *
+*& Author         : George Drakos                                      *
+*& Date           : 29/11/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
+*& Description    : Parts of larger objects: maintenance dialogs are   *
+*&                  never "not used", BAdI implementation classes are  *
+*&                  retired with their enhancement implementation      *
 *& Author         : George Drakos                                      *
 *& Date           : 29/11/2026                                         *
 *& Change Request :                                                    *

@@ -34,6 +34,9 @@ CLASS ltc_assessor DEFINITION FINAL FOR TESTING
     METHODS when_amdp_class_then_unknown FOR TESTING.
     METHODS when_pool_referrer_ran_unknown FOR TESTING.
     METHODS when_used_then_no_referrer FOR TESTING.
+    METHODS when_maintenance_then_unknown FOR TESTING.
+    METHODS when_badi_class_idle_then_enho FOR TESTING.
+    METHODS when_other_badi_class_ran FOR TESTING.
     METHODS when_summarized_then_counted FOR TESTING.
     METHODS when_no_object_then_four_lines FOR TESTING.
 
@@ -54,6 +57,12 @@ CLASS ltc_assessor DEFINITION FINAL FOR TESTING
     METHODS subclass_assessment
       IMPORTING superclass_executions TYPE zif_ccr_assessor=>execution_count
       RETURNING VALUE(result)         TYPE zif_ccr_assessor=>assessment.
+
+    "! Assesses two BAdI implementation classes of one enhancement implementation, ZCL_BADI_IDLE
+    "! that did not run and ZCL_BADI_OTHER, and hands back the row of ZCL_BADI_IDLE.
+    METHODS badi_class_assessment
+      IMPORTING other_executions TYPE zif_ccr_assessor=>execution_count
+      RETURNING VALUE(result)    TYPE zif_ccr_assessor=>assessment.
 
     "! Assesses ZCL_IDLE, level C, that did not run and that ZREFERRER of the given type refers
     "! to, and hands back the row of ZCL_IDLE. ZREFERRER is not one of the assessed objects.
@@ -547,6 +556,87 @@ CLASS ltc_assessor IMPLEMENTATION.
                                         msg = `An object that ran is used, whoever refers to it` ).
     cl_abap_unit_assert=>assert_initial( act = assessment-related_by
                                          msg = `A used object names no related object` ).
+  ENDMETHOD.
+
+
+  METHOD when_maintenance_then_unknown.
+    " ARRANGE the function group of the maintenance dialog of ZTABLE; nobody maintained it
+    DATA(object_levels) = VALUE zif_ccr_classifier=>object_levels(
+      ( object_type = 'FUGR' object_name = 'ZTABLE_MAINT' level = zif_ccr_level_rules=>level-a ) ).
+    DATA(relations) = VALUE zif_ccr_assessor=>object_relations(
+      ( object_type = 'FUGR'
+        object_name = 'ZTABLE_MAINT'
+        relation    = zif_ccr_assessor=>relation-maintenance
+        target_type = 'TABL'
+        target_name = 'ZTABLE' ) ).
+
+    " ACT
+    DATA(assessments) = cut->assess( object_levels = object_levels
+                                     usages        = VALUE #( )
+                                     relations     = relations ).
+    DATA(assessment) = assessments[ object_name = 'ZTABLE_MAINT' ].
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-unknown
+                                        msg = `A maintenance dialog runs only when someone maintains its table` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-proposal
+                                        exp = zif_ccr_assessor=>proposal-keep
+                                        msg = `A maintenance dialog is not retired` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-related_object
+                                        exp = CONV zif_ccr_level_rules=>object_name( 'ZTABLE' )
+                                        msg = `The row names the table` ).
+  ENDMETHOD.
+
+
+  METHOD badi_class_assessment.
+    DATA(object_levels) = VALUE zif_ccr_classifier=>object_levels(
+      ( object_type = 'CLAS' object_name = 'ZCL_BADI_IDLE'  level = zif_ccr_level_rules=>level-b )
+      ( object_type = 'CLAS' object_name = 'ZCL_BADI_OTHER' level = zif_ccr_level_rules=>level-a ) ).
+    DATA(usages) = COND zif_ccr_assessor=>object_usages(
+      WHEN other_executions > 0
+      THEN VALUE #( ( object_type = 'CLAS'
+                      object_name = 'ZCL_BADI_OTHER'
+                      executions  = other_executions
+                      last_used   = '20261126' ) ) ).
+    DATA(relations) = VALUE zif_ccr_assessor=>object_relations(
+      relation    = zif_ccr_assessor=>relation-enhancement
+      target_type = 'ENHO'
+      target_name = 'ZEI_ANY_BADI'
+      ( object_type = 'CLAS' object_name = 'ZCL_BADI_IDLE' )
+      ( object_type = 'CLAS' object_name = 'ZCL_BADI_OTHER' ) ).
+
+    DATA(assessments) = cut->assess( object_levels = object_levels
+                                     usages        = usages
+                                     relations     = relations ).
+
+    result = assessments[ object_type = 'CLAS'
+                          object_name = 'ZCL_BADI_IDLE' ].
+  ENDMETHOD.
+
+
+  METHOD when_badi_class_idle_then_enho.
+    " ACT
+    DATA(assessment) = badi_class_assessment( 0 ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-proposal
+                                        exp = zif_ccr_assessor=>proposal-retire_with_enho
+                                        msg = `A BAdI class that did not run goes only with its enhancement` ).
+  ENDMETHOD.
+
+
+  METHOD when_other_badi_class_ran.
+    " ACT
+    DATA(assessment) = badi_class_assessment( 12 ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-unknown
+                                        msg = `Another class of the enhancement ran: it is in use` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-related_by
+                                        exp = zif_ccr_assessor=>relation-enhancement
+                                        msg = `The row names the enhancement as reason` ).
   ENDMETHOD.
 
 

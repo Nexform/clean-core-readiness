@@ -3,9 +3,9 @@
 "! system they checked from their system context in SATC_AC_SYS, findings from
 "! CL_SATC_API_FACTORY, their attributes from CL_SATC_API_MAPPINGS, titles of checks and messages
 "! from CL_SATC_CI_CHECK_DIRECTORY, objects from TADIR, class categories and behavior definitions
-"! from SEOCLASSDF, superclasses from SEOMETAREL - as confirmed on S/4HANA 2025 (Z_CCR_PROBE and
-"! SE24). Keeps the findings of the run it read last, so the details of one object are read only
-"! when asked for.
+"! from SEOCLASSDF, superclasses from SEOMETAREL, maintenance dialogs from TVDIR, BAdI classes
+"! from ENHOBJ - as confirmed on S/4HANA 2025 (Z_CCR_PROBE, SE24, SE16). Keeps the findings of
+"! the run it read last, so the details of one object are read only when asked for.
 CLASS zcl_ccr_atc_reader DEFINITION
   PUBLIC
   FINAL
@@ -113,6 +113,11 @@ CLASS zcl_ccr_atc_reader DEFINITION
     CONSTANTS behavior_type TYPE zif_ccr_level_rules=>object_type VALUE 'BDEF'.
     CONSTANTS function_group_type TYPE zif_ccr_level_rules=>object_type VALUE 'FUGR'.
     CONSTANTS program_type TYPE zif_ccr_level_rules=>object_type VALUE 'PROG'.
+    CONSTANTS table_type TYPE zif_ccr_level_rules=>object_type VALUE 'TABL'.
+    CONSTANTS enhancement_type TYPE zif_ccr_level_rules=>object_type VALUE 'ENHO'.
+    "! ENHOBJ: the class of a BAdI implementation is an element of type CLAS used as USEO
+    "! (probe 1.6)
+    CONSTANTS badi_class_usage TYPE enhobj-elemusage VALUE 'USEO'.
     "! CROSS type of a call of a function module (probe 1.7)
     CONSTANTS function_call TYPE cross-type VALUE 'F'.
     "! Program type (TRDIR-SUBC) of an include, of a behavior definition and of a subroutine pool
@@ -149,6 +154,16 @@ CLASS zcl_ccr_atc_reader DEFINITION
       RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
 
     METHODS amdp_relations
+      IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
+
+    "! The table or view of each function group that is a maintenance dialog (TVDIR-AREA).
+    METHODS maintenance_relations
+      IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
+
+    "! The enhancement implementation of each BAdI implementation class (ENHOBJ).
+    METHODS enhancement_relations
       IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
       RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
 
@@ -333,6 +348,51 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
     result = pool_relations( objects ).
     INSERT LINES OF superclass_relations( objects ) INTO TABLE result.
     INSERT LINES OF amdp_relations( objects ) INTO TABLE result.
+    INSERT LINES OF maintenance_relations( objects ) INTO TABLE result.
+    INSERT LINES OF enhancement_relations( objects ) INTO TABLE result.
+  ENDMETHOD.
+
+
+  METHOD maintenance_relations.
+    IF objects IS INITIAL.
+      RETURN.
+    ENDIF.
+    " TVDIR names the function group of the maintenance dialog of a table or view in AREA
+    " (SE16 on the test system: the seven function groups without any reference of probe 1.8)
+    SELECT FROM @objects AS checked INNER JOIN tvdir AS dialog
+        ON dialog~area = checked~object_name
+      FIELDS checked~object_type, checked~object_name, dialog~tabname
+      WHERE checked~object_type = @function_group_type
+      ORDER BY checked~object_type, checked~object_name, dialog~tabname
+      INTO TABLE @DATA(dialogs).
+    result = VALUE #( FOR dialog_row IN dialogs
+                      ( object_type = dialog_row-object_type
+                        object_name = dialog_row-object_name
+                        relation    = zif_ccr_assessor=>relation-maintenance
+                        target_type = table_type
+                        target_name = dialog_row-tabname ) ).
+  ENDMETHOD.
+
+
+  METHOD enhancement_relations.
+    IF objects IS INITIAL.
+      RETURN.
+    ENDIF.
+    SELECT FROM @objects AS checked INNER JOIN enhobj AS element
+        ON  element~obj_type = checked~object_type
+        AND element~obj_name = checked~object_name
+      FIELDS checked~object_type, checked~object_name, element~enhname
+      WHERE checked~object_type = @class_type
+        AND element~elemusage   = @badi_class_usage
+      GROUP BY checked~object_type, checked~object_name, element~enhname
+      ORDER BY checked~object_type, checked~object_name, element~enhname
+      INTO TABLE @DATA(implementations).
+    result = VALUE #( FOR implementation IN implementations
+                      ( object_type = implementation-object_type
+                        object_name = implementation-object_name
+                        relation    = zif_ccr_assessor=>relation-enhancement
+                        target_type = enhancement_type
+                        target_name = implementation-enhname ) ).
   ENDMETHOD.
 
 
