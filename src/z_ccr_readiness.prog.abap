@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.5 ()                \   #*
+*#      |       __)    /        Version: 1.6 ()                \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -47,6 +47,13 @@
 *& Description    : The run must have checked this system: system of  *
 *&                  the run in the value help and the list header, stop*
 *&                  for a run of another system or object provider     *
+*& Author         : George Drakos                                      *
+*& Date           : 29/11/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
+*& Description    : Retire safety: where-used of the objects proposed  *
+*&                  for retirement and the usage of their referrers;   *
+*&                  AMDP classes are never "not used"                  *
 *& Author         : George Drakos                                      *
 *& Date           : 29/11/2026                                         *
 *& Change Request :                                                    *
@@ -327,11 +334,18 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
       IMPORTING atc_run       TYPE zif_ccr_atc_reader=>run
       RETURNING VALUE(result) TYPE abap_bool.
 
-    "! Findings and objects of the run, classified, then assessed with their usage.
+    "! Findings and objects of the run, classified, then assessed with their usage. The objects
+    "! that did not run are assessed again with the code that refers to them.
     METHODS assess
       IMPORTING result_id     TYPE satc_d_result_id
                 usage_id      TYPE susg_admin-usgid
       RETURNING VALUE(result) TYPE zif_ccr_assessor=>assessments.
+
+    "! Usage of the referrers that are not among the checked objects - theirs is read already.
+    METHODS referrer_usages
+      IMPORTING usage_id      TYPE susg_admin-usgid
+                referrers     TYPE zif_ccr_assessor=>object_relations
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_usages.
 
 ENDCLASS.
 
@@ -935,10 +949,47 @@ CLASS lcl_application IMPLEMENTATION.
                                                 objects  = objects ).
 
     " usage is read for every classified object: one missing here would count as not used
+    DATA(usages) = usage_reader->usages( usage_id = usage_id
+                                         objects  = CORRESPONDING #( object_levels ) ).
+    DATA(relations) = atc_reader->relations( objects ).
     result = assessor->assess( object_levels = object_levels
-                               usages        = usage_reader->usages( usage_id = usage_id
-                                                                     objects  = CORRESPONDING #( object_levels ) )
-                               relations     = atc_reader->relations( objects ) ).
+                               usages        = usages
+                               relations     = relations ).
+
+    " where-used only for the objects that did not run: only their proposal can change, and
+    " reading it for every object would take long
+    DATA(candidates) = VALUE zif_ccr_classifier=>object_keys(
+      FOR assessment IN result WHERE ( usage_state = zif_ccr_assessor=>usage_state-not_used )
+      ( object_type = assessment-object_type
+        object_name = assessment-object_name ) ).
+    IF candidates IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA(referrers) = atc_reader->referrers( candidates ).
+    INSERT LINES OF referrers INTO TABLE relations.
+    INSERT LINES OF referrer_usages( usage_id  = usage_id
+                                     referrers = referrers ) INTO TABLE usages.
+    result = assessor->assess( object_levels = object_levels
+                               usages        = usages
+                               relations     = relations ).
+  ENDMETHOD.
+
+
+  METHOD referrer_usages.
+    DATA targets TYPE zif_ccr_classifier=>object_keys.
+
+    LOOP AT referrers REFERENCE INTO DATA(referrer) WHERE target_type IS NOT INITIAL.
+      IF NOT line_exists( objects[ object_type = referrer->target_type
+                                   object_name = referrer->target_name ] ).
+        INSERT VALUE #( object_type = referrer->target_type
+                        object_name = referrer->target_name ) INTO TABLE targets.
+      ENDIF.
+    ENDLOOP.
+    IF targets IS INITIAL.
+      RETURN.
+    ENDIF.
+    result = usage_reader->usages( usage_id = usage_id
+                                   objects  = targets ).
   ENDMETHOD.
 
 ENDCLASS.

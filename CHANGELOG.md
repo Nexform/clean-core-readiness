@@ -14,6 +14,19 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
+- Objects that other code still needs were proposed for retirement. Before an object that did
+  not run is proposed Retire, the report now reads the code that refers to it: the where-used
+  index for classes (`WBCROSSGT`), the callers of the function modules of a function group and
+  the entries that name a program (`CROSS`), the main programs of an include program
+  (`D010INC`), and for a behavior pool the code that refers to its behavior definition. When
+  such code ran, or its usage cannot be measured (interface, behavior definition, unknown
+  include), the object is "usage unknown", Related by `REFERRER`. When only code that did not
+  run refers to it, the proposal stays Retire and the row names that code, to retire together.
+  Own includes, the other pools of a behavior definition and the test frames of SE37 do not
+  count. New: `ZIF_CCR_ATC_READER~REFERRERS`; relations carry the type of the related object.
+- AMDP classes were proposed for retirement: SUSG does not record database procedures, and the
+  CDS table functions that use them are not in the where-used index. A class that implements
+  `IF_AMDP_MARKER_HDB` and did not run is now "usage unknown", Related by `AMDP`.
 - A class that did not run was proposed for retirement although a related object ran: a
   behavior pool of a behavior definition that another pool serves ("Retire with BDEF"), and a
   class whose superclass ran, for example the MPC_EXT class of a used OData service, whose code

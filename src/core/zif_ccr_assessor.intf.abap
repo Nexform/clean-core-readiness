@@ -23,11 +23,13 @@ INTERFACE zif_ccr_assessor PUBLIC.
   "! How an object is tied to another one: one of the values of RELATION
   TYPES relation_code TYPE c LENGTH 10.
   "! An object tied to another one: a behavior pool to its behavior definition, a class to its
-  "! superclass
+  "! superclass, an AMDP class to the AMDP marker interface, an object to other code that refers
+  "! to it. TARGET_TYPE is initial when the type of the other object is not known.
   TYPES: BEGIN OF object_relation,
            object_type TYPE zif_ccr_level_rules=>object_type,
            object_name TYPE zif_ccr_level_rules=>object_name,
            relation    TYPE relation_code,
+           target_type TYPE zif_ccr_level_rules=>object_type,
            target_name TYPE zif_ccr_level_rules=>object_name,
          END OF object_relation.
   "! Relations of the objects; an object can have several
@@ -45,8 +47,10 @@ INTERFACE zif_ccr_assessor PUBLIC.
            executions     TYPE execution_count,
            last_used      TYPE d,
            proposal       TYPE proposal_code,
-           "! For a class that did not run but whose usage is unknown: the relation to the object
-           "! that ran, and that object - for a behavior pool its behavior definition
+           "! For an object that did not run but whose usage is unknown: the relation to the
+           "! object that ran or cannot be judged, and that object - for a behavior pool its
+           "! behavior definition. For an object proposed for retirement: code that refers to it
+           "! and did not run either, to retire with it
            related_by     TYPE relation_code,
            related_object TYPE zif_ccr_level_rules=>object_name,
          END OF assessment.
@@ -73,10 +77,13 @@ INTERFACE zif_ccr_assessor PUBLIC.
              END OF usage_state.
 
   "! BEHAVIOR_DEFINITION ties a behavior pool to its behavior definition; SUPERCLASS ties a
-  "! class to the class it inherits from.
+  "! class to the class it inherits from; AMDP marks a class with database procedures, which
+  "! the usage data does not show; REFERRER ties an object to other code that refers to it.
   CONSTANTS: BEGIN OF relation,
                behavior_definition TYPE relation_code VALUE 'BDEF',
                superclass          TYPE relation_code VALUE 'SUPERCLASS',
+               amdp                TYPE relation_code VALUE 'AMDP',
+               referrer            TYPE relation_code VALUE 'REFERRER',
              END OF relation.
 
   "! RETIRE marks a candidate: the owner of the object decides, nothing is deleted.
@@ -95,16 +102,21 @@ INTERFACE zif_ccr_assessor PUBLIC.
   "! usage is unknown is never proposed for retirement. A behavior pool that did not run is
   "! proposed RETIRE WITH BDEF instead of RETIRE.
   "!
-  "! A class that did not run is not "not used" when a related object ran: SUSG records the
-  "! class whose code ran, so a class whose code is inherited, or a behavior pool whose
-  "! behavior definition another pool serves, can be in use without a row of its own. Its
-  "! usage is unknown, and the row names the relation and the related object.
+  "! An object that did not run is not "not used" when a related object keeps it: SUSG records
+  "! the class whose code ran, so a class whose code is inherited, or a behavior pool whose
+  "! behavior definition another pool serves, can be in use without a row of its own; SUSG does
+  "! not show database procedures (AMDP); and code that refers to the object may run. Its usage
+  "! is unknown, and the row names the relation and the related object. A referrer keeps the
+  "! object when it ran, when its usage cannot be measured or its type is not known, or when it
+  "! is one of the assessed objects and is kept itself. When only referrers that did not run
+  "! refer to an object, it stays "not used" and the row names one of them: they go together.
   "!
   "! @parameter object_levels | Custom objects with their clean core level
-  "! @parameter usages        | Usage of the objects that ran - other objects have no row
+  "! @parameter usages        | Usage of the objects that ran, also of referrers that are not
+  "!                            assessed - other objects have no row
   "! @parameter relations     | Behavior definition of each behavior pool, superclass of each
-  "!                            class - a behavior pool is a class with a BEHAVIOR_DEFINITION
-  "!                            relation
+  "!                            class, AMDP classes, referrers - a behavior pool is a class with
+  "!                            a BEHAVIOR_DEFINITION relation
   "! @parameter result        | The objects of OBJECT_LEVELS with usage and proposal
   METHODS assess
     IMPORTING object_levels TYPE zif_ccr_classifier=>object_levels

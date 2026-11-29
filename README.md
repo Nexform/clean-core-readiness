@@ -81,7 +81,7 @@ No ATC run yet? The two buttons at the top of the selection screen help: **How t
 
 ATC run, packages and usage data set are required; the report says so when one is missing.
 
-The ALV list shows one row per object: type, name, level, findings per level (B, C, D), usage state, executions, last use, proposal, and the related object when a class that did not run is usage unknown because of it. Above the list: the ATC run and the system it checked, the period and system of the usage data, and a note when that data is weak ground for retirement (less than a year, or local data of this system). Objects the system generated (TADIR generation flag set) are left out. Export the list with the ALV toolbar (Export, Spreadsheet).
+The ALV list shows one row per object: type, name, level, findings per level (B, C, D), usage state, executions, last use, proposal, and the related object: why an object that did not run is usage unknown, or which idle code goes with an object proposed for retirement. Above the list: the ATC run and the system it checked, the period and system of the usage data, and a note when that data is weak ground for retirement (less than a year, or local data of this system). Objects the system generated (TADIR generation flag set) are left out. Export the list with the ALV toolbar (Export, Spreadsheet).
 
 How to run ATC with the clean core variant and how to read the result by hand: [Clean Core Readiness: a short guide](docs/guide.md).
 
@@ -89,7 +89,7 @@ How to run ATC with the clean core variant and how to read the result by hand: [
 
 - An ATC result does not list the objects it checked. The report takes the objects of the packages and object types you enter; they are the scope, and findings of objects outside them are left out. Enter the packages of the ATC run, or a part of them to assess that part.
 - The objects are read in the system where the report runs, so the ATC run must have checked this system. A run of a central ATC system on a remote system (another system ID, or an object provider) stops with a message.
-- *Retire* is proposed per object. Behavior pools are marked *Retire with BDEF*, and a class whose superclass ran is never retired. References from other code (where-used) are not checked yet, nor whether an OData service as a whole is called.
+- *Retire* is proposed per object, and only when nothing keeps the object: a class whose superclass ran, a behavior pool whose behavior definition another pool serves, an AMDP class (database procedures leave no usage data), and an object that other code refers to (where-used: `WBCROSSGT`, `CROSS`, `D010INC`) is usage unknown when that code ran or cannot be judged. Dynamic calls and references from configuration (table maintenance, BOPF, workflow) are not in the where-used index, and whether an OData service as a whole is called is not checked yet. Behavior pools are marked *Retire with BDEF*.
 - Local usage data of a development system says little about production. Use usage data imported from production, covering a full business year.
 - Exempted ATC findings: the test system had none, so it is not confirmed whether they are left out.
 - The three checks other than "Usage of APIs" are read from their message catalogs; on the test system they had findings only on a test object.
