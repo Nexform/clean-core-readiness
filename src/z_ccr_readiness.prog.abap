@@ -619,8 +619,14 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
                 usage_id      TYPE susg_admin-usgid
       RETURNING VALUE(result) TYPE zif_ccr_assessor=>assessments.
 
-    "! The changes since the previous run on the screen; initial without one, or when it is not a
-    "! complete run of the check variant that checked this system.
+    "! The previous run on the screen, if it is a complete run of the check variant that checked
+    "! this system; initial with a message otherwise.
+    METHODS chosen_previous_run
+      RETURNING VALUE(result) TYPE zif_ccr_atc_reader=>run.
+
+    "! The changes since the previous run on the screen; initial without one, when it is not a
+    "! complete run of the check variant that checked this system, or when it has no clean core
+    "! finding for the objects (it checked other packages).
     METHODS comparison_of
       IMPORTING assessments   TYPE zif_ccr_assessor=>assessments
       RETURNING VALUE(result) TYPE lcl_alv=>comparison.
@@ -1631,30 +1637,47 @@ CLASS lcl_application IMPLEMENTATION.
   ENDMETHOD.
 
 
-  METHOD comparison_of.
+  METHOD chosen_previous_run.
     DATA previous_id TYPE satc_d_result_id.
 
+    previous_id = selection-previous_id.
+    DATA(runs) = atc_reader->runs( selection-check_variant ).
+    result = VALUE #( runs[ result_id = previous_id ] OPTIONAL ).
+    IF result IS INITIAL OR checks_this_system( result ) = abap_false.
+      MESSAGE TEXT-e11 TYPE 'S' DISPLAY LIKE 'W'.
+      CLEAR result.
+    ENDIF.
+  ENDMETHOD.
+
+
+  METHOD comparison_of.
     IF selection-previous_id IS INITIAL.
       RETURN.
     ENDIF.
-    previous_id = selection-previous_id.
-    DATA(runs) = atc_reader->runs( selection-check_variant ).
-    DATA(previous_run) = VALUE zif_ccr_atc_reader=>run( runs[ result_id = previous_id ] OPTIONAL ).
-    IF previous_run IS INITIAL OR checks_this_system( previous_run ) = abap_false.
-      MESSAGE TEXT-e11 TYPE 'S' DISPLAY LIKE 'W'.
+    DATA(previous_run) = chosen_previous_run( ).
+    IF previous_run IS INITIAL.
       RETURN.
     ENDIF.
     " a reader of its own: the other one keeps the findings of the chosen run for the popup
     DATA(previous_reader) = CAST zif_ccr_atc_reader( NEW zcl_ccr_atc_reader( ) ).
     DATA(previous_findings) = previous_reader->findings( previous_run-result_id ).
     DATA(rules) = CAST zif_ccr_level_rules( NEW zcl_ccr_level_rules( ) ).
-    DATA(classifier) = CAST zif_ccr_classifier( NEW zcl_ccr_classifier( rules ) ).
+    DATA(previous_levels) = CAST zif_ccr_classifier( NEW zcl_ccr_classifier( rules ) )->classify(
+                              findings = previous_findings
+                              objects  = objects ).
+    " an ATC result does not list the objects it checked: a run without any clean core finding
+    " for these objects most likely checked other packages, and every object would look worse
+    LOOP AT previous_levels TRANSPORTING NO FIELDS WHERE level <> zif_ccr_level_rules=>level-a.
+      EXIT.
+    ENDLOOP.
+    IF sy-subrc <> 0.
+      MESSAGE TEXT-e13 TYPE 'S' DISPLAY LIKE 'W'.
+      RETURN.
+    ENDIF.
     DATA(comparison) = CAST zif_ccr_comparison( NEW zcl_ccr_comparison( rules ) ).
     result = VALUE #( run     = previous_run
                       changes = comparison->compare( current           = CORRESPONDING #( assessments )
-                                                     previous          = classifier->classify(
-                                                                           findings = previous_findings
-                                                                           objects  = objects )
+                                                     previous          = previous_levels
                                                      current_findings  = run_findings
                                                      previous_findings = previous_findings ) ).
   ENDMETHOD.
