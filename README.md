@@ -2,7 +2,7 @@
 
 Open-source ABAP tool that shows where the custom code of an SAP S/4HANA system stands on the clean core levels A–D, and which of that code is still in use.
 
-> **Status: version 0.2.** Tested on S/4HANA 2025 Private Edition. See [Limits](#limits).
+> **Status: version 0.7.** Tested on S/4HANA 2025 Private Edition. See [Limits](#limits).
 
 ## What it does
 
@@ -110,7 +110,10 @@ How to run ATC with the clean core variant and how to read the result by hand: [
 
 - An ATC result does not list the objects it checked. The report takes the objects of the packages and object types you enter; they are the scope, and findings of objects outside them are left out. Enter the packages of the ATC run, or a part of them to assess that part.
 - The objects are read in the system where the report runs, so the ATC run must have checked this system. A run of a central ATC system on a remote system (another system ID, or an object provider) stops with a message.
-- *Retire* is proposed per object, and only when nothing keeps the object: a class whose superclass ran, a behavior pool whose behavior definition another pool serves, an AMDP class (database procedures leave no usage data), the function group of a table maintenance dialog, and an object that other code refers to (where-used: `WBCROSSGT`, `CROSS`, `D010INC`) is usage unknown when that code ran or cannot be judged. Other dynamic calls and references from configuration (BOPF, workflow) are not in the where-used index, and whether an OData service as a whole is called is not checked yet. Behavior pools are marked *Retire with BDEF*, BAdI implementation classes *Retire with ENHO*.
+- *Retire* is proposed per object, and only when nothing keeps the object: a class whose superclass ran, a behavior pool whose behavior definition another pool serves, an AMDP class (database procedures leave no usage data), the function group of a table maintenance dialog, and an object that other code refers to (where-used: `WBCROSSGT`, `CROSS`, `D010INC`) is usage unknown when that code ran or cannot be judged. Other dynamic calls and references from configuration (BOPF, workflow) are not in the where-used index. Behavior pools are marked *Retire with BDEF*, BAdI implementation classes *Retire with ENHO*.
+- *Used (derived)* covers OData V4 and V2 calls of service bindings, behavior pools, BAdI classes, implementing classes and the where-used index. A CDS view used only by other CDS views stays unknown (CDS dependencies are not in the where-used index); so does a service whose entry point SUSG cut at the front.
+- The procedure of a finding is read from the source (`METHOD`, `FORM`, `FUNCTION`); findings in dialog modules and declarations have none. Usage per procedure counts only for objects whose usage is measured.
+- The downloads (JSON, HTML) need SAP GUI: they do not run in the background.
 - Local usage data of a development system says little about production. Use usage data imported from production, covering a full business year.
 - Exempted ATC findings: the test system had none, so it is not confirmed whether they are left out.
 - The three checks other than "Usage of APIs" are read from their message catalogs; on the test system they had findings only on a test object.
