@@ -7,6 +7,12 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Technical debt score and clean core share: the column "Debt score" weighs the findings of an
+  object (B 1, C 3, D 10, constants `ZIF_CCR_ASSESSOR=>DEBT_WEIGHT`); the summary sums it per
+  level; the total line gives the clean core share, the objects at level A or B in percent
+  (`ZIF_CCR_ASSESSOR~CLEAN_CORE_SHARE`). The default object types follow the "focus object
+  types" of SAP Cloud ALM: types that carry logic.
+
 - Findings that break at upgrade: "Usage of APIs" reports an SAP object that SAP deletes in an
   upgrade with the codes `DFUNC`, `DFUNCPA`, `DMETH`, `DMETHPA` and `DTYPE`, once the changelog
   of SAP objects is loaded. The list counts them per object (column "Upgrade findings"), the

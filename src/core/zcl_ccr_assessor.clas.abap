@@ -118,6 +118,9 @@ CLASS zcl_ccr_assessor IMPLEMENTATION.
                                                                 object_name = object_level-object_name ]
                                                         OPTIONAL ).
     result = CORRESPONDING #( object_level ).
+    result-debt_score  = object_level-findings_b * zif_ccr_assessor=>debt_weight-b
+                       + object_level-findings_c * zif_ccr_assessor=>debt_weight-c
+                       + object_level-findings_d * zif_ccr_assessor=>debt_weight-d.
     result-executions  = usage-executions.
     result-last_used   = usage-last_used.
     result-usage_state = usage_state_of( object_type = object_level-object_type
@@ -211,7 +214,23 @@ CLASS zcl_ccr_assessor IMPLEMENTATION.
           line->unknown += 1.
       ENDCASE.
       line->total += 1.
+      line->debt_score += assessment->debt_score.
     ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_assessor~clean_core_share.
+    DATA(total) = REDUCE i( INIT sum = 0
+                            FOR line IN summary
+                            NEXT sum = sum + line-total ).
+    IF total = 0.
+      RETURN.
+    ENDIF.
+    DATA(clean) = REDUCE i( INIT sum = 0
+                            FOR line IN summary
+                            WHERE ( level = zif_ccr_level_rules=>level-a OR level = zif_ccr_level_rules=>level-b )
+                            NEXT sum = sum + line-total ).
+    result = clean * 100 / total.
   ENDMETHOD.
 
 

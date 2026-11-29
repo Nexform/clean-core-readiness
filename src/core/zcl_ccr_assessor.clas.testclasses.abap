@@ -38,6 +38,10 @@ CLASS ltc_assessor DEFINITION FINAL FOR TESTING
     METHODS when_badi_class_idle_then_enho FOR TESTING.
     METHODS when_other_badi_class_ran FOR TESTING.
     METHODS when_summarized_then_counted FOR TESTING.
+    METHODS when_findings_then_debt_score FOR TESTING.
+    METHODS when_summarized_then_debt FOR TESTING.
+    METHODS when_share_then_a_and_b FOR TESTING.
+    METHODS when_no_objects_then_no_share FOR TESTING.
     METHODS when_no_object_then_four_lines FOR TESTING.
 
     "! Assesses one behavior pool and hands back its row.
@@ -680,6 +684,65 @@ CLASS ltc_assessor IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( act = summary[ 4 ]-level
                                         exp = zif_ccr_level_rules=>level-d
                                         msg = `The levels follow from A to D` ).
+  ENDMETHOD.
+
+  METHOD when_findings_then_debt_score.
+    " ARRANGE one finding at B, two at C, one at D
+    DATA(object_levels) = VALUE zif_ccr_classifier=>object_levels(
+      ( object_type = 'CLAS' object_name = 'ZCL_DEBT' level = zif_ccr_level_rules=>level-d
+        findings_b = 1 findings_c = 2 findings_d = 1 ) ).
+
+    " ACT
+    DATA(assessments) = cut->assess( object_levels = object_levels
+                                     usages        = VALUE #( ) ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessments[ object_name = 'ZCL_DEBT' ]-debt_score
+                                        exp = 17
+                                        msg = `1 x 1 + 2 x 3 + 1 x 10` ).
+  ENDMETHOD.
+
+
+  METHOD when_summarized_then_debt.
+    " ARRANGE
+    DATA(assessments) = VALUE zif_ccr_assessor=>assessments(
+      ( object_type = 'CLAS' object_name = 'ZCL_C1' level = 'C' debt_score = 6 )
+      ( object_type = 'CLAS' object_name = 'ZCL_C2' level = 'C' debt_score = 3 ) ).
+
+    " ACT
+    DATA(summary) = cut->summarize( assessments ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = summary[ level = zif_ccr_level_rules=>level-c ]-debt_score
+                                        exp = 9
+                                        msg = `The debt of a level is the sum of its objects` ).
+  ENDMETHOD.
+
+
+  METHOD when_share_then_a_and_b.
+    " ARRANGE 6 objects at A, 2 at B, 1 at C, 1 at D
+    DATA(summary) = VALUE zif_ccr_assessor=>summary( ( level = 'A' total = 6 )
+                                                     ( level = 'B' total = 2 )
+                                                     ( level = 'C' total = 1 )
+                                                     ( level = 'D' total = 1 ) ).
+
+    " ACT
+    DATA(share) = cut->clean_core_share( summary ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = share
+                                        exp = CONV zif_ccr_assessor=>share_percent( 80 )
+                                        msg = `8 of 10 objects are at level A or B` ).
+  ENDMETHOD.
+
+
+  METHOD when_no_objects_then_no_share.
+    " ACT
+    DATA(share) = cut->clean_core_share( cut->summarize( VALUE #( ) ) ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_initial( act = share
+                                         msg = `Without objects there is no share, and no division by zero` ).
   ENDMETHOD.
 
 ENDCLASS.
