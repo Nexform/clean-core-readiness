@@ -5,6 +5,10 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-29
+
+Versions 0.3 to 0.6 were milestones without a release; their changes are listed here.
+
 ### Added
 
 - Export: *JSON file* and *HTML summary* as outputs on the selection screen, saved as UTF-8 on
