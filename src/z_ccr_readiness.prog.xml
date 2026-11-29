@@ -30,6 +30,12 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>B04</KEY>
+     <ENTRY>Output</ENTRY>
+     <LENGTH>6</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>C01</KEY>
      <ENTRY>Type</ENTRY>
      <LENGTH>4</LENGTH>
@@ -273,6 +279,24 @@
      <KEY>C41</KEY>
      <ENTRY>Next step</ENTRY>
      <LENGTH>9</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C42</KEY>
+     <ENTRY>Findings</ENTRY>
+     <LENGTH>8</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C43</KEY>
+     <ENTRY>Custom objects</ENTRY>
+     <LENGTH>14</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C44</KEY>
+     <ENTRY>Objects in use</ENTRY>
+     <LENGTH>14</LENGTH>
     </item>
     <item>
      <ID>I</ID>
@@ -557,6 +581,18 @@
      <LENGTH>22</LENGTH>
     </item>
     <item>
+     <ID>I</ID>
+     <KEY>T03</KEY>
+     <ENTRY>Impact by SAP object, ATC run</ENTRY>
+     <LENGTH>29</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>T04</KEY>
+     <ENTRY>Custom objects that use</ENTRY>
+     <LENGTH>23</LENGTH>
+    </item>
+    <item>
      <ID>R</ID>
      <ENTRY>Clean Core Readiness</ENTRY>
      <LENGTH>20</LENGTH>
@@ -566,6 +602,18 @@
      <KEY>P_CHKV</KEY>
      <ENTRY>        Check variant</ENTRY>
      <LENGTH>29</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_IMPACT</KEY>
+     <ENTRY>        Impact by SAP object</ENTRY>
+     <LENGTH>36</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_LIST</KEY>
+     <ENTRY>        Worklist</ENTRY>
+     <LENGTH>24</LENGTH>
     </item>
     <item>
      <ID>S</ID>

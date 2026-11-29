@@ -112,6 +112,10 @@ An object that is used can still hold procedures that never ran. SUSG keeps usag
 
 Not every finding costs the same. A finding in a procedure that never ran goes away when the procedure is deleted. A finding that names a successor (SAP's codes ending in `_SUC`) has a known replacement. The report turns this into a *Next step* per object (Retire, Delete procedure, Use successor, Remediate, None) and sorts the list as a worklist: objects in use with the highest debt score first. The *potential score* is the debt of the findings with a successor: a measure of what a switch to the successors removes.
 
+### Impact by SAP object
+
+The worklist goes object by object. Many findings, though, come from a few SAP objects: one table, one function module used by many classes. The impact view (*Output: Impact by SAP object*) groups the clean core findings by the SAP object they use (`REF_OBJ_TYPE`, `REF_OBJ_NAME` of the finding, with the successor SAP names). The SAP objects with the most custom objects in use come first, so the decision with the widest effect comes first too. Findings without an SAP object (a critical statement, a modification) form one row with an empty name.
+
 ## Pitfalls
 
 A result with zero findings on classic code usually means nothing was checked, not that the code is clean.
