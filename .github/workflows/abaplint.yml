@@ -28,3 +28,8 @@ jobs:
       # It checks /src, the tool itself.
       - name: Run abaplint (On-Prem rules, syntax of ABAP 7.58)
         run: npx --yes @abaplint/cli@2.120.107 abaplint.json
+      # Two kinds of name clash that abaplint accepts and the ABAP compiler refuses: a type and a
+      # method of the same name in one class or interface, and a FOR variable declared again as
+      # a data object in the same method. Plain Node, no dependency.
+      - name: Check names that do not activate in a system
+        run: node scripts/check-names.mjs src

@@ -118,6 +118,8 @@ How to run ATC with the clean core variant and how to read the result by hand: [
 
 Issues and pull requests are welcome. Reports from other releases (which ATC and SUSG objects exist there and how they behave) are especially useful.
 
+Before a pull request: `npm ci`, then `npm run lint` (abaplint and a check for names that abaplint accepts but the ABAP compiler refuses, `scripts/check-names.mjs`) and `npm test` (the ABAP Unit tests of `src/core`, off-stack). CI runs the same.
+
 ## License
 
 [MIT](LICENSE). Built and maintained by [Nexform Consulting](https://github.com/Nexform).
