@@ -7,6 +7,14 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Used (derived), usage state `DERIVED`, for objects whose usage SUSG does not measure: a CDS
+  view exposed in a service binding that was called (`SRVD_RT_ENTITIES`, `SRVB_SERVICES`, calls
+  in `SUSG_I_ODATA`), a behavior definition with a pool that ran, an enhancement implementation
+  with a BAdI class that ran, an interface implemented by a class that ran, a behavior
+  definition and its root view of the same name, and any of them referred to by code in use.
+  Related by `SERVICE`, `POOL`, `BADI CLASS`, `ENTITY`, `IMPL CLASS`, `REFERRER`. The summary
+  counts them as used and says how many are derived.
+
 - Technical debt score and clean core share: the column "Debt score" weighs the findings of an
   object (B 1, C 3, D 10, constants `ZIF_CCR_ASSESSOR=>DEBT_WEIGHT`); the summary sums it per
   level; the total line gives the clean core share, the objects at level A or B in percent

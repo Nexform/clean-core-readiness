@@ -17,6 +17,31 @@ CLASS zcl_ccr_assessor DEFINITION
                  function_group TYPE zif_ccr_level_rules=>object_type VALUE 'FUGR',
                  program        TYPE zif_ccr_level_rules=>object_type VALUE 'PROG',
                END OF measured_type.
+    CONSTANTS behavior_type TYPE zif_ccr_level_rules=>object_type VALUE 'BDEF'.
+    CONSTANTS view_type TYPE zif_ccr_level_rules=>object_type VALUE 'DDLS'.
+    "! Namespace of an OData entry point for a binding without a namespace of its own
+    CONSTANTS sap_namespace TYPE string VALUE `SAP`.
+
+    "! Whether an object is in use, and its last use
+    TYPES: BEGIN OF use,
+             in_use    TYPE abap_bool,
+             last_used TYPE d,
+           END OF use.
+    "! Why an object whose usage cannot be measured is in use: the reason, the object that uses
+    "! it, and the last use of that object
+    TYPES: BEGIN OF derivation,
+             reason    TYPE zif_ccr_assessor=>relation_code,
+             user_name TYPE zif_ccr_level_rules=>object_name,
+             last_used TYPE d,
+           END OF derivation.
+    "! A relation that can make an object used (derived). INVERSE: the object is the target of
+    "! the relation, the user its source - a behavior definition and its pools.
+    TYPES: BEGIN OF derivation_rule,
+             relation TYPE zif_ccr_assessor=>relation_code,
+             inverse  TYPE abap_bool,
+             reason   TYPE zif_ccr_assessor=>relation_code,
+           END OF derivation_rule.
+    TYPES derivation_rules TYPE STANDARD TABLE OF derivation_rule WITH EMPTY KEY.
 
     "! Level and usage of one object; NOT USED unless a related object keeps it.
     METHODS assessment_of
@@ -24,6 +49,66 @@ CLASS zcl_ccr_assessor DEFINITION
                 usages        TYPE zif_ccr_assessor=>object_usages
                 relations     TYPE zif_ccr_assessor=>object_relations
       RETURNING VALUE(result) TYPE zif_ccr_assessor=>assessment.
+
+    "! An object whose usage cannot be measured is used (derived) when an object that uses it is
+    "! in use, along the whole chain: a CDS view, then its behavior definition, then the CDS view
+    "! the behavior definition projects.
+    METHODS derive_usage
+      IMPORTING relations   TYPE zif_ccr_assessor=>object_relations
+                usages      TYPE zif_ccr_assessor=>object_usages
+      CHANGING  assessments TYPE zif_ccr_assessor=>assessments.
+
+    "! The relations that make an object used (derived), the strongest reason first: a call of
+    "! the service, a pool or BAdI class that ran.
+    METHODS derivation_order
+      RETURNING VALUE(result) TYPE derivation_rules.
+
+    "! The relations with ENTITY relations between each behavior definition and its root CDS
+    "! view, which has the same name, both ways: when one is used, so is the other.
+    METHODS with_entities
+      IMPORTING relations     TYPE zif_ccr_assessor=>object_relations
+                assessments   TYPE zif_ccr_assessor=>assessments
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
+
+    "! The first object in use that uses the object, by the order of the rules.
+    METHODS derivation_of
+      IMPORTING assessment    TYPE zif_ccr_assessor=>assessment
+                rules         TYPE derivation_rules
+                relations     TYPE zif_ccr_assessor=>object_relations
+                usages        TYPE zif_ccr_assessor=>object_usages
+                assessments   TYPE zif_ccr_assessor=>assessments
+      RETURNING VALUE(result) TYPE derivation.
+
+    "! The first target of a relation of the object that is in use.
+    METHODS target_derivation
+      IMPORTING assessment    TYPE zif_ccr_assessor=>assessment
+                rule          TYPE derivation_rule
+                relations     TYPE zif_ccr_assessor=>object_relations
+                usages        TYPE zif_ccr_assessor=>object_usages
+                assessments   TYPE zif_ccr_assessor=>assessments
+      RETURNING VALUE(result) TYPE derivation.
+
+    "! The first object in use with a relation to the object: a pool of a behavior definition.
+    METHODS member_derivation
+      IMPORTING assessment    TYPE zif_ccr_assessor=>assessment
+                rule          TYPE derivation_rule
+                relations     TYPE zif_ccr_assessor=>object_relations
+                usages        TYPE zif_ccr_assessor=>object_usages
+                assessments   TYPE zif_ccr_assessor=>assessments
+      RETURNING VALUE(result) TYPE derivation.
+
+    "! An object is in use when it ran or is assessed as used or used (derived).
+    METHODS use_of
+      IMPORTING object_type   TYPE zif_ccr_level_rules=>object_type
+                object_name   TYPE zif_ccr_level_rules=>object_name
+                usages        TYPE zif_ccr_assessor=>object_usages
+                assessments   TYPE zif_ccr_assessor=>assessments
+      RETURNING VALUE(result) TYPE use.
+
+    "! /<namespace>/<binding> of a service binding, SAP as namespace for one without.
+    METHODS service_path_of
+      IMPORTING service_name  TYPE zif_ccr_level_rules=>object_name
+      RETURNING VALUE(result) TYPE string.
 
     "! An object that did not run stays "not used" only while every assessed referrer does: a
     "! referrer that is kept keeps the objects it refers to, along the whole chain.
@@ -106,6 +191,9 @@ CLASS zcl_ccr_assessor IMPLEMENTATION.
                             usages       = usages
                             relations    = relations ) INTO TABLE result.
     ENDLOOP.
+    derive_usage( EXPORTING relations   = relations
+                            usages      = usages
+                  CHANGING  assessments = result ).
     follow_referrers( EXPORTING relations   = relations
                       CHANGING  assessments = result ).
     propose( EXPORTING relations   = relations
@@ -137,6 +225,180 @@ CLASS zcl_ccr_assessor IMPLEMENTATION.
       result-related_by     = keeping-relation.
       result-related_object = keeping-target_name.
     ENDIF.
+  ENDMETHOD.
+
+
+  METHOD derive_usage.
+    DATA(rules) = derivation_order( ).
+    DATA(all_relations) = with_entities( relations   = relations
+                                         assessments = assessments ).
+    DATA(changed) = abap_true.
+    WHILE changed = abap_true.
+      changed = abap_false.
+      LOOP AT assessments REFERENCE INTO DATA(assessment)
+           WHERE usage_state = zif_ccr_assessor=>usage_state-unknown.
+        IF is_measured( assessment->object_type ) = abap_true.
+          CONTINUE.
+        ENDIF.
+        DATA(derivation) = derivation_of( assessment  = assessment->*
+                                          rules       = rules
+                                          relations   = all_relations
+                                          usages      = usages
+                                          assessments = assessments ).
+        IF derivation IS NOT INITIAL.
+          assessment->usage_state    = zif_ccr_assessor=>usage_state-derived.
+          assessment->related_by     = derivation-reason.
+          assessment->related_object = derivation-user_name.
+          assessment->last_used      = derivation-last_used.
+          changed = abap_true.
+        ENDIF.
+      ENDLOOP.
+    ENDWHILE.
+  ENDMETHOD.
+
+
+  METHOD derivation_order.
+    result = VALUE #( ( relation = zif_ccr_assessor=>relation-service
+                        reason   = zif_ccr_assessor=>relation-service )
+                      ( relation = zif_ccr_assessor=>relation-behavior_definition
+                        inverse  = abap_true
+                        reason   = zif_ccr_assessor=>relation-behavior_pool )
+                      ( relation = zif_ccr_assessor=>relation-enhancement
+                        inverse  = abap_true
+                        reason   = zif_ccr_assessor=>relation-badi_class )
+                      ( relation = zif_ccr_assessor=>relation-entity
+                        reason   = zif_ccr_assessor=>relation-entity )
+                      ( relation = zif_ccr_assessor=>relation-implementation
+                        reason   = zif_ccr_assessor=>relation-implementation )
+                      ( relation = zif_ccr_assessor=>relation-referrer
+                        reason   = zif_ccr_assessor=>relation-referrer ) ).
+  ENDMETHOD.
+
+
+  METHOD with_entities.
+    result = relations.
+    LOOP AT assessments REFERENCE INTO DATA(definition) WHERE object_type = behavior_type.
+      INSERT VALUE #( object_type = definition->object_type
+                      object_name = definition->object_name
+                      relation    = zif_ccr_assessor=>relation-entity
+                      target_type = view_type
+                      target_name = definition->object_name ) INTO TABLE result.
+      INSERT VALUE #( object_type = view_type
+                      object_name = definition->object_name
+                      relation    = zif_ccr_assessor=>relation-entity
+                      target_type = definition->object_type
+                      target_name = definition->object_name ) INTO TABLE result.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD derivation_of.
+    LOOP AT rules REFERENCE INTO DATA(rule).
+      result = COND #( WHEN rule->inverse = abap_true
+                       THEN member_derivation( assessment  = assessment
+                                               rule        = rule->*
+                                               relations   = relations
+                                               usages      = usages
+                                               assessments = assessments )
+                       ELSE target_derivation( assessment  = assessment
+                                               rule        = rule->*
+                                               relations   = relations
+                                               usages      = usages
+                                               assessments = assessments ) ).
+      IF result IS NOT INITIAL.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD target_derivation.
+    LOOP AT relations REFERENCE INTO DATA(relation)
+         WHERE     object_type = assessment-object_type
+               AND object_name = assessment-object_name
+               AND relation    = rule-relation.
+      DATA(use) = use_of( object_type = relation->target_type
+                          object_name = relation->target_name
+                          usages      = usages
+                          assessments = assessments ).
+      IF use-in_use = abap_true.
+        result = VALUE #( reason    = rule-reason
+                          user_name = relation->target_name
+                          last_used = use-last_used ).
+        RETURN.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD member_derivation.
+    LOOP AT relations REFERENCE INTO DATA(member)
+         WHERE     relation    = rule-relation
+               AND target_type = assessment-object_type
+               AND target_name = assessment-object_name.
+      DATA(use) = use_of( object_type = member->object_type
+                          object_name = member->object_name
+                          usages      = usages
+                          assessments = assessments ).
+      IF use-in_use = abap_true.
+        result = VALUE #( reason    = rule-reason
+                          user_name = member->object_name
+                          last_used = use-last_used ).
+        RETURN.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD use_of.
+    DATA(usage) = VALUE zif_ccr_assessor=>object_usage( usages[ object_type = object_type
+                                                                object_name = object_name ] OPTIONAL ).
+    IF usage-executions > 0.
+      result = VALUE #( in_use    = abap_true
+                        last_used = usage-last_used ).
+      RETURN.
+    ENDIF.
+    DATA(assessed) = VALUE zif_ccr_assessor=>assessment( assessments[ object_type = object_type
+                                                                      object_name = object_name ] OPTIONAL ).
+    IF    assessed-usage_state = zif_ccr_assessor=>usage_state-used
+       OR assessed-usage_state = zif_ccr_assessor=>usage_state-derived.
+      result = VALUE #( in_use    = abap_true
+                        last_used = assessed-last_used ).
+    ENDIF.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_assessor~service_usages.
+    LOOP AT services REFERENCE INTO DATA(service).
+      " the path followed by a slash matches inside the name and at its end
+      DATA(path) = |{ service_path_of( service->object_name ) }/|.
+      DATA(usage) = VALUE zif_ccr_assessor=>object_usage( object_type = service->object_type
+                                                          object_name = service->object_name ).
+      LOOP AT calls REFERENCE INTO DATA(call).
+        IF |{ to_upper( CONV string( call->root_name ) ) }/| CS path.
+          usage-executions += call->executions.
+          usage-last_used = COND #( WHEN call->last_used > usage-last_used THEN call->last_used
+                                    ELSE usage-last_used ).
+        ENDIF.
+      ENDLOOP.
+      IF usage-executions > 0.
+        INSERT usage INTO TABLE result.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD service_path_of.
+    DATA namespace TYPE string.
+    DATA binding TYPE string.
+
+    DATA(name) = to_upper( condense( CONV string( service_name ) ) ).
+    FIND PCRE `^/([^/]+)/(.+)$` IN name SUBMATCHES namespace binding.
+    IF sy-subrc <> 0.
+      namespace = sap_namespace.
+      binding   = name.
+    ENDIF.
+    result = |/{ namespace }/{ binding }|.
   ENDMETHOD.
 
 
@@ -208,6 +470,9 @@ CLASS zcl_ccr_assessor IMPLEMENTATION.
       CASE assessment->usage_state.
         WHEN zif_ccr_assessor=>usage_state-used.
           line->used += 1.
+        WHEN zif_ccr_assessor=>usage_state-derived.
+          line->used += 1.
+          line->derived += 1.
         WHEN zif_ccr_assessor=>usage_state-not_used.
           line->not_used += 1.
         WHEN OTHERS.

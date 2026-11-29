@@ -9,6 +9,11 @@ CLASS zcl_ccr_usage_reader DEFINITION
   PUBLIC SECTION.
     INTERFACES zif_ccr_usage_reader.
 
+  PRIVATE SECTION.
+    "! Root types of SUSG_I_ODATA for an OData V4 and an OData V2 request (probes 1.5, 1.6)
+    CONSTANTS odata_v4_root TYPE c LENGTH 1 VALUE '4'.
+    CONSTANTS odata_v2_root TYPE c LENGTH 1 VALUE 'O'.
+
 ENDCLASS.
 
 
@@ -36,6 +41,22 @@ CLASS zcl_ccr_usage_reader IMPLEMENTATION.
       WHERE susg~usgid = @usage_id
       GROUP BY susg~obj_type, susg~obj_name
       ORDER BY susg~obj_type, susg~obj_name
+      INTO TABLE @result.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_usage_reader~service_calls.
+    " one row per object that ran under an entry point: the database keeps the entry point,
+    " with the object that ran most often as its count
+    SELECT FROM susg_i_odata
+      FIELDS roottype,
+             rootname,
+             MAX( counter ) AS executions,
+             MAX( last_used ) AS last_used
+      WHERE usgid    = @usage_id
+        AND roottype IN ( @odata_v4_root, @odata_v2_root )
+      GROUP BY roottype, rootname
+      ORDER BY roottype, rootname
       INTO TABLE @result.
   ENDMETHOD.
 

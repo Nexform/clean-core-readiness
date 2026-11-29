@@ -116,6 +116,8 @@ CLASS zcl_ccr_atc_reader DEFINITION
     CONSTANTS program_type TYPE zif_ccr_level_rules=>object_type VALUE 'PROG'.
     CONSTANTS table_type TYPE zif_ccr_level_rules=>object_type VALUE 'TABL'.
     CONSTANTS enhancement_type TYPE zif_ccr_level_rules=>object_type VALUE 'ENHO'.
+    CONSTANTS view_type TYPE zif_ccr_level_rules=>object_type VALUE 'DDLS'.
+    CONSTANTS service_binding_type TYPE zif_ccr_level_rules=>object_type VALUE 'SRVB'.
     "! ENHOBJ: the class of a BAdI implementation is an element of type CLAS used as USEO
     "! (probe 1.6)
     CONSTANTS badi_class_usage TYPE enhobj-elemusage VALUE 'USEO'.
@@ -168,6 +170,16 @@ CLASS zcl_ccr_atc_reader DEFINITION
       IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
       RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
 
+    "! The service bindings that expose each CDS view: SRVD_RT_ENTITIES, then SRVB_SERVICES.
+    METHODS service_relations
+      IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
+
+    "! The classes that implement each interface (SEOMETAREL).
+    METHODS implementation_relations
+      IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
+
     "! The behavior pools of the list with their behavior definitions.
     METHODS pools_of
       IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
@@ -178,8 +190,9 @@ CLASS zcl_ccr_atc_reader DEFINITION
       IMPORTING pools         TYPE pool_definition_list
       RETURNING VALUE(result) TYPE pool_definition_list.
 
-    "! Includes that refer to a class of the list (where-used index).
-    METHODS class_references
+    "! Includes that refer to a class, interface, CDS view or behavior definition of the list
+    "! (where-used index).
+    METHODS index_references
       IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
       RETURNING VALUE(result) TYPE reference_list.
 
@@ -351,6 +364,54 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
     INSERT LINES OF amdp_relations( objects ) INTO TABLE result.
     INSERT LINES OF maintenance_relations( objects ) INTO TABLE result.
     INSERT LINES OF enhancement_relations( objects ) INTO TABLE result.
+    INSERT LINES OF service_relations( objects ) INTO TABLE result.
+    INSERT LINES OF implementation_relations( objects ) INTO TABLE result.
+  ENDMETHOD.
+
+
+  METHOD service_relations.
+    IF objects IS INITIAL.
+      RETURN.
+    ENDIF.
+    " a service definition exposes CDS entities, a service binding publishes the service
+    " definition (probe 1.7); the entity has the name of its DDL source
+    SELECT FROM @objects AS checked
+      INNER JOIN srvd_rt_entities AS exposure
+        ON exposure~exposed_artifact = checked~object_name
+      INNER JOIN srvb_services AS publication
+        ON publication~srvdname = exposure~srvdname
+      FIELDS checked~object_type, checked~object_name, publication~srvb_name
+      WHERE checked~object_type = @view_type
+      GROUP BY checked~object_type, checked~object_name, publication~srvb_name
+      ORDER BY checked~object_type, checked~object_name, publication~srvb_name
+      INTO TABLE @DATA(exposures).
+    result = VALUE #( FOR exposed IN exposures
+                      ( object_type = exposed-object_type
+                        object_name = exposed-object_name
+                        relation    = zif_ccr_assessor=>relation-service
+                        target_type = service_binding_type
+                        target_name = exposed-srvb_name ) ).
+  ENDMETHOD.
+
+
+  METHOD implementation_relations.
+    IF objects IS INITIAL.
+      RETURN.
+    ENDIF.
+    SELECT FROM @objects AS checked INNER JOIN seometarel AS metarel
+        ON metarel~refclsname = checked~object_name
+      FIELDS checked~object_type, checked~object_name, metarel~clsname
+      WHERE checked~object_type = @interface_type
+        AND metarel~version     = @active_version
+        AND metarel~reltype     = @implementation
+      ORDER BY checked~object_type, checked~object_name, metarel~clsname
+      INTO TABLE @DATA(implementers).
+    result = VALUE #( FOR implementer IN implementers
+                      ( object_type = implementer-object_type
+                        object_name = implementer-object_name
+                        relation    = zif_ccr_assessor=>relation-implementation
+                        target_type = class_type
+                        target_name = implementer-clsname ) ).
   ENDMETHOD.
 
 
@@ -475,7 +536,7 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
       RETURN.
     ENDIF.
     DATA(pools) = pools_of( objects ).
-    DATA(references) = class_references( objects ).
+    DATA(references) = index_references( objects ).
     INSERT LINES OF behavior_references( pools ) INTO TABLE references.
     INSERT LINES OF function_references( objects ) INTO TABLE references.
     INSERT LINES OF program_references( objects ) INTO TABLE references.
@@ -520,15 +581,20 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
   ENDMETHOD.
 
 
-  METHOD class_references.
+  METHOD index_references.
     IF objects IS INITIAL.
       RETURN.
     ENDIF.
-    " a component of a class (<class>\ME:...) never shows without a row for the class (probe 1.8)
+    " a component of a class (<class>\ME:...) never shows without a row for the class (probe 1.8);
+    " a CDS entity shows by its name, which is the name of its DDL source and of its behavior
+    " definition, and its users include behavior definitions (...BD includes, probes 1.6, 1.7)
     SELECT FROM @objects AS checked INNER JOIN wbcrossgt AS used_in
         ON used_in~name = checked~object_name
       FIELDS checked~object_type, checked~object_name, used_in~include
       WHERE checked~object_type = @class_type
+         OR checked~object_type = @interface_type
+         OR checked~object_type = @view_type
+         OR checked~object_type = @behavior_type
       GROUP BY checked~object_type, checked~object_name, used_in~include
       ORDER BY checked~object_type, checked~object_name, used_in~include
       INTO TABLE @result.
