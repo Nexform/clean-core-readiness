@@ -7,6 +7,13 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Findings that break at upgrade: "Usage of APIs" reports an SAP object that SAP deletes in an
+  upgrade with the codes `DFUNC`, `DFUNCPA`, `DMETH`, `DMETHPA` and `DTYPE`, once the changelog
+  of SAP objects is loaded. The list counts them per object (column "Upgrade findings"), the
+  popup flags them ("Breaks at upgrade"), and the header says which changelog is loaded or
+  that none is. New: `ZIF_CCR_LEVEL_RULES~BREAKS_AT_UPGRADE`, `ZIF_CCR_ATC_READER~CHANGELOGS`
+  (`SYCM_CHLG_HEADER`).
+
 - The report checks that the ATC run checked this system: the objects are read from this
   system, so a run of another system (system context in `SATC_AC_SYS`) or of objects from an
   object provider stops with a message. The run value help and the list header show the
