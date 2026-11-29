@@ -342,6 +342,18 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>C52</KEY>
+     <ENTRY>Proc class</ENTRY>
+     <LENGTH>10</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C53</KEY>
+     <ENTRY>Proc runs</ENTRY>
+     <LENGTH>9</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>E01</KEY>
      <ENTRY>The ATC run is not a complete run of this check variant</ENTRY>
      <LENGTH>55</LENGTH>

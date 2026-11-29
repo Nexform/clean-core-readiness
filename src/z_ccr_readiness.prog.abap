@@ -1219,10 +1219,10 @@ CLASS lcl_alv IMPLEMENTATION.
                                      ( name = 'REF_OBJECT_NAME' text = TEXT-c18 )
                                      ( name = 'SUCCESSOR'       text = TEXT-c19 )
                                      ( name = 'BREAKS_AT_UPGRADE' text = TEXT-c27 )
-                                     ( name = 'PROCEDURE_CLASS' text = TEXT-c30 )
+                                     ( name = 'PROCEDURE_CLASS' text = TEXT-c30 short = TEXT-c52 )
                                      ( name = 'PROCEDURE_NAME'  text = TEXT-c31 )
                                      ( name = 'RAN'             text = TEXT-c32 )
-                                     ( name = 'PROCEDURE_RUNS'  text = TEXT-c33 )
+                                     ( name = 'PROCEDURE_RUNS'  text = TEXT-c33 short = TEXT-c53 )
                                      ( name = 'HINT'            text = TEXT-c34 ) ) ).
     " the check class is in the title already, and the kind in words
     popup->get_columns( )->get_column( 'CHECK_NAME' )->set_visible( abap_false ).
