@@ -17,6 +17,8 @@ CLASS zcl_ccr_export DEFINITION
              objects   TYPE i,
            END OF step_count.
     TYPES step_counts TYPE SORTED TABLE OF step_count WITH UNIQUE KEY next_step.
+    "! Objects in the order of the worklist: a sorted table would put them back in name order
+    TYPES worklist_rows TYPE STANDARD TABLE OF zif_ccr_assessor=>assessment WITH EMPTY KEY.
 
     CONSTANTS tool_name TYPE string VALUE `clean-core-readiness`.
 
@@ -108,7 +110,7 @@ CLASS zcl_ccr_export DEFINITION
     METHODS worklist_of
       IMPORTING assessments   TYPE zif_ccr_assessor=>assessments
                 top_objects   TYPE i
-      RETURNING VALUE(result) TYPE zif_ccr_assessor=>assessments.
+      RETURNING VALUE(result) TYPE worklist_rows.
 
     METHODS total_of
       IMPORTING summary       TYPE zif_ccr_assessor=>summary
@@ -351,7 +353,7 @@ CLASS zcl_ccr_export IMPLEMENTATION.
 
 
   METHOD worklist_of.
-    DATA in_use TYPE STANDARD TABLE OF zif_ccr_assessor=>assessment WITH EMPTY KEY.
+    DATA in_use TYPE worklist_rows.
 
     in_use = VALUE #( FOR assessment IN assessments
                       WHERE (     debt_score > 0

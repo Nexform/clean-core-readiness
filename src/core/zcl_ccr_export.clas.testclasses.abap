@@ -18,6 +18,7 @@ CLASS ltc_export DEFINITION FINAL FOR TESTING
     METHODS when_html_then_escaped FOR TESTING.
     METHODS when_html_then_worklist_in_use FOR TESTING.
     METHODS when_top_one_then_one_row FOR TESTING.
+    METHODS when_worklist_then_debt_order FOR TESTING.
 
 ENDCLASS.
 
@@ -158,6 +159,21 @@ CLASS ltc_export IMPLEMENTATION.
     cl_abap_unit_assert=>assert_char_np( act = html
                                          exp = `*<td>ZCL_USED</td>*`
                                          msg = `Only one row` ).
+  ENDMETHOD.
+
+  METHOD when_worklist_then_debt_order.
+    " ARRANGE a program in use with a higher debt than the class; by name the class comes first
+    DATA(report) = sample_report( ).
+    INSERT VALUE #( object_type = 'PROG' object_name = 'ZREPORT' level = 'D' debt_score = 30
+                    usage_state = zif_ccr_assessor=>usage_state-used ) INTO TABLE report-assessments.
+
+    " ACT
+    DATA(html) = cut->to_html( report ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_char_cp( act = html
+                                         exp = `*<td>ZREPORT</td>*<td>ZCL_USED</td>*`
+                                         msg = `The highest debt first, not the name` ).
   ENDMETHOD.
 
 ENDCLASS.
