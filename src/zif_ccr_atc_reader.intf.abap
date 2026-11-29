@@ -33,6 +33,13 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
            successor       TYPE string,
          END OF finding_detail.
   TYPES finding_detail_list TYPE STANDARD TABLE OF finding_detail WITH EMPTY KEY.
+  "! Where a finding is: the include and the line, with what the classification needs
+  TYPES BEGIN OF finding_place.
+  INCLUDE TYPE zif_ccr_level_rules=>finding.
+  TYPES include TYPE zif_ccr_procedures=>include_name.
+  TYPES line TYPE i.
+  TYPES END OF finding_place.
+  TYPES finding_place_list TYPE SORTED TABLE OF finding_place WITH NON-UNIQUE KEY object_type object_name.
   TYPES object_type_range TYPE RANGE OF trobjtype.
   "! A changelog of SAP objects loaded in the system: the upgrade it describes
   TYPES: BEGIN OF changelog,
@@ -117,6 +124,13 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
   METHODS referrers
     IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
     RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
+
+  "! Where the findings of the run that FINDINGS read last are: include and line, without
+  "! unpacking their attributes.
+  "!
+  "! @parameter result | One row per finding; empty when FINDINGS was not called
+  METHODS finding_places
+    RETURNING VALUE(result) TYPE finding_place_list.
 
   "! The source of the include a finding lies in (SUB_OBJECT of FINDING_DETAILS), to find the
   "! procedure of the finding.

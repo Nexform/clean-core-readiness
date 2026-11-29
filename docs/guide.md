@@ -108,6 +108,10 @@ Before Retire, the report looks at the code that refers to the object. Classes a
 
 An object that is used can still hold procedures that never ran. SUSG keeps usage per procedure: a method with `CLASSNAME` = its class (global or local, such as the handler classes `LHC_*` of a behavior pool) and `SUB_NAME` = the method (an interface method as `INTERFACE~METHOD`), a form or function module by its name. The report reads the procedure of a finding from the source of its include: back from the finding line to the nearest `METHOD`, `FORM` or `FUNCTION`, and the `CLASS ... IMPLEMENTATION` before it. A finding in declarations, after an `ENDFORM`, or in a dialog module (`MODULE`) has no procedure. The popup shows the procedure, whether it ran and how often; for a finding in a procedure that never ran, the cheaper fix is to delete the procedure. Check that nothing calls it dynamically first.
 
+### Order of work
+
+Not every finding costs the same. A finding in a procedure that never ran goes away when the procedure is deleted. A finding that names a successor (SAP's codes ending in `_SUC`) has a known replacement. The report turns this into a *Next step* per object (Retire, Delete procedure, Use successor, Remediate, None) and sorts the list as a worklist: objects in use with the highest debt score first. The *potential score* is the debt of the findings with a successor: a measure of what a switch to the successors removes.
+
 ## Pitfalls
 
 A result with zero findings on classic code usually means nothing was checked, not that the code is clean.

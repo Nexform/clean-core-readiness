@@ -123,6 +123,15 @@ CLASS zcl_ccr_assessor DEFINITION
                 assessments   TYPE zif_ccr_assessor=>assessments
       RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relation.
 
+    METHODS add_to_summary
+      IMPORTING assessment TYPE zif_ccr_assessor=>assessment
+      CHANGING  line       TYPE zif_ccr_assessor=>summary_line.
+
+    "! The first step with an object: retire, delete procedures, use successors, remediate.
+    METHODS next_step_of
+      IMPORTING assessment    TYPE zif_ccr_assessor=>assessment
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>next_step_code.
+
     "! Proposal of each object; an object to retire names a referrer that goes with it.
     METHODS propose
       IMPORTING relations   TYPE zif_ccr_assessor=>object_relations
@@ -198,6 +207,32 @@ CLASS zcl_ccr_assessor IMPLEMENTATION.
                       CHANGING  assessments = result ).
     propose( EXPORTING relations   = relations
              CHANGING  assessments = result ).
+    LOOP AT result REFERENCE INTO DATA(assessment).
+      IF assessment->usage_state = zif_ccr_assessor=>usage_state-used.
+        assessment->findings_never_ran = VALUE #( never_ran[ object_type = assessment->object_type
+                                                             object_name = assessment->object_name ]-findings
+                                                  OPTIONAL ).
+      ENDIF.
+      assessment->next_step = next_step_of( assessment->* ).
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD next_step_of.
+    IF assessment-usage_state = zif_ccr_assessor=>usage_state-not_used.
+      result = zif_ccr_assessor=>next_step-retire.
+    ELSEIF assessment-level = zif_ccr_level_rules=>level-a.
+      result = zif_ccr_assessor=>next_step-none.
+    ELSEIF assessment-findings_never_ran > 0.
+      " the cheapest fix: the finding goes with the procedure
+      result = zif_ccr_assessor=>next_step-delete_procedure.
+    ELSEIF assessment-findings_successor > 0.
+      result = zif_ccr_assessor=>next_step-use_successor.
+    ELSEIF assessment-level = zif_ccr_level_rules=>level-c OR assessment-level = zif_ccr_level_rules=>level-d.
+      result = zif_ccr_assessor=>next_step-remediate.
+    ELSE.
+      result = zif_ccr_assessor=>next_step-none.
+    ENDIF.
   ENDMETHOD.
 
 
@@ -466,21 +501,29 @@ CLASS zcl_ccr_assessor IMPLEMENTATION.
       IF NOT line_exists( result[ level = assessment->level ] ).
         CONTINUE.
       ENDIF.
-      DATA(line) = REF #( result[ level = assessment->level ] ).
-      CASE assessment->usage_state.
-        WHEN zif_ccr_assessor=>usage_state-used.
-          line->used += 1.
-        WHEN zif_ccr_assessor=>usage_state-derived.
-          line->used += 1.
-          line->derived += 1.
-        WHEN zif_ccr_assessor=>usage_state-not_used.
-          line->not_used += 1.
-        WHEN OTHERS.
-          line->unknown += 1.
-      ENDCASE.
-      line->total += 1.
-      line->debt_score += assessment->debt_score.
+      " the summary is a standard table without key: a line can be changed as a whole
+      ASSIGN result[ level = assessment->level ] TO FIELD-SYMBOL(<line>).
+      add_to_summary( EXPORTING assessment = assessment->*
+                      CHANGING  line       = <line> ).
     ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD add_to_summary.
+    CASE assessment-usage_state.
+      WHEN zif_ccr_assessor=>usage_state-used.
+        line-used += 1.
+      WHEN zif_ccr_assessor=>usage_state-derived.
+        line-used += 1.
+        line-derived += 1.
+      WHEN zif_ccr_assessor=>usage_state-not_used.
+        line-not_used += 1.
+      WHEN OTHERS.
+        line-unknown += 1.
+    ENDCASE.
+    line-total += 1.
+    line-debt_score += assessment-debt_score.
+    line-potential  += assessment-potential_score.
   ENDMETHOD.
 
 

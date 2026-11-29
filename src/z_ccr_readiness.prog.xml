@@ -234,6 +234,48 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>C35</KEY>
+     <ENTRY>Successor findings</ENTRY>
+     <LENGTH>18</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C36</KEY>
+     <ENTRY>Successors</ENTRY>
+     <LENGTH>10</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C37</KEY>
+     <ENTRY>Potential score</ENTRY>
+     <LENGTH>15</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C38</KEY>
+     <ENTRY>Potential</ENTRY>
+     <LENGTH>9</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C39</KEY>
+     <ENTRY>Never-ran findings</ENTRY>
+     <LENGTH>18</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C40</KEY>
+     <ENTRY>Never ran</ENTRY>
+     <LENGTH>9</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C41</KEY>
+     <ENTRY>Next step</ENTRY>
+     <LENGTH>9</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>E01</KEY>
      <ENTRY>The ATC run is not a complete run of this check variant</ENTRY>
      <LENGTH>55</LENGTH>
@@ -405,6 +447,12 @@
      <KEY>H20</KEY>
      <ENTRY>Never ran: delete the procedure, do not remediate</ENTRY>
      <LENGTH>49</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>H21</KEY>
+     <ENTRY>potential score</ENTRY>
+     <LENGTH>15</LENGTH>
     </item>
     <item>
      <ID>I</ID>

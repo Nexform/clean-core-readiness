@@ -25,6 +25,8 @@ CLASS ltc_level_rules DEFINITION FINAL FOR TESTING
     METHODS when_technical_code_then_none FOR TESTING.
     METHODS when_framework_code_then_none FOR TESTING.
     METHODS when_unknown_kind_then_none FOR TESTING.
+    METHODS when_successor_code_then_named FOR TESTING.
+    METHODS when_classic_then_no_successor FOR TESTING.
     METHODS when_native_sql_then_level_c FOR TESTING.
     METHODS when_enhancement_then_level_d FOR TESTING.
     METHODS when_modified_then_level_d FOR TESTING.
@@ -252,6 +254,21 @@ CLASS ltc_level_rules IMPLEMENTATION.
     " ACT / ASSERT
     cl_abap_unit_assert=>assert_false( act = cut->breaks_at_upgrade( finding )
                                        msg = `An internal API is level C but not deleted in an upgrade` ).
+  ENDMETHOD.
+
+  METHOD when_successor_code_then_named.
+    " ACT / ASSERT
+    cl_abap_unit_assert=>assert_true( act = cut->has_successor( api_usage_finding( code = 'DB_TAB_SUC'
+                                                                                   kind = 'W' ) )
+                                      msg = `A table with a released successor` ).
+  ENDMETHOD.
+
+
+  METHOD when_classic_then_no_successor.
+    " ACT / ASSERT
+    cl_abap_unit_assert=>assert_false( act = cut->has_successor( api_usage_finding( code = 'CLSSIC'
+                                                                                    kind = 'N' ) )
+                                       msg = `A classic API without a successor` ).
   ENDMETHOD.
 
 ENDCLASS.

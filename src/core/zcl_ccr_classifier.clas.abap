@@ -17,6 +17,11 @@ CLASS zcl_ccr_classifier DEFINITION
 
     "! The object is a row of a sorted table: its key is write-protected, so the row is handed
     "! over as a reference and never as a whole to a CHANGING parameter.
+    "! Debt weight of a level: B 1, C 3, D 10
+    METHODS weight_of
+      IMPORTING level         TYPE zif_ccr_level_rules=>clean_core_level
+      RETURNING VALUE(result) TYPE i.
+
     METHODS count_finding
       IMPORTING level  TYPE zif_ccr_level_rules=>clean_core_level
                 object TYPE REF TO zif_ccr_classifier=>object_level.
@@ -58,7 +63,19 @@ CLASS zcl_ccr_classifier IMPLEMENTATION.
       IF rules->breaks_at_upgrade( finding->* ) = abap_true.
         object_level->findings_upgrade += 1.
       ENDIF.
+      IF rules->has_successor( finding->* ) = abap_true.
+        object_level->findings_successor += 1.
+        object_level->potential_score    += weight_of( rules->level_of( finding->* ) ).
+      ENDIF.
     ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD weight_of.
+    result = SWITCH #( level
+                       WHEN zif_ccr_level_rules=>level-b THEN zif_ccr_assessor=>debt_weight-b
+                       WHEN zif_ccr_level_rules=>level-c THEN zif_ccr_assessor=>debt_weight-c
+                       WHEN zif_ccr_level_rules=>level-d THEN zif_ccr_assessor=>debt_weight-d ).
   ENDMETHOD.
 
 

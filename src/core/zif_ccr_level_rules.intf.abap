@@ -62,4 +62,14 @@ INTERFACE zif_ccr_level_rules PUBLIC.
     IMPORTING finding       TYPE finding
     RETURNING VALUE(result) TYPE abap_bool.
 
+  "! Whether a finding names a successor of the SAP object it uses: the codes of "Usage of
+  "! APIs" that end with _SUC (CLSSIC_SUC, DB_TAB_SUC, SELECT_SUC - in probe 1.6 exactly the
+  "! findings with a successor attribute). Switching to the successor removes the finding.
+  "!
+  "! @parameter finding | Finding of an ATC result
+  "! @parameter result  | ABAP_TRUE when SAP names a successor
+  METHODS has_successor
+    IMPORTING finding       TYPE finding
+    RETURNING VALUE(result) TYPE abap_bool.
+
 ENDINTERFACE.
