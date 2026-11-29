@@ -65,6 +65,13 @@ Versions 0.3 to 0.6 were milestones without a release; their changes are listed 
 
 ### Fixed
 
+- Found in the system test of 0.7 (pull requests #49 to #54):
+  - The worklist of the HTML page was in name order: the objects were put back into a table sorted by name. It is now in debt order, as in the list.
+  - A comparison with a run of other packages showed every object as worse. A previous run without any clean core finding for the objects in scope is now taken as a run of other packages, and the report shows a warning (E13) instead of comparing.
+  - Two selection texts were cut on the screen: *Compare with run (F4)* and *HTML page (download)*.
+  - Short column headers in the findings popup (*Proc class*, *Proc runs*) and the impact view (*Objects*, *In use*).
+  - abapGit showed a difference for the comparison and export objects: their XML description now equals the ABAP Doc short text.
+  - The CI name guard also checks the XML descriptions and the length of selection texts.
 - Function groups of table maintenance dialogs (`TVDIR-AREA`) were proposed for retirement:
   a dialog runs only when someone maintains its table, often once or in another system, and
   `SM30` calls it dynamically. Such a function group is now "usage unknown", Related by
