@@ -359,18 +359,18 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
     ENDIF.
     " TVDIR names the function group of the maintenance dialog of a table or view in AREA
     " (SE16 on the test system: the seven function groups without any reference of probe 1.8)
-    SELECT FROM @objects AS checked INNER JOIN tvdir AS dialog
-        ON dialog~area = checked~object_name
-      FIELDS checked~object_type, checked~object_name, dialog~tabname
+    SELECT FROM @objects AS checked INNER JOIN tvdir AS maintenance_view
+        ON maintenance_view~area = checked~object_name
+      FIELDS checked~object_type, checked~object_name, maintenance_view~tabname
       WHERE checked~object_type = @function_group_type
-      ORDER BY checked~object_type, checked~object_name, dialog~tabname
-      INTO TABLE @DATA(dialogs).
-    result = VALUE #( FOR dialog_row IN dialogs
-                      ( object_type = dialog_row-object_type
-                        object_name = dialog_row-object_name
+      ORDER BY checked~object_type, checked~object_name, maintenance_view~tabname
+      INTO TABLE @DATA(maintenance_views).
+    result = VALUE #( FOR view_row IN maintenance_views
+                      ( object_type = view_row-object_type
+                        object_name = view_row-object_name
                         relation    = zif_ccr_assessor=>relation-maintenance
                         target_type = table_type
-                        target_name = dialog_row-tabname ) ).
+                        target_name = view_row-tabname ) ).
   ENDMETHOD.
 
 
@@ -378,21 +378,21 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
     IF objects IS INITIAL.
       RETURN.
     ENDIF.
-    SELECT FROM @objects AS checked INNER JOIN enhobj AS element
-        ON  element~obj_type = checked~object_type
-        AND element~obj_name = checked~object_name
-      FIELDS checked~object_type, checked~object_name, element~enhname
+    SELECT FROM @objects AS checked INNER JOIN enhobj AS enhancement_element
+        ON  enhancement_element~obj_type = checked~object_type
+        AND enhancement_element~obj_name = checked~object_name
+      FIELDS checked~object_type, checked~object_name, enhancement_element~enhname
       WHERE checked~object_type = @class_type
-        AND element~elemusage   = @badi_class_usage
-      GROUP BY checked~object_type, checked~object_name, element~enhname
-      ORDER BY checked~object_type, checked~object_name, element~enhname
-      INTO TABLE @DATA(implementations).
-    result = VALUE #( FOR implementation IN implementations
-                      ( object_type = implementation-object_type
-                        object_name = implementation-object_name
+        AND enhancement_element~elemusage   = @badi_class_usage
+      GROUP BY checked~object_type, checked~object_name, enhancement_element~enhname
+      ORDER BY checked~object_type, checked~object_name, enhancement_element~enhname
+      INTO TABLE @DATA(badi_classes).
+    result = VALUE #( FOR badi_class IN badi_classes
+                      ( object_type = badi_class-object_type
+                        object_name = badi_class-object_name
                         relation    = zif_ccr_assessor=>relation-enhancement
                         target_type = enhancement_type
-                        target_name = implementation-enhname ) ).
+                        target_name = badi_class-enhname ) ).
   ENDMETHOD.
 
 
