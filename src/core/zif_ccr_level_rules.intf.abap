@@ -52,4 +52,14 @@ INTERFACE zif_ccr_level_rules PUBLIC.
     IMPORTING finding       TYPE finding
     RETURNING VALUE(result) TYPE clean_core_level.
 
+  "! Whether a finding uses an SAP object that SAP deletes in an upgrade: the codes DFUNC,
+  "! DFUNCPA, DMETH, DMETHPA and DTYPE of "Usage of APIs" (probe 1.5). ATC reports them only
+  "! when the changelog of SAP objects is loaded in the system.
+  "!
+  "! @parameter finding | Finding of an ATC result
+  "! @parameter result  | ABAP_TRUE when the code of the finding breaks at upgrade
+  METHODS breaks_at_upgrade
+    IMPORTING finding       TYPE finding
+    RETURNING VALUE(result) TYPE abap_bool.
+
 ENDINTERFACE.

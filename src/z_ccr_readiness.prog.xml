@@ -180,6 +180,18 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>C26</KEY>
+     <ENTRY>Upgrade findings</ENTRY>
+     <LENGTH>16</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C27</KEY>
+     <ENTRY>Breaks at upgrade</ENTRY>
+     <LENGTH>17</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>E01</KEY>
      <ENTRY>The ATC run is not a complete run of this check variant</ENTRY>
      <LENGTH>55</LENGTH>
@@ -315,6 +327,18 @@
      <KEY>H14</KEY>
      <ENTRY>not recorded</ENTRY>
      <LENGTH>12</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>H15</KEY>
+     <ENTRY>Changelog</ENTRY>
+     <LENGTH>9</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>H16</KEY>
+     <ENTRY>Not loaded: ATC cannot show findings that break at upgrade</ENTRY>
+     <LENGTH>58</LENGTH>
     </item>
     <item>
      <ID>I</ID>

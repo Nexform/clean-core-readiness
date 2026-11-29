@@ -36,6 +36,16 @@ CLASS zcl_ccr_level_rules DEFINITION
                  released_unread  TYPE zif_ccr_level_rules=>message_code VALUE 'SPRVIDR_ER',
                END OF technical_code.
 
+    "! Codes of "Usage of APIs" for SAP objects that the changelog marks as deleted in an
+    "! upgrade, all of kind W (probe 1.5)
+    CONSTANTS: BEGIN OF upgrade_code,
+                 function_module    TYPE zif_ccr_level_rules=>message_code VALUE 'DFUNC',
+                 function_parameter TYPE zif_ccr_level_rules=>message_code VALUE 'DFUNCPA',
+                 method             TYPE zif_ccr_level_rules=>message_code VALUE 'DMETH',
+                 method_parameter   TYPE zif_ccr_level_rules=>message_code VALUE 'DMETHPA',
+                 type               TYPE zif_ccr_level_rules=>message_code VALUE 'DTYPE',
+               END OF upgrade_code.
+
     METHODS is_clean_core_check
       IMPORTING check_name    TYPE zif_ccr_level_rules=>check_name
       RETURNING VALUE(result) TYPE abap_bool.
@@ -60,6 +70,18 @@ CLASS zcl_ccr_level_rules IMPLEMENTATION.
                        WHEN zif_ccr_level_rules=>finding_kind-warning THEN zif_ccr_level_rules=>level-c
                        WHEN zif_ccr_level_rules=>finding_kind-error   THEN zif_ccr_level_rules=>level-d
                        ELSE zif_ccr_level_rules=>level-none ).
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_level_rules~breaks_at_upgrade.
+    IF finding-check_name <> clean_core_check-api_usage.
+      RETURN.
+    ENDIF.
+    result = xsdbool(    finding-code = upgrade_code-function_module
+                      OR finding-code = upgrade_code-function_parameter
+                      OR finding-code = upgrade_code-method
+                      OR finding-code = upgrade_code-method_parameter
+                      OR finding-code = upgrade_code-type ).
   ENDMETHOD.
 
 

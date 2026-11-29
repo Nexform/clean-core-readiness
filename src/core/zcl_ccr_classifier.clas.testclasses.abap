@@ -14,6 +14,10 @@ CLASS ltd_level_rules IMPLEMENTATION.
     result = finding-code.
   ENDMETHOD.
 
+  METHOD zif_ccr_level_rules~breaks_at_upgrade.
+    result = xsdbool( finding-check_name = 'UPGRADE' ).
+  ENDMETHOD.
+
 ENDCLASS.
 
 
@@ -39,6 +43,7 @@ CLASS ltc_classifier DEFINITION FINAL FOR TESTING
     METHODS when_same_name_then_by_type FOR TESTING.
     METHODS when_no_finding_then_a FOR TESTING.
     METHODS when_unlisted_then_ignored FOR TESTING.
+    METHODS when_upgrade_then_counted FOR TESTING.
 
 ENDCLASS.
 
@@ -196,6 +201,27 @@ CLASS ltc_classifier IMPLEMENTATION.
                                                        level       = zif_ccr_level_rules=>level-c
                                                        findings_c  = 1 ) )
       msg = `The list is the scope: findings of an object outside it are left out` ).
+  ENDMETHOD.
+
+  METHOD when_upgrade_then_counted.
+    " ARRANGE two findings at level C, one of them for an SAP object deleted in an upgrade
+    DATA(upgrade) = finding_of( object_name = 'ZCL_UPGRADE'
+                                level       = zif_ccr_level_rules=>level-c ).
+    upgrade-check_name = 'UPGRADE'.
+    DATA(other) = finding_of( object_name = 'ZCL_UPGRADE'
+                              level       = zif_ccr_level_rules=>level-c ).
+    DATA(findings) = VALUE zif_ccr_level_rules=>findings( ( upgrade ) ( other ) ).
+
+    " ACT
+    DATA(object_levels) = cut->classify( findings ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = object_levels[ object_name = 'ZCL_UPGRADE' ]-findings_upgrade
+                                        exp = 1
+                                        msg = `One of the two findings breaks at upgrade` ).
+    cl_abap_unit_assert=>assert_equals( act = object_levels[ object_name = 'ZCL_UPGRADE' ]-findings_c
+                                        exp = 2
+                                        msg = `Both findings still count for level C` ).
   ENDMETHOD.
 
 ENDCLASS.

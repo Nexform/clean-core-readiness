@@ -29,6 +29,8 @@ CLASS ltc_level_rules DEFINITION FINAL FOR TESTING
     METHODS when_enhancement_then_level_d FOR TESTING.
     METHODS when_modified_then_level_d FOR TESTING.
     METHODS when_wdy_config_then_level_b FOR TESTING.
+    METHODS when_deleted_method_then_break FOR TESTING.
+    METHODS when_internal_api_no_break FOR TESTING.
 
 ENDCLASS.
 
@@ -224,6 +226,32 @@ CLASS ltc_level_rules IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( act = level
                                         exp = zif_ccr_level_rules=>level-b
                                         msg = `A Web Dynpro configuration enhancement is level B, as its text says` ).
+  ENDMETHOD.
+
+  METHOD when_deleted_method_then_break.
+    " ARRANGE
+    DATA(finding) = finding_of( check = 'CL_YCM_CC_CHECK_API_USAGE'
+                                code  = 'DMETH'
+                                kind  = 'W' ).
+
+    " ACT / ASSERT
+    cl_abap_unit_assert=>assert_true( act = cut->breaks_at_upgrade( finding )
+                                      msg = `A method SAP deletes in an upgrade breaks the object` ).
+    cl_abap_unit_assert=>assert_equals( act = cut->level_of( finding )
+                                        exp = zif_ccr_level_rules=>level-c
+                                        msg = `It still counts as level C` ).
+  ENDMETHOD.
+
+
+  METHOD when_internal_api_no_break.
+    " ARRANGE
+    DATA(finding) = finding_of( check = 'CL_YCM_CC_CHECK_API_USAGE'
+                                code  = 'INTRNL'
+                                kind  = 'W' ).
+
+    " ACT / ASSERT
+    cl_abap_unit_assert=>assert_false( act = cut->breaks_at_upgrade( finding )
+                                       msg = `An internal API is level C but not deleted in an upgrade` ).
   ENDMETHOD.
 
 ENDCLASS.
