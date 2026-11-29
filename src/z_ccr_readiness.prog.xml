@@ -408,6 +408,12 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>E12</KEY>
+     <ENTRY>The file could not be saved:</ENTRY>
+     <LENGTH>28</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>H01</KEY>
      <ENTRY>ATC run</ENTRY>
      <LENGTH>7</LENGTH>
@@ -588,6 +594,12 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>M01</KEY>
+     <ENTRY>File saved:</ENTRY>
+     <LENGTH>11</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>P01</KEY>
      <ENTRY>How to run ATC</ENTRY>
      <LENGTH>14</LENGTH>
@@ -683,8 +695,20 @@
     </item>
     <item>
      <ID>S</ID>
+     <KEY>P_HTML</KEY>
+     <ENTRY>        HTML summary (download)</ENTRY>
+     <LENGTH>39</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
      <KEY>P_IMPACT</KEY>
      <ENTRY>        Impact by SAP object</ENTRY>
+     <LENGTH>36</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_JSON</KEY>
+     <ENTRY>        JSON file (download)</ENTRY>
      <LENGTH>36</LENGTH>
     </item>
     <item>

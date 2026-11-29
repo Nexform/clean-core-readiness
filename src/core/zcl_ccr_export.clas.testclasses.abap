@@ -1,0 +1,163 @@
+CLASS ltc_export DEFINITION FINAL FOR TESTING
+  RISK LEVEL HARMLESS
+  DURATION SHORT.
+
+  PRIVATE SECTION.
+    DATA cut TYPE REF TO zif_ccr_export.
+
+    METHODS setup.
+
+    "! A report of two objects: ZCL_USED (level C, in use, debt 6) and ZCL_IDLE (level D, not used)
+    METHODS sample_report
+      RETURNING VALUE(result) TYPE zif_ccr_export=>report.
+
+    METHODS when_json_then_object_members FOR TESTING.
+    METHODS when_quote_then_escaped FOR TESTING.
+    METHODS when_no_date_then_null FOR TESTING.
+    METHODS when_summary_then_share FOR TESTING.
+    METHODS when_html_then_escaped FOR TESTING.
+    METHODS when_html_then_worklist_in_use FOR TESTING.
+    METHODS when_top_one_then_one_row FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltc_export IMPLEMENTATION.
+
+  METHOD setup.
+    cut = NEW zcl_ccr_export( ).
+  ENDMETHOD.
+
+
+  METHOD sample_report.
+    result = VALUE #(
+      context     = VALUE #( tool_version = `0.7.0` run_title = `Clean core` run_id = `ABC`
+                             checked_system = `ISD` usage_from = '20251129' usage_to = '20261128'
+                             usage_days = 365 created_on = '20261129' )
+      summary     = VALUE #( ( level = 'A' total = 8 used = 8 )
+                             ( level = 'B' )
+                             ( level = 'C' total = 1 used = 1 debt_score = 6 potential = 3 )
+                             ( level = 'D' total = 1 not_used = 1 debt_score = 10 ) )
+      share       = 80
+      assessments = VALUE #( ( object_type = 'CLAS' object_name = 'ZCL_IDLE' level = 'D' findings_d = 1
+                               debt_score = 10 usage_state = zif_ccr_assessor=>usage_state-not_used
+                               proposal = zif_ccr_assessor=>proposal-retire
+                               next_step = zif_ccr_assessor=>next_step-retire )
+                             ( object_type = 'CLAS' object_name = 'ZCL_USED' level = 'C' findings_c = 2
+                               debt_score = 6 potential_score = 3 findings_successor = 1
+                               usage_state = zif_ccr_assessor=>usage_state-used executions = 4581
+                               last_used = '20261126' proposal = zif_ccr_assessor=>proposal-remediate
+                               next_step = zif_ccr_assessor=>next_step-use_successor ) ) ).
+  ENDMETHOD.
+
+
+  METHOD when_json_then_object_members.
+    " ACT
+    DATA(json) = cut->to_json( sample_report( ) ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_char_cp(
+      act = json
+      exp = `*{"type":"CLAS","name":"ZCL_USED","level":"C","findingsB":0,"findingsC":2,*`
+      msg = `One object with its members` ).
+    cl_abap_unit_assert=>assert_char_cp( act = json
+                                         exp = `*"executions":4581,"lastUsed":"2026-11-26"*`
+                                         msg = `Numbers plain, dates as ISO text` ).
+    cl_abap_unit_assert=>assert_char_cp( act = json
+                                         exp = `{"tool":"clean-core-readiness","version":"0.7.0",*`
+                                         msg = `The tool and its version first` ).
+  ENDMETHOD.
+
+
+  METHOD when_quote_then_escaped.
+    " ARRANGE
+    DATA(report) = sample_report( ).
+    report-context-run_title = `Run "2" C:\temp`.
+
+    " ACT
+    DATA(json) = cut->to_json( report ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_char_cp( act = json
+                                         exp = `*"title":"Run \"2\" C:\\temp"*`
+                                         msg = `Quotes and backslashes escaped` ).
+  ENDMETHOD.
+
+
+  METHOD when_no_date_then_null.
+    " ACT the idle object has no last use
+    DATA(json) = cut->to_json( sample_report( ) ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_char_cp( act = json
+                                         exp = `*"name":"ZCL_IDLE",*"lastUsed":null,*`
+                                         msg = `An unknown date is null` ).
+  ENDMETHOD.
+
+
+  METHOD when_summary_then_share.
+    " ACT
+    DATA(json) = cut->to_json( sample_report( ) ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_char_cp( act = json
+                                         exp = `*"summary":{"cleanCoreShare":80.0,"levels":[{"level":"A","objects":8,*`
+                                         msg = `Share with one decimal, then the levels` ).
+  ENDMETHOD.
+
+
+  METHOD when_html_then_escaped.
+    " ARRANGE
+    DATA(report) = sample_report( ).
+    report-context-run_title = `R&D <test>`.
+
+    " ACT
+    DATA(html) = cut->to_html( report ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_char_cp( act = html
+                                         exp = `*ATC run R&amp;D &lt;test&gt;*`
+                                         msg = `Text is escaped for HTML` ).
+    cl_abap_unit_assert=>assert_char_cp( act = html
+                                         exp = `<!DOCTYPE html>*</html>`
+                                         msg = `A whole page` ).
+  ENDMETHOD.
+
+
+  METHOD when_html_then_worklist_in_use.
+    " ACT
+    DATA(html) = cut->to_html( sample_report( ) ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_char_cp( act = html
+                                         exp = `*<td>ZCL_USED</td>*`
+                                         msg = `The object in use is on the worklist` ).
+    cl_abap_unit_assert=>assert_char_np( act = html
+                                         exp = `*<td>ZCL_IDLE</td>*`
+                                         msg = `An object to retire is not` ).
+    cl_abap_unit_assert=>assert_char_cp( act = html
+                                         exp = `*<b>80.0 %</b>*<b>16</b>debt score*<b>1</b>to retire*`
+                                         msg = `The key figures` ).
+  ENDMETHOD.
+
+
+  METHOD when_top_one_then_one_row.
+    " ARRANGE a second object in use with a higher debt
+    DATA(report) = sample_report( ).
+    INSERT VALUE #( object_type = 'PROG' object_name = 'ZREPORT' level = 'D' debt_score = 30
+                    usage_state = zif_ccr_assessor=>usage_state-derived ) INTO TABLE report-assessments.
+
+    " ACT
+    DATA(html) = cut->to_html( report      = report
+                               top_objects = 1 ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_char_cp( act = html
+                                         exp = `*<td>ZREPORT</td>*`
+                                         msg = `The highest debt first` ).
+    cl_abap_unit_assert=>assert_char_np( act = html
+                                         exp = `*<td>ZCL_USED</td>*`
+                                         msg = `Only one row` ).
+  ENDMETHOD.
+
+ENDCLASS.
