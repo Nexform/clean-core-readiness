@@ -1433,27 +1433,28 @@ CLASS lcl_impact_alv IMPLEMENTATION.
 
 
   METHOD name_columns.
-    DATA(texts) = VALUE string_table( ( |REF_OBJECT_TYPE { TEXT-c17 }| )
-                                      ( |REF_OBJECT_NAME { TEXT-c18 }| )
-                                      ( |SUCCESSOR { TEXT-c19 }| )
-                                      ( |LEVEL { TEXT-c03 }| )
-                                      ( |FINDINGS { TEXT-c42 }| )
-                                      ( |DEBT_SCORE { TEXT-c28 }| )
-                                      ( |OBJECTS { TEXT-c43 }| )
-                                      ( |OBJECTS_IN_USE { TEXT-c44 }| )
-                                      ( |OBJECT_TYPE { TEXT-c01 }| )
-                                      ( |OBJECT_NAME { TEXT-c02 }| )
-                                      ( |USAGE_STATE { TEXT-c07 }| )
-                                      ( |NEXT_STEP { TEXT-c41 }| ) ).
+    " name, text, and a short text where the first 10 characters of the text do not say it
+    DATA(texts) = VALUE string_table( ( |REF_OBJECT_TYPE;{ TEXT-c17 }| )
+                                      ( |REF_OBJECT_NAME;{ TEXT-c18 }| )
+                                      ( |SUCCESSOR;{ TEXT-c19 }| )
+                                      ( |LEVEL;{ TEXT-c03 }| )
+                                      ( |FINDINGS;{ TEXT-c42 }| )
+                                      ( |DEBT_SCORE;{ TEXT-c28 }| )
+                                      ( |OBJECTS;{ TEXT-c43 };{ TEXT-c54 }| )
+                                      ( |OBJECTS_IN_USE;{ TEXT-c44 };{ TEXT-c55 }| )
+                                      ( |OBJECT_TYPE;{ TEXT-c01 }| )
+                                      ( |OBJECT_NAME;{ TEXT-c02 }| )
+                                      ( |USAGE_STATE;{ TEXT-c07 }| )
+                                      ( |NEXT_STEP;{ TEXT-c41 }| ) ).
     LOOP AT texts INTO DATA(text_line).
-      SPLIT text_line AT ` ` INTO DATA(name) DATA(text).
+      SPLIT text_line AT `;` INTO DATA(name) DATA(text) DATA(short_text).
       " a column of the other list does not exist here
       TRY.
           DATA(column) = columns->get_column( CONV #( name ) ).
         CATCH cx_salv_not_found.
           CONTINUE.
       ENDTRY.
-      column->set_short_text( CONV #( text ) ).
+      column->set_short_text( CONV #( COND #( WHEN short_text IS NOT INITIAL THEN short_text ELSE text ) ) ).
       column->set_medium_text( CONV #( text ) ).
       column->set_long_text( CONV #( text ) ).
     ENDLOOP.

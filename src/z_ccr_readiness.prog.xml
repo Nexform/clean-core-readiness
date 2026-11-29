@@ -354,6 +354,18 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>C54</KEY>
+     <ENTRY>Objects</ENTRY>
+     <LENGTH>7</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C55</KEY>
+     <ENTRY>In use</ENTRY>
+     <LENGTH>6</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>E01</KEY>
      <ENTRY>The ATC run is not a complete run of this check variant</ENTRY>
      <LENGTH>55</LENGTH>
