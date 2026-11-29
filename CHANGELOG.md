@@ -7,6 +7,10 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Export: *JSON file* and *HTML summary* as outputs on the selection screen, saved as UTF-8 on
+  the PC (`ZCL_CCR_EXPORT`, plain ABAP, unit tested; members in `docs/export.md`). An agent
+  skill (`skills/clean-core-readiness/SKILL.md`) reads the JSON and plans the work.
+
 - Compare two runs: the field *Previous run to compare* (F4). The header names the previous
   run with the objects better and worse and the findings new and fixed; the list shows the
   level before, new and fixed findings and the change per object (`ZCL_CCR_COMPARISON`;

@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.14 ()               \   #*
+*#      |       __)    /        Version: 1.15 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -105,6 +105,11 @@
 *&--------------------------------------------------------------------&*
 *& Description    : Compare with a previous ATC run: level then, new   *
 *&                  and fixed findings, better or worse                *
+*& Author         : George Drakos                                      *
+*& Date           : 29/11/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
+*& Description    : Download as JSON file or HTML summary              *
 *& Author         : George Drakos                                      *
 *& Date           : 29/11/2026                                         *
 *& Change Request :                                                    *
@@ -523,6 +528,25 @@ CLASS lcl_impact_alv DEFINITION FINAL CREATE PUBLIC.
 ENDCLASS.
 
 *&----------------------------------------------------------------------*
+*&CLASS lcl_download DEFINITION
+*&----------------------------------------------------------------------*
+"! Saves a text as a file on the PC, UTF-8, after the user chose where.
+CLASS lcl_download DEFINITION FINAL CREATE PUBLIC.
+
+  PUBLIC SECTION.
+    "! @parameter content   | The text of the file
+    "! @parameter file_name | Proposed name, with the extension
+    CLASS-METHODS save
+      IMPORTING content   TYPE string
+                file_name TYPE string.
+
+  PRIVATE SECTION.
+    "! SAP code page of UTF-8
+    CONSTANTS utf_8 TYPE abap_encoding VALUE '4110'.
+
+ENDCLASS.
+
+*&----------------------------------------------------------------------*
 *&CLASS lcl_application DEFINITION
 *&----------------------------------------------------------------------*
 "! Composition root: reads the ATC run and the usage data, classifies and assesses the objects.
@@ -540,11 +564,15 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
              output        TYPE c LENGTH 1,
            END OF screen_selection.
 
-    "! What the report shows: the worklist or the impact by SAP object
+    "! What the report shows: the worklist, the impact by SAP object, or a file to download
     CONSTANTS: BEGIN OF output,
                  worklist TYPE c LENGTH 1 VALUE 'L',
                  impact   TYPE c LENGTH 1 VALUE 'I',
+                 json     TYPE c LENGTH 1 VALUE 'J',
+                 html     TYPE c LENGTH 1 VALUE 'H',
                END OF output.
+    "! Version of the tool, written into the exports
+    CONSTANTS tool_version TYPE string VALUE `0.7.0`.
 
     METHODS constructor
       IMPORTING selection TYPE screen_selection.
@@ -596,6 +624,13 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
     METHODS comparison_of
       IMPORTING assessments   TYPE zif_ccr_assessor=>assessments
       RETURNING VALUE(result) TYPE lcl_alv=>comparison.
+
+    "! The result for the export: what it rests on, the summary and every object.
+    METHODS export_report
+      IMPORTING assessments   TYPE zif_ccr_assessor=>assessments
+                atc_run       TYPE zif_ccr_atc_reader=>run
+                data_set      TYPE zif_ccr_usage_reader=>data_set
+      RETURNING VALUE(result) TYPE zif_ccr_export=>report.
 
     "! Shows the result in the output chosen on the screen.
     METHODS show
@@ -655,6 +690,8 @@ SELECTION-SCREEN END OF BLOCK b02.
 SELECTION-SCREEN BEGIN OF BLOCK b04 WITH FRAME TITLE TEXT-b04.
 PARAMETERS p_list RADIOBUTTON GROUP out DEFAULT 'X' ##NEEDED.
 PARAMETERS p_impact RADIOBUTTON GROUP out.
+PARAMETERS p_json RADIOBUTTON GROUP out.
+PARAMETERS p_html RADIOBUTTON GROUP out.
 SELECTION-SCREEN END OF BLOCK b04.
 
 *&---------------------------------------------------------------------*
@@ -704,6 +741,10 @@ START-OF-SELECTION.
                                 usage_id      = p_usage
                                 output        = COND #( WHEN p_impact = abap_true
                                                         THEN lcl_application=>output-impact
+                                                        WHEN p_json = abap_true
+                                                        THEN lcl_application=>output-json
+                                                        WHEN p_html = abap_true
+                                                        THEN lcl_application=>output-html
                                                         ELSE lcl_application=>output-worklist ) ) )->run( ).
 *&---------------------------------------------------------------------*
 *& END OF EXECUTABLE CODE
@@ -1466,6 +1507,40 @@ CLASS lcl_impact_alv IMPLEMENTATION.
 ENDCLASS.
 
 
+CLASS lcl_download IMPLEMENTATION.
+
+  METHOD save.
+    DATA chosen_name TYPE string.
+    DATA chosen_path TYPE string.
+    DATA full_path TYPE string.
+    DATA user_action TYPE i.
+
+    cl_gui_frontend_services=>file_save_dialog( EXPORTING  default_file_name = file_name
+                                                CHANGING   filename          = chosen_name
+                                                           path              = chosen_path
+                                                           fullpath          = full_path
+                                                           user_action       = user_action
+                                                EXCEPTIONS OTHERS            = 1 ).
+    IF sy-subrc <> 0 OR user_action <> cl_gui_frontend_services=>action_ok.
+      RETURN.
+    ENDIF.
+    " the whole text as one line: JSON and HTML need no line breaks
+    DATA(lines) = VALUE string_table( ( content ) ).
+    cl_gui_frontend_services=>gui_download( EXPORTING  filename = full_path
+                                                       filetype = 'ASC'
+                                                       codepage = utf_8
+                                            CHANGING   data_tab = lines
+                                            EXCEPTIONS OTHERS   = 1 ).
+    IF sy-subrc = 0.
+      MESSAGE |{ TEXT-m01 } { full_path }| TYPE 'S'.
+    ELSE.
+      MESSAGE |{ TEXT-e12 } { full_path }| TYPE 'S' DISPLAY LIKE 'E'.
+    ENDIF.
+  ENDMETHOD.
+
+ENDCLASS.
+
+
 CLASS lcl_application IMPLEMENTATION.
 
   METHOD constructor.
@@ -1511,6 +1586,18 @@ CLASS lcl_application IMPLEMENTATION.
       WHEN output-impact.
         show_impact( assessments = assessments
                      atc_run     = atc_run ).
+      WHEN output-json.
+        lcl_download=>save( content   = NEW zcl_ccr_export( )->zif_ccr_export~to_json(
+                                          export_report( assessments = assessments
+                                                         atc_run     = atc_run
+                                                         data_set    = data_set ) )
+                            file_name = |clean-core-{ atc_run-result_id }.json| ).
+      WHEN output-html.
+        lcl_download=>save( content   = NEW zcl_ccr_export( )->zif_ccr_export~to_html(
+                                          export_report( assessments = assessments
+                                                         atc_run     = atc_run
+                                                         data_set    = data_set ) )
+                            file_name = |clean-core-{ atc_run-result_id }.html| ).
       WHEN OTHERS.
         NEW lcl_alv( )->display( assessments  = assessments
                                  summary      = assessor->summarize( assessments )
@@ -1522,6 +1609,24 @@ CLASS lcl_application IMPLEMENTATION.
                                  changelogs   = atc_reader->changelogs( )
                                  comparison   = comparison_of( assessments ) ).
     ENDCASE.
+  ENDMETHOD.
+
+
+  METHOD export_report.
+    DATA(summary) = assessor->summarize( assessments ).
+    result = VALUE #( context     = VALUE #( tool_version      = tool_version
+                                             run_title         = atc_run-title
+                                             run_id            = |{ atc_run-result_id }|
+                                             checked_system    = atc_run-checked_system
+                                             usage_description = data_set-description
+                                             usage_system      = data_set-system_id
+                                             usage_from        = data_set-date_from
+                                             usage_to          = data_set-date_to
+                                             usage_days        = data_set-days_available
+                                             created_on        = sy-datum )
+                      summary     = summary
+                      share       = assessor->clean_core_share( summary )
+                      assessments = assessments ).
   ENDMETHOD.
 
 

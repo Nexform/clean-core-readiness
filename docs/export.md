@@ -1,0 +1,66 @@
+# Export: JSON file and HTML summary
+
+The report writes the result of an assessment to a file on your PC. Choose the output on the selection screen:
+
+- **JSON file (download)**: every object of the scope, with the figures of the worklist. It is meant for scripts, spreadsheets and agents.
+- **HTML summary (download)**: one page with the key figures and the top of the worklist. It has no outside resources, so you can open it in any browser, attach it to a mail or show it in a steering meeting.
+
+Both files are UTF-8. The name proposed is `clean-core-<ATC run ID>.json` or `.html`.
+
+## JSON
+
+```json
+{
+  "tool": "clean-core-readiness",
+  "version": "0.7.0",
+  "createdOn": "2026-11-29",
+  "run": { "title": "…", "id": "…", "checkedSystem": "ISD" },
+  "usage": { "description": "…", "system": "ISD", "from": "2025-11-29", "to": "2026-11-28", "days": 365 },
+  "summary": {
+    "cleanCoreShare": 91.6,
+    "levels": [
+      { "level": "A", "objects": 482, "used": 100, "derived": 40, "unknown": 330, "notUsed": 12,
+        "debtScore": 0, "potentialScore": 0 }
+    ]
+  },
+  "objects": [
+    { "type": "CLAS", "name": "ZCL_EXAMPLE", "level": "C",
+      "findingsB": 2, "findingsC": 6, "findingsD": 0, "findingsUpgrade": 0,
+      "findingsSuccessor": 1, "findingsNeverRan": 2, "debtScore": 20, "potentialScore": 3,
+      "usage": "USED", "executions": 4581, "lastUsed": "2026-11-26",
+      "proposal": "REMEDIATE", "nextStep": "DELETE PROCEDURE",
+      "relatedBy": "", "relatedObject": "" }
+  ]
+}
+```
+
+| Member | Meaning |
+|---|---|
+| `summary.cleanCoreShare` | Objects at level A or B, in percent of all objects in scope |
+| `summary.levels[]` | One entry per level A–D. `used` counts measured and derived usage; `derived` is the part of it that is derived |
+| `objects[].level` | Clean core level: the worst level among the clean core findings, A without findings |
+| `objects[].debtScore` | Findings weighted B 1, C 3, D 10 (the weights of this tool, not SAP's) |
+| `objects[].potentialScore` | The debt of the findings whose SAP object has a successor (codes `*_SUC`) |
+| `objects[].findingsNeverRan` | For an object that ran: findings in procedures that never ran |
+| `objects[].usage` | `USED`, `DERIVED` (used, derived from a related object), `UNKNOWN`, `NOT USED` |
+| `objects[].executions` | Executions in the usage data; 0 for derived and unknown usage |
+| `objects[].lastUsed` | Last use, or `null`; for derived usage the last use of the related object |
+| `objects[].proposal` | `KEEP`, `REMEDIATE`, `REMEDIATE FIRST`, `RETIRE`, `RETIRE WITH BDEF`, `RETIRE WITH ENHO` |
+| `objects[].nextStep` | `RETIRE`, `DELETE PROCEDURE`, `USE SUCCESSOR`, `REMEDIATE`, `NONE` |
+| `objects[].relatedBy`, `relatedObject` | Why the usage is unknown or derived (`BDEF`, `SUPERCLASS`, `AMDP`, `REFERRER`, `MAINTAINS`, `ENHO`, `SERVICE`, `POOL`, `BADI CLASS`, `ENTITY`, `IMPL CLASS`), or the idle code that goes with an object to retire |
+
+The JSON holds no source code and no findings text: only object names and figures.
+
+## HTML summary
+
+The page shows:
+
+- the ATC run and the usage data it rests on;
+- tiles with the clean core share, the debt score, the potential score, the objects in use and the objects to retire;
+- a table of the objects per level and usage;
+- the number of objects per next step;
+- the worklist: the 20 objects in use with the highest debt score.
+
+## Agent skill
+
+[`skills/clean-core-readiness/SKILL.md`](../skills/clean-core-readiness/SKILL.md) tells an AI agent (Claude and others that read agent skills) how to read the JSON and plan the work.

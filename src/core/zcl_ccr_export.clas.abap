@@ -1,0 +1,405 @@
+"! <p class="shorttext synchronized" lang="EN">Export of the assessment: JSON and HTML summary</p>
+"! Builds JSON and HTML as text in plain ABAP, with no SAP library: the export works the same in
+"! every release and is unit tested off-stack.
+CLASS zcl_ccr_export DEFINITION
+  PUBLIC
+  FINAL
+  CREATE PUBLIC.
+
+  PUBLIC SECTION.
+    INTERFACES zif_ccr_export.
+
+  PRIVATE SECTION.
+    TYPES texts TYPE STANDARD TABLE OF string WITH EMPTY KEY.
+    "! Number of objects per next step
+    TYPES: BEGIN OF step_count,
+             next_step TYPE zif_ccr_assessor=>next_step_code,
+             objects   TYPE i,
+           END OF step_count.
+    TYPES step_counts TYPE SORTED TABLE OF step_count WITH UNIQUE KEY next_step.
+
+    CONSTANTS tool_name TYPE string VALUE `clean-core-readiness`.
+
+    "! "key":value - VALUE is JSON already
+    METHODS member
+      IMPORTING key           TYPE string
+                value         TYPE string
+      RETURNING VALUE(result) TYPE string.
+
+    METHODS json_object
+      IMPORTING members       TYPE texts
+      RETURNING VALUE(result) TYPE string.
+
+    METHODS json_array
+      IMPORTING elements      TYPE texts
+      RETURNING VALUE(result) TYPE string.
+
+    "! A JSON string: quotes, backslash and line breaks escaped
+    METHODS json_text
+      IMPORTING value         TYPE csequence
+      RETURNING VALUE(result) TYPE string.
+
+    "! "YYYY-MM-DD", or null for an initial date
+    METHODS json_date
+      IMPORTING value         TYPE d
+      RETURNING VALUE(result) TYPE string.
+
+    "! YYYY-MM-DD, or - for an initial date
+    METHODS iso_date
+      IMPORTING value         TYPE d
+      RETURNING VALUE(result) TYPE string.
+
+    METHODS json_number
+      IMPORTING value         TYPE numeric
+      RETURNING VALUE(result) TYPE string.
+
+    METHODS run_json
+      IMPORTING context       TYPE zif_ccr_export=>report_context
+      RETURNING VALUE(result) TYPE string.
+
+    METHODS usage_json
+      IMPORTING context       TYPE zif_ccr_export=>report_context
+      RETURNING VALUE(result) TYPE string.
+
+    METHODS summary_json
+      IMPORTING report        TYPE zif_ccr_export=>report
+      RETURNING VALUE(result) TYPE string.
+
+    METHODS level_json
+      IMPORTING line          TYPE zif_ccr_assessor=>summary_line
+      RETURNING VALUE(result) TYPE string.
+
+    METHODS object_json
+      IMPORTING assessment    TYPE zif_ccr_assessor=>assessment
+      RETURNING VALUE(result) TYPE string.
+
+    "! Text with &, <, > and " escaped for HTML
+    METHODS html_text
+      IMPORTING value         TYPE csequence
+      RETURNING VALUE(result) TYPE string.
+
+    "! One table row; the cells are HTML already
+    METHODS html_row
+      IMPORTING cells         TYPE texts
+                header        TYPE abap_bool DEFAULT abap_false
+      RETURNING VALUE(result) TYPE string.
+
+    METHODS html_tiles
+      IMPORTING report        TYPE zif_ccr_export=>report
+      RETURNING VALUE(result) TYPE string.
+
+    METHODS html_levels
+      IMPORTING summary       TYPE zif_ccr_assessor=>summary
+      RETURNING VALUE(result) TYPE string.
+
+    METHODS html_steps
+      IMPORTING assessments   TYPE zif_ccr_assessor=>assessments
+      RETURNING VALUE(result) TYPE string.
+
+    METHODS html_worklist
+      IMPORTING assessments   TYPE zif_ccr_assessor=>assessments
+                top_objects   TYPE i
+      RETURNING VALUE(result) TYPE string.
+
+    METHODS html_style
+      RETURNING VALUE(result) TYPE string.
+
+    "! The objects in use (used or derived) with debt, the highest debt score first
+    METHODS worklist_of
+      IMPORTING assessments   TYPE zif_ccr_assessor=>assessments
+                top_objects   TYPE i
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>assessments.
+
+    METHODS total_of
+      IMPORTING summary       TYPE zif_ccr_assessor=>summary
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>summary_line.
+
+ENDCLASS.
+
+
+CLASS zcl_ccr_export IMPLEMENTATION.
+
+  METHOD zif_ccr_export~to_json.
+    result = json_object( VALUE #( ( member( key   = `tool`
+                                             value = json_text( tool_name ) ) )
+                                   ( member( key   = `version`
+                                             value = json_text( report-context-tool_version ) ) )
+                                   ( member( key   = `createdOn`
+                                             value = json_date( report-context-created_on ) ) )
+                                   ( member( key   = `run`
+                                             value = run_json( report-context ) ) )
+                                   ( member( key   = `usage`
+                                             value = usage_json( report-context ) ) )
+                                   ( member( key   = `summary`
+                                             value = summary_json( report ) ) )
+                                   ( member( key   = `objects`
+                                             value = json_array( VALUE #( FOR assessment IN report-assessments
+                                                                          ( object_json( assessment ) ) ) ) ) ) ) ).
+  ENDMETHOD.
+
+
+  METHOD run_json.
+    result = json_object( VALUE #( ( member( key   = `title`
+                                             value = json_text( context-run_title ) ) )
+                                   ( member( key   = `id`
+                                             value = json_text( context-run_id ) ) )
+                                   ( member( key   = `checkedSystem`
+                                             value = json_text( context-checked_system ) ) ) ) ).
+  ENDMETHOD.
+
+
+  METHOD usage_json.
+    result = json_object( VALUE #( ( member( key   = `description`
+                                             value = json_text( context-usage_description ) ) )
+                                   ( member( key   = `system`
+                                             value = json_text( context-usage_system ) ) )
+                                   ( member( key   = `from`
+                                             value = json_date( context-usage_from ) ) )
+                                   ( member( key   = `to`
+                                             value = json_date( context-usage_to ) ) )
+                                   ( member( key   = `days`
+                                             value = json_number( context-usage_days ) ) ) ) ).
+  ENDMETHOD.
+
+
+  METHOD summary_json.
+    result = json_object( VALUE #( ( member( key   = `cleanCoreShare`
+                                             value = json_number( report-share ) ) )
+                                   ( member( key   = `levels`
+                                             value = json_array( VALUE #( FOR line IN report-summary
+                                                                          ( level_json( line ) ) ) ) ) ) ) ).
+  ENDMETHOD.
+
+
+  METHOD level_json.
+    result = json_object( VALUE #( ( member( key = `level`          value = json_text( line-level ) ) )
+                                   ( member( key = `objects`        value = json_number( line-total ) ) )
+                                   ( member( key = `used`           value = json_number( line-used ) ) )
+                                   ( member( key = `derived`        value = json_number( line-derived ) ) )
+                                   ( member( key = `unknown`        value = json_number( line-unknown ) ) )
+                                   ( member( key = `notUsed`        value = json_number( line-not_used ) ) )
+                                   ( member( key = `debtScore`      value = json_number( line-debt_score ) ) )
+                                   ( member( key = `potentialScore` value = json_number( line-potential ) ) ) ) ).
+  ENDMETHOD.
+
+
+  METHOD object_json.
+    DATA(a) = assessment.
+    result = json_object( VALUE #( ( member( key = `type`              value = json_text( a-object_type ) ) )
+                                   ( member( key = `name`              value = json_text( a-object_name ) ) )
+                                   ( member( key = `level`             value = json_text( a-level ) ) )
+                                   ( member( key = `findingsB`         value = json_number( a-findings_b ) ) )
+                                   ( member( key = `findingsC`         value = json_number( a-findings_c ) ) )
+                                   ( member( key = `findingsD`         value = json_number( a-findings_d ) ) )
+                                   ( member( key = `findingsUpgrade`   value = json_number( a-findings_upgrade ) ) )
+                                   ( member( key = `findingsSuccessor` value = json_number( a-findings_successor ) ) )
+                                   ( member( key = `findingsNeverRan`  value = json_number( a-findings_never_ran ) ) )
+                                   ( member( key = `debtScore`         value = json_number( a-debt_score ) ) )
+                                   ( member( key = `potentialScore`    value = json_number( a-potential_score ) ) )
+                                   ( member( key = `usage`             value = json_text( a-usage_state ) ) )
+                                   ( member( key = `executions`        value = json_number( a-executions ) ) )
+                                   ( member( key = `lastUsed`          value = json_date( a-last_used ) ) )
+                                   ( member( key = `proposal`          value = json_text( a-proposal ) ) )
+                                   ( member( key = `nextStep`          value = json_text( a-next_step ) ) )
+                                   ( member( key = `relatedBy`         value = json_text( a-related_by ) ) )
+                                   ( member( key = `relatedObject`     value = json_text( a-related_object ) ) ) ) ).
+  ENDMETHOD.
+
+
+  METHOD member.
+    result = `"` && key && `":` && value.
+  ENDMETHOD.
+
+
+  METHOD json_object.
+    result = `{` && concat_lines_of( table = members
+                                     sep   = `,` ) && `}`.
+  ENDMETHOD.
+
+
+  METHOD json_array.
+    result = `[` && concat_lines_of( table = elements
+                                     sep   = `,` ) && `]`.
+  ENDMETHOD.
+
+
+  METHOD json_text.
+    " the backslash first: the other escapes add backslashes of their own
+    result = replace( val = CONV string( value ) sub = `\` with = `\\` occ = 0 ).
+    result = replace( val = result sub = `"` with = `\"` occ = 0 ).
+    result = replace( val = result sub = |\n| with = `\n` occ = 0 ).
+    result = replace( val = result sub = |\r| with = `\r` occ = 0 ).
+    result = replace( val = result sub = |\t| with = `\t` occ = 0 ).
+    result = `"` && result && `"`.
+  ENDMETHOD.
+
+
+  METHOD json_date.
+    IF value IS INITIAL OR value = '00000000'.
+      result = `null`.
+      RETURN.
+    ENDIF.
+    result = |"{ iso_date( value ) }"|.
+  ENDMETHOD.
+
+
+  METHOD iso_date.
+    IF value IS INITIAL OR value = '00000000'.
+      result = `-`.
+      RETURN.
+    ENDIF.
+    result = |{ value(4) }-{ value+4(2) }-{ value+6(2) }|.
+  ENDMETHOD.
+
+
+  METHOD json_number.
+    result = |{ value }|.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_export~to_html.
+    DATA(context) = report-context.
+    result = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">`
+          && |<title>Clean core readiness: { html_text( context-run_title ) }</title>|
+          && html_style( ) && `</head><body><main>`
+          && `<h1>Clean core readiness</h1>`
+          && |<p class="meta">ATC run { html_text( context-run_title ) } ({ html_text( context-run_id ) }), |
+          && |checked system { html_text( context-checked_system ) }.<br>|
+          && |Usage data { html_text( context-usage_description ) } ({ html_text( context-usage_system ) }): |
+          && |{ iso_date( context-usage_from ) } to { iso_date( context-usage_to ) }, |
+          && |{ context-usage_days } days.</p>|
+          && html_tiles( report )
+          && `<h2>Objects per level</h2>` && html_levels( report-summary )
+          && `<h2>Next steps</h2>` && html_steps( report-assessments )
+          && |<h2>Worklist: objects in use with the highest debt (top { top_objects })</h2>|
+          && html_worklist( assessments = report-assessments
+                            top_objects = top_objects )
+          && |<p class="meta">Created on { iso_date( context-created_on ) } with { tool_name } |
+          && |{ html_text( context-tool_version ) }. Debt score: findings weighted B 1, C 3, D 10. |
+          && `Potential score: the debt of findings whose SAP object has a successor.</p>`
+          && `</main></body></html>`.
+  ENDMETHOD.
+
+
+  METHOD html_tiles.
+    DATA(total) = total_of( report-summary ).
+    DATA(retire) = REDUCE i( INIT sum = 0
+                             FOR assessment IN report-assessments
+                             WHERE ( next_step = zif_ccr_assessor=>next_step-retire )
+                             NEXT sum = sum + 1 ).
+    result = `<div class="tiles">`
+          && |<div class="tile"><b>{ report-share } %</b>clean core share (A and B)</div>|
+          && |<div class="tile"><b>{ total-debt_score }</b>debt score</div>|
+          && |<div class="tile"><b>{ total-potential }</b>potential score</div>|
+          && |<div class="tile"><b>{ total-total }</b>objects, { total-used } in use</div>|
+          && |<div class="tile"><b>{ retire }</b>to retire</div>|
+          && `</div>`.
+  ENDMETHOD.
+
+
+  METHOD html_levels.
+    result = `<table>` && html_row( cells  = VALUE #( ( `Level` ) ( `Objects` ) ( `Used` ) ( `of them derived` )
+                                                      ( `Usage unknown` ) ( `Not used` ) ( `Debt score` )
+                                                      ( `Potential score` ) )
+                                    header = abap_true ).
+    LOOP AT summary REFERENCE INTO DATA(line).
+      result = result && html_row( VALUE #( ( |<span class="level { line->level }">{ line->level }</span>| )
+                                            ( |{ line->total }| ) ( |{ line->used }| ) ( |{ line->derived }| )
+                                            ( |{ line->unknown }| ) ( |{ line->not_used }| )
+                                            ( |{ line->debt_score }| ) ( |{ line->potential }| ) ) ).
+    ENDLOOP.
+    result = result && `</table>`.
+  ENDMETHOD.
+
+
+  METHOD html_steps.
+    DATA counts TYPE step_counts.
+
+    LOOP AT assessments REFERENCE INTO DATA(assessment).
+      IF NOT line_exists( counts[ next_step = assessment->next_step ] ).
+        INSERT VALUE #( next_step = assessment->next_step ) INTO TABLE counts.
+      ENDIF.
+      DATA(step_line) = REF #( counts[ next_step = assessment->next_step ] ).
+      step_line->objects += 1.
+    ENDLOOP.
+    result = `<table>` && html_row( cells  = VALUE #( ( `Next step` ) ( `Objects` ) )
+                                    header = abap_true ).
+    LOOP AT counts REFERENCE INTO DATA(step_count).
+      result = result && html_row( VALUE #( ( html_text( step_count->next_step ) )
+                                            ( |{ step_count->objects }| ) ) ).
+    ENDLOOP.
+    result = result && `</table>`.
+  ENDMETHOD.
+
+
+  METHOD html_worklist.
+    result = `<table>` && html_row( cells  = VALUE #( ( `Type` ) ( `Object` ) ( `Level` ) ( `Debt score` )
+                                                      ( `Potential score` ) ( `Usage` ) ( `Next step` ) )
+                                    header = abap_true ).
+    DATA(worklist) = worklist_of( assessments = assessments
+                                  top_objects = top_objects ).
+    LOOP AT worklist INTO DATA(assessment).
+      result = result && html_row( VALUE #( ( html_text( assessment-object_type ) )
+                                            ( html_text( assessment-object_name ) )
+                                            ( |<span class="level { assessment-level }">{ assessment-level }</span>| )
+                                            ( |{ assessment-debt_score }| ) ( |{ assessment-potential_score }| )
+                                            ( html_text( assessment-usage_state ) )
+                                            ( html_text( assessment-next_step ) ) ) ).
+    ENDLOOP.
+    result = result && `</table>`.
+  ENDMETHOD.
+
+
+  METHOD worklist_of.
+    DATA in_use TYPE STANDARD TABLE OF zif_ccr_assessor=>assessment WITH EMPTY KEY.
+
+    in_use = VALUE #( FOR assessment IN assessments
+                      WHERE (     debt_score > 0
+                              AND (    usage_state = zif_ccr_assessor=>usage_state-used
+                                    OR usage_state = zif_ccr_assessor=>usage_state-derived ) )
+                      ( assessment ) ).
+    SORT in_use BY debt_score DESCENDING object_type object_name.
+    LOOP AT in_use INTO DATA(row) TO top_objects.
+      INSERT row INTO TABLE result.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD total_of.
+    LOOP AT summary REFERENCE INTO DATA(line).
+      result-total      += line->total.
+      result-used       += line->used.
+      result-debt_score += line->debt_score.
+      result-potential  += line->potential.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD html_row.
+    DATA(tag) = COND string( WHEN header = abap_true THEN `th` ELSE `td` ).
+    result = `<tr>` && REDUCE string( INIT row = ``
+                                      FOR cell IN cells
+                                      NEXT row = |{ row }<{ tag }>{ cell }</{ tag }>| ) && `</tr>`.
+  ENDMETHOD.
+
+
+  METHOD html_text.
+    result = replace( val = CONV string( value ) sub = `&` with = `&amp;` occ = 0 ).
+    result = replace( val = result sub = `<` with = `&lt;` occ = 0 ).
+    result = replace( val = result sub = `>` with = `&gt;` occ = 0 ).
+    result = replace( val = result sub = `"` with = `&quot;` occ = 0 ).
+  ENDMETHOD.
+
+
+  METHOD html_style.
+    result = `<style>body{font-family:system-ui,sans-serif;margin:0;color:#1f2328;background:#f6f8fa}`
+          && `main{max-width:1000px;margin:auto;padding:24px}h1{margin:0 0 8px}h2{margin-top:32px}`
+          && `.meta{color:#57606a;font-size:14px}.tiles{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}`
+          && `.tile{background:#fff;border:1px solid #d0d7de;border-radius:8px;padding:12px 16px;min-width:140px}`
+          && `.tile b{display:block;font-size:24px}table{border-collapse:collapse;background:#fff;width:100%}`
+          && `th,td{border:1px solid #d0d7de;padding:6px 10px;text-align:left;font-size:14px}th{background:#eaeef2}`
+          && `.level{display:inline-block;min-width:20px;text-align:center;border-radius:4px;font-weight:bold}`
+          && `.A{background:#dafbe1}.B{background:#fff8c5}.C{background:#ffe2cc}.D{background:#ffd7d5}</style>`.
+  ENDMETHOD.
+
+ENDCLASS.
