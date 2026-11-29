@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.4 ()                \   #*
+*#      |       __)    /        Version: 1.5 ()                \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -44,6 +44,13 @@
 *& Date           : 27/11/2026                                         *
 *& Change Request :                                                    *
 *&--------------------------------------------------------------------&*
+*& Description    : The run must have checked this system: system of  *
+*&                  the run in the value help and the list header, stop*
+*&                  for a run of another system or object provider     *
+*& Author         : George Drakos                                      *
+*& Date           : 29/11/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
 REPORT z_ccr_readiness.
 *&---------------------------------------------------------------------*
 *& GLOBAL DATA DECLARATION
@@ -68,10 +75,11 @@ CLASS lcl_value_help DEFINITION FINAL CREATE PUBLIC.
     "! The value help reads its columns from the dictionary, so the ID column has a dictionary type
     TYPES hex_id TYPE sysuuid_c32.
     TYPES: BEGIN OF run_value,
-             result_id    TYPE hex_id,
-             title        TYPE satc_ac_resulth-title,
-             run_series   TYPE satc_ac_resulth-run_series_name,
-             scheduled_on TYPE satc_ac_resulth-scheduled_on_ts,
+             result_id      TYPE hex_id,
+             title          TYPE satc_ac_resulth-title,
+             run_series     TYPE satc_ac_resulth-run_series_name,
+             scheduled_on   TYPE satc_ac_resulth-scheduled_on_ts,
+             checked_system TYPE satc_ac_sys-system_id,
            END OF run_value.
     TYPES run_values TYPE STANDARD TABLE OF run_value WITH EMPTY KEY.
     TYPES: BEGIN OF data_set_value,
@@ -143,11 +151,12 @@ ENDCLASS.
 *&----------------------------------------------------------------------*
 *&CLASS lcl_alv DEFINITION
 *&----------------------------------------------------------------------*
-"! Shows the assessment as ALV list. Above it: the ATC run, the usage period, a note when
-"! the usage data is weak ground for retirement, and the number of objects per level and
-"! usage state. The ALV toolbar exports the list to a spreadsheet. A click on the object name
-"! opens the object, a double click on a row shows its clean core findings in a popup, and a
-"! double click on a finding opens the source at its line - in a new window each time.
+"! Shows the assessment as ALV list. Above it: the ATC run and the system it checked, the usage
+"! period and the system of the usage data, a note when the usage data is weak ground for
+"! retirement, and the number of objects per level and usage state. The ALV toolbar exports the
+"! list to a spreadsheet. A click on the object name opens the object, a double click on a row
+"! shows its clean core findings in a popup, and a double click on a finding opens the source at
+"! its line - in a new window each time.
 CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
 
   PUBLIC SECTION.
@@ -305,6 +314,19 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
     METHODS chosen_data_set
       RETURNING VALUE(result) TYPE zif_ccr_usage_reader=>data_set.
 
+    "! The chosen run, if it is a complete run of the check variant and checked this system;
+    "! initial after a message otherwise.
+    METHODS checked_run
+      RETURNING VALUE(result) TYPE zif_ccr_atc_reader=>run.
+
+    "! The run checked this system: its system context names this system, and no object provider
+    "! delivered its objects from elsewhere. A run without a system context counts as one of this
+    "! system. The object list comes from TADIR of this system, so a run of another system would
+    "! be compared with the wrong objects.
+    METHODS checks_this_system
+      IMPORTING atc_run       TYPE zif_ccr_atc_reader=>run
+      RETURNING VALUE(result) TYPE abap_bool.
+
     "! Findings and objects of the run, classified, then assessed with their usage.
     METHODS assess
       IMPORTING result_id     TYPE satc_d_result_id
@@ -391,10 +413,11 @@ CLASS lcl_value_help IMPLEMENTATION.
   METHOD choose_run.
     DATA(atc_reader) = CAST zif_ccr_atc_reader( NEW zcl_ccr_atc_reader( ) ).
     DATA(values) = VALUE run_values( FOR run IN atc_reader->runs( check_variant_on_screen( ) )
-                                     ( result_id    = |{ run-result_id }|
-                                       title        = run-title
-                                       run_series   = run-run_series
-                                       scheduled_on = run-scheduled_on ) ).
+                                     ( result_id      = |{ run-result_id }|
+                                       title          = run-title
+                                       run_series     = run-run_series
+                                       scheduled_on   = run-scheduled_on
+                                       checked_system = run-checked_system ) ).
     offer( EXPORTING value_column = value_column-run
                      screen_field = screen_field-run
            CHANGING  values       = values ).
@@ -743,16 +766,20 @@ CLASS lcl_alv IMPLEMENTATION.
     result->create_label( row    = 1
                           column = 1
                           text   = TEXT-h01 ).
+    DATA(checked_system) = COND string( WHEN run-checked_system IS INITIAL THEN TEXT-h14
+                                        ELSE run-checked_system ).
     result->create_text( row    = 1
                          column = 2
-                         text   = |{ run-title } ({ run-run_series } { run-result_id })| ).
+                         text   = |{ run-title } ({ run-run_series } { run-result_id }), | &&
+                                  |{ TEXT-h13 } { checked_system }| ).
     result->create_label( row    = 2
                           column = 1
                           text   = TEXT-h02 ).
     result->create_text( row    = 2
                          column = 2
-                         text   = |{ data_set-description }: { data_set-date_from DATE = USER } - |
-                               && |{ data_set-date_to DATE = USER }, { data_set-days_available } days| ).
+                         text   = |{ data_set-description } ({ data_set-system_id }): |
+                               && |{ data_set-date_from DATE = USER } - { data_set-date_to DATE = USER }, |
+                               && |{ data_set-days_available } days| ).
 
     " notes on the usage data: both weaken a proposal to retire
     DATA(notes) = VALUE string_table( ( COND #( WHEN data_set-days_available < days_of_a_year
@@ -830,9 +857,8 @@ CLASS lcl_application IMPLEMENTATION.
       RETURN.
     ENDIF.
 
-    DATA(atc_run) = chosen_run( ).
+    DATA(atc_run) = checked_run( ).
     IF atc_run IS INITIAL.
-      MESSAGE TEXT-e01 TYPE 'S' DISPLAY LIKE 'E'.
       RETURN.
     ENDIF.
 
@@ -865,6 +891,23 @@ CLASS lcl_application IMPLEMENTATION.
     result_id = selection-run_id.
     DATA(runs) = atc_reader->runs( selection-check_variant ).
     result = VALUE #( runs[ result_id = result_id ] OPTIONAL ).
+  ENDMETHOD.
+
+
+  METHOD checked_run.
+    result = chosen_run( ).
+    IF result IS INITIAL.
+      MESSAGE TEXT-e01 TYPE 'S' DISPLAY LIKE 'E'.
+    ELSEIF checks_this_system( result ) = abap_false.
+      MESSAGE |{ TEXT-e10 } { result-checked_system } { result-object_provider }| TYPE 'S' DISPLAY LIKE 'E'.
+      CLEAR result.
+    ENDIF.
+  ENDMETHOD.
+
+
+  METHOD checks_this_system.
+    result = xsdbool( atc_run-object_provider IS INITIAL
+                      AND ( atc_run-checked_system IS INITIAL OR atc_run-checked_system = sy-sysid ) ).
   ENDMETHOD.
 
 

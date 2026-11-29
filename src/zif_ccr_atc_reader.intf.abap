@@ -3,13 +3,16 @@
 "! run, and the custom objects of the packages the run checked - an ATC result does not list them.
 INTERFACE zif_ccr_atc_reader PUBLIC.
 
-  "! One complete ATC run of a check variant
+  "! One complete ATC run of a check variant, with the system it checked: the system ID of its
+  "! system context, and the object provider when the objects came from a remote system
   TYPES: BEGIN OF run,
-           result_id    TYPE satc_d_result_id,
-           title        TYPE satc_ac_resulth-title,
-           run_series   TYPE satc_ac_resulth-run_series_name,
-           scheduled_on TYPE satc_ac_resulth-scheduled_on_ts,
-           is_central   TYPE satc_ac_resulth-is_central_run,
+           result_id       TYPE satc_d_result_id,
+           title           TYPE satc_ac_resulth-title,
+           run_series      TYPE satc_ac_resulth-run_series_name,
+           scheduled_on    TYPE satc_ac_resulth-scheduled_on_ts,
+           is_central      TYPE satc_ac_resulth-is_central_run,
+           checked_system  TYPE satc_ac_sys-system_id,
+           object_provider TYPE satc_ac_resulth-data_source_id,
          END OF run.
   "! Runs, newest first
   TYPES run_list TYPE STANDARD TABLE OF run WITH EMPTY KEY.
@@ -32,7 +35,8 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
   TYPES finding_detail_list TYPE STANDARD TABLE OF finding_detail WITH EMPTY KEY.
   TYPES object_type_range TYPE RANGE OF trobjtype.
 
-  "! The complete runs of a check variant, to choose the run to assess.
+  "! The complete runs of a check variant, to choose the run to assess. A run without a system
+  "! context has an empty CHECKED_SYSTEM.
   "!
   "! @parameter check_variant | Check variant of the runs, e.g. ABAP_CLEAN_CORE_DEVELOPMENT
   "! @parameter result        | Complete runs, newest first

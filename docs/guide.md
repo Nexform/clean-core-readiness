@@ -49,6 +49,8 @@ Run ATC as a run series: it leaves a stored central result that covers many pack
 
 Start with one small package whose content you know. Widen to all custom code only when that result looks right.
 
+Run the report in the system the ATC run checked. A central ATC system that checks other systems through an RFC object provider keeps their runs too, but the report reads the objects of the packages in its own system, so it stops on such a run. The run value help and the list header show the checked system.
+
 ## Read the result
 
 You derive the level from the message kind of the clean core findings; the result has no separate field for it. The report `Z_CCR_READINESS` of this repository does the following steps for you.
@@ -115,6 +117,7 @@ Confirmed on S/4HANA 2025 Private Edition with a diagnostic program run on the t
 - [x] Behavior pools have class category 06 in `SEOCLASSDF`; their `REFCLSNAME` is the behavior definition. One behavior definition can have several pools.
 - [x] The superclass of a class is its `SEOMETAREL` row with relation type 2.
 - [x] SUSG records the class whose code ran: an inherited method counts for the superclass, so an MPC_EXT class without own code has no usage row while its service is called.
+- [x] The system a run checked: `SATC_AC_SYS-SYSTEM_ID` of the run's system context (`SATC_AC_RESULTH-SYSTEM_IX`); the object provider of the run (`SATC_AC_RESULTH-DATA_SOURCE_ID`) is empty for objects of this system. `IS_CENTRAL_RUN` only makes a result visible to everybody.
 
 Still marked verify:
 
