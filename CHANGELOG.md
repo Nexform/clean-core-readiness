@@ -7,6 +7,11 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Impact by SAP object: a new output on the selection screen. One row per SAP object that
+  custom code uses, with its successor, the worst level, the debt, the custom objects that use
+  it and how many of them are in use (`ZCL_CCR_IMPACT`). A double click lists those objects
+  with level, usage and next step.
+
 - Worklist: the columns *Successor findings* and *Potential score* (findings whose SAP object
   has a successor, codes `*_SUC` of "Usage of APIs", and their debt), *Never-ran findings*
   (findings of an object in use, in procedures that never ran) and *Next step* (Retire, Delete

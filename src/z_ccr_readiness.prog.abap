@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.12 ()               \   #*
+*#      |       __)    /        Version: 1.13 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -93,6 +93,12 @@
 *& Description    : Worklist: successor findings, potential score,    *
 *&                  findings that never ran, next step; objects in use *
 *&                  with the highest debt first                        *
+*& Author         : George Drakos                                      *
+*& Date           : 29/11/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
+*& Description    : Output choice; impact view by SAP object with the  *
+*&                  custom objects that use it                         *
 *& Author         : George Drakos                                      *
 *& Date           : 29/11/2026                                         *
 *& Change Request :                                                    *
@@ -423,6 +429,53 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
 ENDCLASS.
 
 *&----------------------------------------------------------------------*
+*&CLASS lcl_impact_alv DEFINITION
+*&----------------------------------------------------------------------*
+"! Shows the impact view: one row per SAP object that custom code uses, those used by most
+"! objects in use first. A double click shows the custom objects that use it.
+CLASS lcl_impact_alv DEFINITION FINAL CREATE PUBLIC.
+
+  PUBLIC SECTION.
+    METHODS display
+      IMPORTING impacts     TYPE zif_ccr_impact=>impacts
+                uses        TYPE zif_ccr_impact=>sap_object_uses
+                assessments TYPE zif_ccr_assessor=>assessments
+                run         TYPE zif_ccr_atc_reader=>run.
+
+  PRIVATE SECTION.
+    "! A custom object that uses the SAP object of the popup
+    TYPES: BEGIN OF user_row,
+             object_type TYPE zif_ccr_level_rules=>object_type,
+             object_name TYPE zif_ccr_level_rules=>object_name,
+             level       TYPE zif_ccr_level_rules=>clean_core_level,
+             findings    TYPE i,
+             usage_state TYPE zif_ccr_assessor=>usage_state_code,
+             next_step   TYPE zif_ccr_assessor=>next_step_code,
+           END OF user_row.
+    TYPES user_rows TYPE STANDARD TABLE OF user_row WITH EMPTY KEY.
+
+    "! The rows of the list and of the popup - they live as long as the list
+    DATA impact_rows TYPE zif_ccr_impact=>impacts.
+    DATA user_list TYPE user_rows.
+    DATA all_uses TYPE zif_ccr_impact=>sap_object_uses.
+    DATA all_assessments TYPE zif_ccr_assessor=>assessments.
+
+    METHODS on_double_click
+      FOR EVENT double_click OF cl_salv_events_table
+      IMPORTING row.
+
+    "! The custom objects that use an SAP object, with their level and usage
+    METHODS users_of
+      IMPORTING impact        TYPE zif_ccr_impact=>impact
+      RETURNING VALUE(result) TYPE user_rows.
+
+    METHODS name_columns
+      IMPORTING columns TYPE REF TO cl_salv_columns_table
+      RAISING   cx_salv_not_found.
+
+ENDCLASS.
+
+*&----------------------------------------------------------------------*
 *&CLASS lcl_application DEFINITION
 *&----------------------------------------------------------------------*
 "! Composition root: reads the ATC run and the usage data, classifies and assesses the objects.
@@ -435,7 +488,14 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
              packages      TYPE zif_ccr_atc_reader=>package_range,
              object_types  TYPE zif_ccr_atc_reader=>object_type_range,
              usage_id      TYPE sysuuid_c32,
+             output        TYPE c LENGTH 1,
            END OF screen_selection.
+
+    "! What the report shows: the worklist or the impact by SAP object
+    CONSTANTS: BEGIN OF output,
+                 worklist TYPE c LENGTH 1 VALUE 'L',
+                 impact   TYPE c LENGTH 1 VALUE 'I',
+               END OF output.
 
     METHODS constructor
       IMPORTING selection TYPE screen_selection.
@@ -480,6 +540,17 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
                 usage_id      TYPE susg_admin-usgid
       RETURNING VALUE(result) TYPE zif_ccr_assessor=>assessments.
 
+    "! Shows the result in the output chosen on the screen.
+    METHODS show
+      IMPORTING assessments TYPE zif_ccr_assessor=>assessments
+                atc_run     TYPE zif_ccr_atc_reader=>run
+                data_set    TYPE zif_ccr_usage_reader=>data_set.
+
+    "! The impact view: the clean core findings of the objects, grouped by the SAP object they use.
+    METHODS show_impact
+      IMPORTING assessments TYPE zif_ccr_assessor=>assessments
+                atc_run     TYPE zif_ccr_atc_reader=>run.
+
     "! For the objects that ran: their clean core findings in procedures that never ran.
     METHODS never_ran_counts
       IMPORTING assessments   TYPE zif_ccr_assessor=>assessments
@@ -523,6 +594,11 @@ SELECTION-SCREEN BEGIN OF BLOCK b02 WITH FRAME TITLE TEXT-b02.
 PARAMETERS p_usage TYPE sysuuid_c32.
 SELECTION-SCREEN END OF BLOCK b02.
 
+SELECTION-SCREEN BEGIN OF BLOCK b04 WITH FRAME TITLE TEXT-b04.
+PARAMETERS p_list RADIOBUTTON GROUP out DEFAULT 'X' ##NEEDED.
+PARAMETERS p_impact RADIOBUTTON GROUP out.
+SELECTION-SCREEN END OF BLOCK b04.
+
 *&---------------------------------------------------------------------*
 *& INITIALIZATION OF SELECTION SCREEN ELEMENTS
 *&---------------------------------------------------------------------*
@@ -563,7 +639,10 @@ START-OF-SELECTION.
                                 run_id        = p_run
                                 packages      = s_pack[]
                                 object_types  = s_type[]
-                                usage_id      = p_usage ) )->run( ).
+                                usage_id      = p_usage
+                                output        = COND #( WHEN p_impact = abap_true
+                                                        THEN lcl_application=>output-impact
+                                                        ELSE lcl_application=>output-worklist ) ) )->run( ).
 *&---------------------------------------------------------------------*
 *& END OF EXECUTABLE CODE
 *&---------------------------------------------------------------------*
@@ -1153,6 +1232,103 @@ ENDCLASS.
 *&----------------------------------------------------------------------*
 *&CLASS lcl_application IMPLEMENTATION
 *&----------------------------------------------------------------------*
+CLASS lcl_impact_alv IMPLEMENTATION.
+
+  METHOD display.
+    impact_rows     = impacts.
+    all_uses        = uses.
+    all_assessments = assessments.
+    TRY.
+        cl_salv_table=>factory( IMPORTING r_salv_table = DATA(alv)
+                                CHANGING  t_table      = impact_rows ).
+        alv->get_functions( )->set_all( ).
+        alv->get_display_settings( )->set_striped_pattern( abap_true ).
+        alv->get_display_settings( )->set_list_header( |{ TEXT-t03 } { run-title }| ).
+        alv->get_columns( )->set_optimize( ).
+        name_columns( alv->get_columns( ) ).
+        SET HANDLER on_double_click FOR alv->get_event( ).
+        alv->display( ).
+      CATCH cx_salv_msg cx_salv_not_found INTO DATA(failure).
+        MESSAGE failure TYPE 'S' DISPLAY LIKE 'E'.
+    ENDTRY.
+  ENDMETHOD.
+
+
+  METHOD name_columns.
+    DATA(texts) = VALUE string_table( ( |REF_OBJECT_TYPE { TEXT-c17 }| )
+                                      ( |REF_OBJECT_NAME { TEXT-c18 }| )
+                                      ( |SUCCESSOR { TEXT-c19 }| )
+                                      ( |LEVEL { TEXT-c03 }| )
+                                      ( |FINDINGS { TEXT-c42 }| )
+                                      ( |DEBT_SCORE { TEXT-c28 }| )
+                                      ( |OBJECTS { TEXT-c43 }| )
+                                      ( |OBJECTS_IN_USE { TEXT-c44 }| )
+                                      ( |OBJECT_TYPE { TEXT-c01 }| )
+                                      ( |OBJECT_NAME { TEXT-c02 }| )
+                                      ( |USAGE_STATE { TEXT-c07 }| )
+                                      ( |NEXT_STEP { TEXT-c41 }| ) ).
+    LOOP AT texts INTO DATA(text_line).
+      SPLIT text_line AT ` ` INTO DATA(name) DATA(text).
+      " a column of the other list does not exist here
+      TRY.
+          DATA(column) = columns->get_column( CONV #( name ) ).
+        CATCH cx_salv_not_found.
+          CONTINUE.
+      ENDTRY.
+      column->set_short_text( CONV #( text ) ).
+      column->set_medium_text( CONV #( text ) ).
+      column->set_long_text( CONV #( text ) ).
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD on_double_click.
+    IF NOT line_exists( impact_rows[ row ] ).
+      RETURN.
+    ENDIF.
+    DATA(impact) = impact_rows[ row ].
+    user_list = users_of( impact ).
+    TRY.
+        cl_salv_table=>factory( IMPORTING r_salv_table = DATA(popup)
+                                CHANGING  t_table      = user_list ).
+        popup->set_screen_popup( start_column = 10
+                                 end_column   = 130
+                                 start_line   = 3
+                                 end_line     = 20 ).
+        popup->get_display_settings( )->set_list_header( |{ TEXT-t04 } { impact-ref_object_name }| ).
+        popup->get_columns( )->set_optimize( ).
+        name_columns( popup->get_columns( ) ).
+        popup->display( ).
+      CATCH cx_salv_msg cx_salv_not_found INTO DATA(failure).
+        MESSAGE failure TYPE 'S' DISPLAY LIKE 'E'.
+    ENDTRY.
+  ENDMETHOD.
+
+
+  METHOD users_of.
+    LOOP AT all_uses REFERENCE INTO DATA(use)
+         WHERE ref_object_type = impact-ref_object_type AND ref_object_name = impact-ref_object_name.
+      IF NOT line_exists( result[ object_type = use->object_type
+                                  object_name = use->object_name ] ).
+        DATA(assessment) = VALUE zif_ccr_assessor=>assessment( all_assessments[ object_type = use->object_type
+                                                                                object_name = use->object_name ]
+                                                               OPTIONAL ).
+        INSERT VALUE #( object_type = use->object_type
+                        object_name = use->object_name
+                        level       = assessment-level
+                        usage_state = assessment-usage_state
+                        next_step   = assessment-next_step ) INTO TABLE result.
+      ENDIF.
+      ASSIGN result[ object_type = use->object_type
+                     object_name = use->object_name ] TO FIELD-SYMBOL(<user>).
+      <user>-findings += 1.
+    ENDLOOP.
+    SORT result BY level DESCENDING object_type object_name.
+  ENDMETHOD.
+
+ENDCLASS.
+
+
 CLASS lcl_application IMPLEMENTATION.
 
   METHOD constructor.
@@ -1187,14 +1363,27 @@ CLASS lcl_application IMPLEMENTATION.
       RETURN.
     ENDIF.
 
-    NEW lcl_alv( )->display( assessments  = assessments
-                             summary      = assessor->summarize( assessments )
-                             run          = atc_run
-                             data_set     = data_set
-                             atc_reader   = atc_reader
-                             usage_reader = usage_reader
-                             objects      = objects
-                             changelogs   = atc_reader->changelogs( ) ).
+    show( assessments = assessments
+          atc_run     = atc_run
+          data_set    = data_set ).
+  ENDMETHOD.
+
+
+  METHOD show.
+    CASE selection-output.
+      WHEN output-impact.
+        show_impact( assessments = assessments
+                     atc_run     = atc_run ).
+      WHEN OTHERS.
+        NEW lcl_alv( )->display( assessments  = assessments
+                                 summary      = assessor->summarize( assessments )
+                                 run          = atc_run
+                                 data_set     = data_set
+                                 atc_reader   = atc_reader
+                                 usage_reader = usage_reader
+                                 objects      = objects
+                                 changelogs   = atc_reader->changelogs( ) ).
+    ENDCASE.
   ENDMETHOD.
 
 
@@ -1282,6 +1471,39 @@ CLASS lcl_application IMPLEMENTATION.
                                relations     = relations
                                never_ran     = never_ran_counts( assessments = result
                                                                  usage_id    = usage_id ) ).
+  ENDMETHOD.
+
+
+  METHOD show_impact.
+    DATA uses TYPE zif_ccr_impact=>sap_object_uses.
+
+    DATA(level_rules) = CAST zif_ccr_level_rules( NEW zcl_ccr_level_rules( ) ).
+    " the details unpack the attributes of each finding: only objects with findings
+    LOOP AT assessments REFERENCE INTO DATA(assessment) WHERE level <> zif_ccr_level_rules=>level-a.
+      DATA(details) = atc_reader->finding_details( object_type = assessment->object_type
+                                                   object_name = assessment->object_name ).
+      LOOP AT details REFERENCE INTO DATA(detail).
+        DATA(level) = level_rules->level_of( VALUE #( object_type = assessment->object_type
+                                                      object_name = assessment->object_name
+                                                      check_name  = detail->check_name
+                                                      code        = detail->code
+                                                      kind        = detail->kind ) ).
+        IF level <> zif_ccr_level_rules=>level-none.
+          INSERT VALUE #( object_type     = assessment->object_type
+                          object_name     = assessment->object_name
+                          level           = level
+                          ref_object_type = detail->ref_object_type
+                          ref_object_name = detail->ref_object_name
+                          successor       = detail->successor ) INTO TABLE uses.
+        ENDIF.
+      ENDLOOP.
+    ENDLOOP.
+    NEW lcl_impact_alv( )->display( impacts     = NEW zcl_ccr_impact( )->zif_ccr_impact~impacts_of(
+                                                    uses        = uses
+                                                    assessments = assessments )
+                                    uses        = uses
+                                    assessments = assessments
+                                    run         = atc_run ).
   ENDMETHOD.
 
 
