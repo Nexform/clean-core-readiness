@@ -5,7 +5,7 @@
    <VSEOCLASS>
     <CLSNAME>ZCL_CCR_EXPORT</CLSNAME>
     <LANGU>E</LANGU>
-    <DESCRIPT>Export of the assessment: JSON, HTML</DESCRIPT>
+    <DESCRIPT>Export of the assessment: JSON and HTML summary</DESCRIPT>
     <STATE>1</STATE>
     <CLSCCINCL>X</CLSCCINCL>
     <FIXPT>X</FIXPT>

@@ -5,7 +5,7 @@
    <VSEOCLASS>
     <CLSNAME>ZCL_CCR_COMPARISON</CLSNAME>
     <LANGU>E</LANGU>
-    <DESCRIPT>Compares the findings of two ATC runs</DESCRIPT>
+    <DESCRIPT>Compares the clean core findings of two ATC runs</DESCRIPT>
     <STATE>1</STATE>
     <CLSCCINCL>X</CLSCCINCL>
     <FIXPT>X</FIXPT>
