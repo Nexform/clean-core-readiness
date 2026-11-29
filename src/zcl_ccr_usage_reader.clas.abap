@@ -45,6 +45,25 @@ CLASS zcl_ccr_usage_reader IMPLEMENTATION.
   ENDMETHOD.
 
 
+  METHOD zif_ccr_usage_reader~procedure_usages.
+    IF objects IS INITIAL.
+      RETURN.
+    ENDIF.
+    SELECT FROM @objects AS checked
+      INNER JOIN susg_i_data AS susg
+        ON  susg~obj_type = checked~object_type
+        AND susg~obj_name = checked~object_name
+      FIELDS susg~classname,
+             susg~sub_name,
+             SUM( susg~counter ) AS executions,
+             MAX( susg~last_used ) AS last_used
+      WHERE susg~usgid = @usage_id
+      GROUP BY susg~classname, susg~sub_name
+      ORDER BY susg~classname, susg~sub_name
+      INTO TABLE @result.
+  ENDMETHOD.
+
+
   METHOD zif_ccr_usage_reader~service_calls.
     " one row per object that ran under an entry point: the database keeps the entry point,
     " with the object that ran most often as its count

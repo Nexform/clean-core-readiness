@@ -104,6 +104,10 @@ SUSG records the class whose code ran. A class can therefore be in use without u
 
 Before Retire, the report looks at the code that refers to the object. Classes are in the where-used index (`WBCROSSGT`); function modules and programs are not, their callers are in `CROSS`; an include program belongs to its main programs (`D010INC`). If code that ran refers to the object, or code whose usage cannot be measured, the object is usage unknown (Related by `REFERRER`). If only idle code refers to it, Retire stays and the row names that code: they go together. Dynamic calls (`CALL FUNCTION` with a variable) and references from configuration (BOPF, workflow) are not in these tables, so confirm a Retire with the owner.
 
+### Findings in code that never ran
+
+An object that is used can still hold procedures that never ran. SUSG keeps usage per procedure: a method with `CLASSNAME` = its class (global or local, such as the handler classes `LHC_*` of a behavior pool) and `SUB_NAME` = the method (an interface method as `INTERFACE~METHOD`), a form or function module by its name. The report reads the procedure of a finding from the source of its include: back from the finding line to the nearest `METHOD`, `FORM` or `FUNCTION`, and the `CLASS ... IMPLEMENTATION` before it. A finding in declarations, after an `ENDFORM`, or in a dialog module (`MODULE`) has no procedure. The popup shows the procedure, whether it ran and how often; for a finding in a procedure that never ran, the cheaper fix is to delete the procedure. Check that nothing calls it dynamically first.
+
 ## Pitfalls
 
 A result with zero findings on classic code usually means nothing was checked, not that the code is clean.

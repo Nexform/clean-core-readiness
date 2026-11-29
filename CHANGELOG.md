@@ -7,6 +7,12 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Findings in code that never ran: the findings popup shows the procedure of each finding
+  (method with its class, form, function module; read from the source of its include,
+  `ZCL_CCR_PROCEDURES`), whether it ran in the usage data (SUSG per procedure: `CLASSNAME`,
+  `SUB_NAME`) and how often. A finding of a used object in a procedure that never ran gets the
+  hint to delete the procedure instead of remediating it.
+
 - Used (derived), usage state `DERIVED`, for objects whose usage SUSG does not measure: a CDS
   view exposed in a service binding that was called (`SRVD_RT_ENTITIES`, `SRVB_SERVICES`, calls
   in `SUSG_I_ODATA`), a behavior definition with a pool that ran, an enhancement implementation

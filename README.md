@@ -94,6 +94,8 @@ ATC run, packages and usage data set are required; the report says so when one i
 
 The ALV list shows one row per object: type, name, level, findings per level (B, C, D), usage state, executions, last use, proposal, and the related object: why an object that did not run is usage unknown, or which idle code goes with an object proposed for retirement. The column "Debt score" weighs the findings of an object (B 1, C 3, D 10); the summary above the list sums it per level, and the total line gives the clean core share (objects at level A or B). A column counts the findings that use an SAP object deleted in an upgrade (changelog of SAP objects); the popup flags them. Above the list: the ATC run and the system it checked, the period and system of the usage data, whether a changelog of SAP objects is loaded, and a note when that data is weak ground for retirement (less than a year, or local data of this system). Objects the system generated (TADIR generation flag set) are left out. Export the list with the ALV toolbar (Export, Spreadsheet).
 
+The popup of an object (double click) lists its clean core findings with the procedure each lies in (method, form or function module, read from the source) and whether that procedure ran in the usage data. A finding of a used object in a procedure that never ran gets the hint "Never ran: delete the procedure, do not remediate": deleting it removes the finding. For objects whose usage is unknown the columns stay empty.
+
 How to run ATC with the clean core variant and how to read the result by hand: [Clean Core Readiness: a short guide](docs/guide.md).
 
 ## Limits

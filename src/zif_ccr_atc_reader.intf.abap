@@ -118,4 +118,13 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
     IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
     RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
 
+  "! The source of the include a finding lies in (SUB_OBJECT of FINDING_DETAILS), to find the
+  "! procedure of the finding.
+  "!
+  "! @parameter include | Name of the include
+  "! @parameter result  | Its lines; empty when the include has no source
+  METHODS source_of
+    IMPORTING include       TYPE zif_ccr_procedures=>include_name
+    RETURNING VALUE(result) TYPE zif_ccr_procedures=>source_lines.
+
 ENDINTERFACE.
