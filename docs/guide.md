@@ -116,6 +116,10 @@ Not every finding costs the same. A finding in a procedure that never ran goes a
 
 The worklist goes object by object. Many findings, though, come from a few SAP objects: one table, one function module used by many classes. The impact view (*Output: Impact by SAP object*) groups the clean core findings by the SAP object they use (`REF_OBJ_TYPE`, `REF_OBJ_NAME` of the finding, with the successor SAP names). The SAP objects with the most custom objects in use come first, so the decision with the widest effect comes first too. Findings without an SAP object (a critical statement, a modification) form one row with an empty name.
 
+### Progress between two runs
+
+Run ATC again after a round of remediation and enter the earlier run as *Previous run to compare*. The report classifies both runs over the same objects and counts per object, check and message code: more findings now are new, fewer are fixed. The level before and the change (better, worse, same) show next to the current level. Both runs must be complete runs of the same check variant that checked this system.
+
 ## Pitfalls
 
 A result with zero findings on classic code usually means nothing was checked, not that the code is clean.

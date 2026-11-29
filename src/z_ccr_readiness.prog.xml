@@ -300,6 +300,48 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>C45</KEY>
+     <ENTRY>Level before</ENTRY>
+     <LENGTH>12</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C46</KEY>
+     <ENTRY>Before</ENTRY>
+     <LENGTH>6</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C47</KEY>
+     <ENTRY>New findings</ENTRY>
+     <LENGTH>12</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C48</KEY>
+     <ENTRY>New</ENTRY>
+     <LENGTH>3</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C49</KEY>
+     <ENTRY>Fixed findings</ENTRY>
+     <LENGTH>14</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C50</KEY>
+     <ENTRY>Fixed</ENTRY>
+     <LENGTH>5</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C51</KEY>
+     <ENTRY>Change</ENTRY>
+     <LENGTH>6</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>E01</KEY>
      <ENTRY>The ATC run is not a complete run of this check variant</ENTRY>
      <LENGTH>55</LENGTH>
@@ -357,6 +399,12 @@
      <KEY>E10</KEY>
      <ENTRY>The ATC run did not check this system; checked system or object provider:</ENTRY>
      <LENGTH>73</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>E11</KEY>
+     <ENTRY>The previous ATC run is not a complete run of this system: no comparison</ENTRY>
+     <LENGTH>72</LENGTH>
     </item>
     <item>
      <ID>I</ID>
@@ -477,6 +525,36 @@
      <KEY>H21</KEY>
      <ENTRY>potential score</ENTRY>
      <LENGTH>15</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>H22</KEY>
+     <ENTRY>Compared with</ENTRY>
+     <LENGTH>13</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>H23</KEY>
+     <ENTRY>objects better</ENTRY>
+     <LENGTH>14</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>H24</KEY>
+     <ENTRY>worse</ENTRY>
+     <LENGTH>5</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>H25</KEY>
+     <ENTRY>findings new</ENTRY>
+     <LENGTH>12</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>H26</KEY>
+     <ENTRY>fixed</ENTRY>
+     <LENGTH>5</LENGTH>
     </item>
     <item>
      <ID>I</ID>
@@ -614,6 +692,12 @@
      <KEY>P_LIST</KEY>
      <ENTRY>        Worklist</ENTRY>
      <LENGTH>24</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_PREV</KEY>
+     <ENTRY>        Previous run to compare (F4)</ENTRY>
+     <LENGTH>44</LENGTH>
     </item>
     <item>
      <ID>S</ID>

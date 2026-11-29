@@ -7,6 +7,11 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Compare two runs: the field *Previous run to compare* (F4). The header names the previous
+  run with the objects better and worse and the findings new and fixed; the list shows the
+  level before, new and fixed findings and the change per object (`ZCL_CCR_COMPARISON`;
+  findings are matched by check and message code, not by line).
+
 - Impact by SAP object: a new output on the selection screen. One row per SAP object that
   custom code uses, with its successor, the worst level, the debt, the custom objects that use
   it and how many of them are in use (`ZCL_CCR_IMPACT`). A double click lists those objects
