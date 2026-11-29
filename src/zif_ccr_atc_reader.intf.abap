@@ -74,11 +74,27 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
     RETURNING VALUE(result) TYPE finding_detail_list.
 
   "! The relations of the classes of a list: the behavior definition of each behavior pool,
-  "! the superclass of each class.
+  "! the superclass of each class, the AMDP marker interface of each AMDP class.
   "!
   "! @parameter objects | Objects of any type - only classes are looked at
   "! @parameter result  | Their relations; a behavior pool has a BEHAVIOR_DEFINITION relation
   METHODS relations
+    IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
+    RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
+
+  "! Other code that refers to the objects of a list - meant for the objects proposed for
+  "! retirement. For a class the where-used index (WBCROSSGT), for a function group the callers
+  "! of its function modules and for a program the entries that name it (CROSS), for an include
+  "! program its main programs (D010INC); for a behavior pool also the code that refers to its
+  "! behavior definition. Left out: the object's own includes, the behavior definition and the
+  "! other pools of a behavior pool, and the test frames that SE37 generates.
+  "!
+  "! @parameter objects | Objects of any type - only classes, function groups and programs are
+  "!                      looked at
+  "! @parameter result  | REFERRER relations to the objects the referring includes belong to;
+  "!                      TARGET_TYPE is initial and TARGET_NAME the include when that object is
+  "!                      not known
+  METHODS referrers
     IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
     RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
 

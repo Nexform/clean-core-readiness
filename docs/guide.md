@@ -88,7 +88,9 @@ Join usage and level per object, then apply one rule:
 
 This rule is the proposal of this project, not an SAP rule. Treat Retire as a candidate list: confirm with the owner before anything is deleted. Some objects cannot be retired alone: the behavior pool class of a RAP business object goes with its behavior definition, so the report proposes "Retire with BDEF" for a behavior pool that did not run (class category 06).
 
-SUSG records the class whose code ran. A class can therefore be in use without usage data of its own: a behavior pool whose behavior definition another pool serves, or a subclass whose code is inherited, such as the generated MPC_EXT class of an OData service. The report shows such a class as usage unknown, never retired, when another pool of the same behavior definition or its superclass ran; the columns "Related by" and "Related object" say which.
+SUSG records the class whose code ran. A class can therefore be in use without usage data of its own: a behavior pool whose behavior definition another pool serves, or a subclass whose code is inherited, such as the generated MPC_EXT class of an OData service. The report shows such a class as usage unknown, never retired, when another pool of the same behavior definition or its superclass ran; the columns "Related by" and "Related object" say which. AMDP classes are usage unknown too: SUSG does not record database procedures.
+
+Before Retire, the report looks at the code that refers to the object. Classes are in the where-used index (`WBCROSSGT`); function modules and programs are not, their callers are in `CROSS`; an include program belongs to its main programs (`D010INC`). If code that ran refers to the object, or code whose usage cannot be measured, the object is usage unknown (Related by `REFERRER`). If only idle code refers to it, Retire stays and the row names that code: they go together. Dynamic calls (`CALL FUNCTION` with a variable, maintenance dialogs of `SM30`) and references from configuration are not in these tables, so confirm a Retire with the owner.
 
 ## Pitfalls
 
@@ -117,6 +119,7 @@ Confirmed on S/4HANA 2025 Private Edition with a diagnostic program run on the t
 - [x] Behavior pools have class category 06 in `SEOCLASSDF`; their `REFCLSNAME` is the behavior definition. One behavior definition can have several pools.
 - [x] The superclass of a class is its `SEOMETAREL` row with relation type 2.
 - [x] SUSG records the class whose code ran: an inherited method counts for the superclass, so an MPC_EXT class without own code has no usage row while its service is called.
+- [x] Where-used for retirement: `WBCROSSGT` holds classes, interfaces and CDS entities, and a component of a class never shows without a row for the class itself; function modules and programs are only in `CROSS`. The include of a referrer belongs to the object named before the `=` padding (class, interface, behavior definition `…BD`) or to its main program in `D010INC` (`[/ns/]SAPL<group>` for a function group). `…FT` includes are test frames of SE37 without a TADIR entry. AMDP classes have no SUSG rows.
 - [x] The system a run checked: `SATC_AC_SYS-SYSTEM_ID` of the run's system context (`SATC_AC_RESULTH-SYSTEM_IX`); the object provider of the run (`SATC_AC_RESULTH-DATA_SOURCE_ID`) is empty for objects of this system. `IS_CENTRAL_RUN` only makes a result visible to everybody.
 
 Still marked verify:

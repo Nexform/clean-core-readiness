@@ -29,6 +29,55 @@ CLASS zcl_ccr_atc_reader DEFINITION
              message TYPE string,
            END OF message_text.
     TYPES message_texts TYPE HASHED TABLE OF message_text WITH UNIQUE KEY check code.
+    "! An include that refers to an object of the list
+    TYPES: BEGIN OF reference,
+             object_type TYPE zif_ccr_level_rules=>object_type,
+             object_name TYPE zif_ccr_level_rules=>object_name,
+             include     TYPE programm,
+           END OF reference.
+    TYPES reference_list TYPE STANDARD TABLE OF reference WITH EMPTY KEY.
+    "! An object a referring include belongs to; an include of several main programs belongs to
+    "! each of their objects. An unknown object has an initial type and the include as name.
+    TYPES: BEGIN OF include_owner,
+             include     TYPE programm,
+             object_type TYPE zif_ccr_level_rules=>object_type,
+             object_name TYPE zif_ccr_level_rules=>object_name,
+           END OF include_owner.
+    TYPES include_owner_list TYPE SORTED TABLE OF include_owner WITH NON-UNIQUE KEY include.
+    TYPES: BEGIN OF include_row,
+             include TYPE programm,
+           END OF include_row.
+    TYPES include_list TYPE SORTED TABLE OF include_row WITH UNIQUE KEY include.
+    TYPES: BEGIN OF program_kind,
+             name TYPE trdir-name,
+             subc TYPE trdir-subc,
+           END OF program_kind.
+    TYPES program_kind_list TYPE SORTED TABLE OF program_kind WITH UNIQUE KEY name.
+    TYPES: BEGIN OF main_program,
+             include TYPE d010inc-include,
+             master  TYPE d010inc-master,
+           END OF main_program.
+    TYPES main_program_list TYPE SORTED TABLE OF main_program WITH NON-UNIQUE KEY include.
+    "! A function group and the name of its main program
+    TYPES: BEGIN OF group_program,
+             object_type  TYPE zif_ccr_level_rules=>object_type,
+             object_name  TYPE zif_ccr_level_rules=>object_name,
+             main_program TYPE tfdir-pname,
+           END OF group_program.
+    TYPES group_program_list TYPE STANDARD TABLE OF group_program WITH EMPTY KEY.
+    "! A behavior pool and its behavior definition
+    TYPES: BEGIN OF pool_definition,
+             pool_name TYPE seoclassdf-clsname,
+             bdef_name TYPE seoclassdf-refclsname,
+           END OF pool_definition.
+    TYPES pool_definition_list TYPE SORTED TABLE OF pool_definition WITH UNIQUE KEY pool_name.
+    TYPES definition_range TYPE RANGE OF seoclassdf-refclsname.
+    "! The object an include belongs to by its name; TEST_FRAME for a test frame of SE37
+    TYPES: BEGIN OF named_object,
+             object_type TYPE zif_ccr_level_rules=>object_type,
+             object_name TYPE zif_ccr_level_rules=>object_name,
+             test_frame  TYPE abap_bool,
+           END OF named_object.
 
     "! Names of the finding attributes, as CL_SATC_API_MAPPINGS gives them (probe 1.3)
     CONSTANTS: BEGIN OF attribute,
@@ -57,6 +106,28 @@ CLASS zcl_ccr_atc_reader DEFINITION
     CONSTANTS behavior_pool_category TYPE seoclassdf-category VALUE '06'.
     "! Relation type of a superclass in SEOMETAREL (probe 1.6; 1 is an interface)
     CONSTANTS inheritance TYPE seometarel-reltype VALUE '2'.
+    CONSTANTS implementation TYPE seometarel-reltype VALUE '1'.
+    "! Interface of every AMDP class (probe 1.8: 11 classes of the test package, none in SUSG)
+    CONSTANTS amdp_marker TYPE seometarel-refclsname VALUE 'IF_AMDP_MARKER_HDB'.
+    CONSTANTS interface_type TYPE zif_ccr_level_rules=>object_type VALUE 'INTF'.
+    CONSTANTS behavior_type TYPE zif_ccr_level_rules=>object_type VALUE 'BDEF'.
+    CONSTANTS function_group_type TYPE zif_ccr_level_rules=>object_type VALUE 'FUGR'.
+    CONSTANTS program_type TYPE zif_ccr_level_rules=>object_type VALUE 'PROG'.
+    "! CROSS type of a call of a function module (probe 1.7)
+    CONSTANTS function_call TYPE cross-type VALUE 'F'.
+    "! Program type (TRDIR-SUBC) of an include, of a behavior definition and of a subroutine pool
+    "! such as a test frame of SE37 (probe 1.8): their names are read by the name rule
+    CONSTANTS: BEGIN OF named_kind,
+                 include    TYPE trdir-subc VALUE 'I',
+                 behavior   TYPE trdir-subc VALUE 'B',
+                 subroutine TYPE trdir-subc VALUE 'S',
+               END OF named_kind.
+    "! Includes of classes, interfaces and behavior definitions: the name padded with = to 30
+    "! characters, then one of these suffixes; FT is a test frame of SE37 (probe 1.8)
+    CONSTANTS padded_length TYPE i VALUE 30.
+    CONSTANTS include_suffixes TYPE string
+              VALUE `^(CU|CO|CI|CP|CT|CCDEF|CCIMP|CCMAC|CCAU|CM[0-9A-Z]{3}|IU|IP|BD|FT)$`.
+    CONSTANTS test_frame_suffix TYPE string VALUE `FT`.
 
     "! Title of the check and text of the message, read once per check and message code.
     METHODS text_of
@@ -68,6 +139,99 @@ CLASS zcl_ccr_atc_reader DEFINITION
     METHODS with_subpackages
       IMPORTING packages      TYPE zif_ccr_atc_reader=>package_range
       RETURNING VALUE(result) TYPE package_names.
+
+    METHODS pool_relations
+      IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
+
+    METHODS superclass_relations
+      IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
+
+    METHODS amdp_relations
+      IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
+
+    "! The behavior pools of the list with their behavior definitions.
+    METHODS pools_of
+      IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
+      RETURNING VALUE(result) TYPE pool_definition_list.
+
+    "! All pools of the behavior definitions of the pools, also pools outside the list.
+    METHODS families_of
+      IMPORTING pools         TYPE pool_definition_list
+      RETURNING VALUE(result) TYPE pool_definition_list.
+
+    "! Includes that refer to a class of the list (where-used index).
+    METHODS class_references
+      IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
+      RETURNING VALUE(result) TYPE reference_list.
+
+    "! Includes that refer to the behavior definition of a pool.
+    METHODS behavior_references
+      IMPORTING pools         TYPE pool_definition_list
+      RETURNING VALUE(result) TYPE reference_list.
+
+    "! Includes that call a function module of a function group of the list.
+    METHODS function_references
+      IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
+      RETURNING VALUE(result) TYPE reference_list.
+
+    "! Includes that name a program of the list, and main programs of an include program.
+    METHODS program_references
+      IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
+      RETURNING VALUE(result) TYPE reference_list.
+
+    "! The objects the referring includes belong to.
+    METHODS owners_of
+      IMPORTING references    TYPE reference_list
+      RETURNING VALUE(result) TYPE include_owner_list.
+
+    METHODS program_kinds_of
+      IMPORTING includes      TYPE include_list
+      RETURNING VALUE(result) TYPE program_kind_list.
+
+    METHODS main_programs_of
+      IMPORTING includes      TYPE include_list
+      RETURNING VALUE(result) TYPE main_program_list.
+
+    "! The objects one include belongs to: by its name, by its main programs, or the program
+    "! itself; none for a test frame of SE37.
+    METHODS owners_of_include
+      IMPORTING include_name  TYPE programm
+                kinds         TYPE program_kind_list
+                mains         TYPE main_program_list
+      RETURNING VALUE(result) TYPE include_owner_list.
+
+    "! The object an include of a class, interface or behavior definition belongs to by its name.
+    METHODS object_by_name
+      IMPORTING program_name  TYPE csequence
+      RETURNING VALUE(result) TYPE named_object.
+
+    "! The object of a main program: [/ns/]SAPL<group> a function group, a class or interface
+    "! pool, otherwise the program.
+    METHODS object_of_program
+      IMPORTING program_name  TYPE csequence
+      RETURNING VALUE(result) TYPE named_object.
+
+    "! [/ns/]<group> gives [/ns/]SAPL<group>.
+    METHODS main_program_of
+      IMPORTING group_name    TYPE csequence
+      RETURNING VALUE(result) TYPE tfdir-pname.
+
+    "! REFERRER relations from the references, without own includes and, for a behavior pool,
+    "! without its behavior definition and the other pools of it.
+    METHODS referrer_relations
+      IMPORTING references    TYPE reference_list
+                owners        TYPE include_owner_list
+                families      TYPE pool_definition_list
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
+
+    METHODS is_referrer
+      IMPORTING reference     TYPE reference
+                owner         TYPE include_owner
+                families      TYPE pool_definition_list
+      RETURNING VALUE(result) TYPE abap_bool.
 
     "! The children of the parents that are not known yet.
     "!
@@ -166,7 +330,16 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
     IF objects IS INITIAL.
       RETURN.
     ENDIF.
+    result = pool_relations( objects ).
+    INSERT LINES OF superclass_relations( objects ) INTO TABLE result.
+    INSERT LINES OF amdp_relations( objects ) INTO TABLE result.
+  ENDMETHOD.
 
+
+  METHOD pool_relations.
+    IF objects IS INITIAL.
+      RETURN.
+    ENDIF.
     SELECT FROM @objects AS checked INNER JOIN seoclassdf AS class
         ON class~clsname = checked~object_name
       FIELDS checked~object_type, checked~object_name, class~refclsname
@@ -175,7 +348,19 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
         AND class~category      = @behavior_pool_category
       ORDER BY checked~object_type, checked~object_name
       INTO TABLE @DATA(pools).
+    result = VALUE #( FOR pool IN pools
+                      ( object_type = pool-object_type
+                        object_name = pool-object_name
+                        relation    = zif_ccr_assessor=>relation-behavior_definition
+                        target_type = behavior_type
+                        target_name = pool-refclsname ) ).
+  ENDMETHOD.
 
+
+  METHOD superclass_relations.
+    IF objects IS INITIAL.
+      RETURN.
+    ENDIF.
     SELECT FROM @objects AS checked INNER JOIN seometarel AS metarel
         ON metarel~clsname = checked~object_name
       FIELDS checked~object_type, checked~object_name, metarel~refclsname
@@ -184,18 +369,329 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
         AND metarel~reltype     = @inheritance
       ORDER BY checked~object_type, checked~object_name
       INTO TABLE @DATA(superclasses).
+    result = VALUE #( FOR superclass IN superclasses
+                      ( object_type = superclass-object_type
+                        object_name = superclass-object_name
+                        relation    = zif_ccr_assessor=>relation-superclass
+                        target_type = class_type
+                        target_name = superclass-refclsname ) ).
+  ENDMETHOD.
 
-    result = VALUE #( FOR pool IN pools
-                      ( object_type = pool-object_type
-                        object_name = pool-object_name
-                        relation    = zif_ccr_assessor=>relation-behavior_definition
-                        target_name = pool-refclsname ) ).
-    LOOP AT superclasses REFERENCE INTO DATA(superclass).
-      INSERT VALUE #( object_type = superclass->object_type
-                      object_name = superclass->object_name
-                      relation    = zif_ccr_assessor=>relation-superclass
-                      target_name = superclass->refclsname ) INTO TABLE result.
+
+  METHOD amdp_relations.
+    IF objects IS INITIAL.
+      RETURN.
+    ENDIF.
+    SELECT FROM @objects AS checked INNER JOIN seometarel AS metarel
+        ON metarel~clsname = checked~object_name
+      FIELDS checked~object_type, checked~object_name
+      WHERE checked~object_type = @class_type
+        AND metarel~version     = @active_version
+        AND metarel~reltype     = @implementation
+        AND metarel~refclsname  = @amdp_marker
+      ORDER BY checked~object_type, checked~object_name
+      INTO TABLE @DATA(amdp_classes).
+    result = VALUE #( FOR amdp_class IN amdp_classes
+                      ( object_type = amdp_class-object_type
+                        object_name = amdp_class-object_name
+                        relation    = zif_ccr_assessor=>relation-amdp
+                        target_type = interface_type
+                        target_name = amdp_marker ) ).
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_atc_reader~referrers.
+    IF objects IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA(pools) = pools_of( objects ).
+    DATA(references) = class_references( objects ).
+    INSERT LINES OF behavior_references( pools ) INTO TABLE references.
+    INSERT LINES OF function_references( objects ) INTO TABLE references.
+    INSERT LINES OF program_references( objects ) INTO TABLE references.
+    SORT references BY object_type object_name include.
+    DELETE ADJACENT DUPLICATES FROM references COMPARING ALL FIELDS.
+    result = referrer_relations( references = references
+                                 owners     = owners_of( references )
+                                 families   = families_of( pools ) ).
+  ENDMETHOD.
+
+
+  METHOD pools_of.
+    IF objects IS INITIAL.
+      RETURN.
+    ENDIF.
+    SELECT FROM @objects AS checked INNER JOIN seoclassdf AS class
+        ON class~clsname = checked~object_name
+      FIELDS class~clsname, class~refclsname
+      WHERE checked~object_type = @class_type
+        AND class~version       = @active_version
+        AND class~category      = @behavior_pool_category
+      ORDER BY class~clsname
+      INTO TABLE @result.
+  ENDMETHOD.
+
+
+  METHOD families_of.
+    DATA(definitions) = VALUE definition_range( FOR pool IN pools
+                                                ( sign   = 'I'
+                                                  option = 'EQ'
+                                                  low    = pool-bdef_name ) ).
+    IF definitions IS INITIAL.
+      RETURN.
+    ENDIF.
+    SELECT FROM seoclassdf
+      FIELDS clsname, refclsname
+      WHERE refclsname IN @definitions
+        AND version     = @active_version
+        AND category    = @behavior_pool_category
+      ORDER BY clsname
+      INTO TABLE @result.
+  ENDMETHOD.
+
+
+  METHOD class_references.
+    IF objects IS INITIAL.
+      RETURN.
+    ENDIF.
+    " a component of a class (<class>\ME:...) never shows without a row for the class (probe 1.8)
+    SELECT FROM @objects AS checked INNER JOIN wbcrossgt AS used_in
+        ON used_in~name = checked~object_name
+      FIELDS checked~object_type, checked~object_name, used_in~include
+      WHERE checked~object_type = @class_type
+      GROUP BY checked~object_type, checked~object_name, used_in~include
+      ORDER BY checked~object_type, checked~object_name, used_in~include
+      INTO TABLE @result.
+  ENDMETHOD.
+
+
+  METHOD behavior_references.
+    IF pools IS INITIAL.
+      RETURN.
+    ENDIF.
+    " the behavior definition has the name of its root entity, which the where-used index files
+    SELECT FROM @pools AS pool_row INNER JOIN wbcrossgt AS used_in
+        ON used_in~name = pool_row~bdef_name
+      FIELDS pool_row~pool_name, used_in~include
+      GROUP BY pool_row~pool_name, used_in~include
+      ORDER BY pool_row~pool_name, used_in~include
+      INTO TABLE @DATA(entries).
+    result = VALUE #( FOR entry IN entries
+                      ( object_type = class_type
+                        object_name = entry-pool_name
+                        include     = entry-include ) ).
+  ENDMETHOD.
+
+
+  METHOD function_references.
+    DATA(groups) = VALUE group_program_list( FOR checked IN objects
+                                             WHERE ( object_type = function_group_type )
+                                             ( object_type  = checked-object_type
+                                               object_name  = checked-object_name
+                                               main_program = main_program_of( checked-object_name ) ) ).
+    IF groups IS INITIAL.
+      RETURN.
+    ENDIF.
+    " function modules are not in the where-used index, their callers are in CROSS (probe 1.8)
+    SELECT FROM @groups AS group_row
+      INNER JOIN tfdir AS function_module
+        ON function_module~pname = group_row~main_program
+      INNER JOIN cross AS caller
+        ON caller~name = function_module~funcname
+      FIELDS group_row~object_type, group_row~object_name, caller~include
+      WHERE caller~type = @function_call
+      GROUP BY group_row~object_type, group_row~object_name, caller~include
+      ORDER BY group_row~object_type, group_row~object_name, caller~include
+      INTO TABLE @result.
+  ENDMETHOD.
+
+
+  METHOD program_references.
+    IF objects IS INITIAL.
+      RETURN.
+    ENDIF.
+    " any CROSS entry that names the program: SUBMIT and others
+    SELECT FROM @objects AS checked INNER JOIN cross AS caller
+        ON caller~name = checked~object_name
+      FIELDS checked~object_type, checked~object_name, caller~include
+      WHERE checked~object_type = @program_type
+      GROUP BY checked~object_type, checked~object_name, caller~include
+      ORDER BY checked~object_type, checked~object_name, caller~include
+      INTO TABLE @result.
+    " an include program runs inside its main programs
+    SELECT FROM @objects AS checked INNER JOIN d010inc AS inclusion
+        ON inclusion~include = checked~object_name
+      FIELDS checked~object_type, checked~object_name, inclusion~master
+      WHERE checked~object_type = @program_type
+      GROUP BY checked~object_type, checked~object_name, inclusion~master
+      ORDER BY checked~object_type, checked~object_name, inclusion~master
+      APPENDING TABLE @result.
+  ENDMETHOD.
+
+
+  METHOD owners_of.
+    DATA includes TYPE include_list.
+
+    LOOP AT references REFERENCE INTO DATA(reference).
+      INSERT VALUE #( include = reference->include ) INTO TABLE includes.
     ENDLOOP.
+    IF includes IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA(kinds) = program_kinds_of( includes ).
+    DATA(mains) = main_programs_of( includes ).
+    LOOP AT includes REFERENCE INTO DATA(include_row).
+      INSERT LINES OF owners_of_include( include_name = include_row->include
+                                         kinds        = kinds
+                                         mains        = mains ) INTO TABLE result.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD program_kinds_of.
+    IF includes IS INITIAL.
+      RETURN.
+    ENDIF.
+    SELECT FROM @includes AS listed INNER JOIN trdir AS source_program
+        ON source_program~name = listed~include
+      FIELDS source_program~name, source_program~subc
+      ORDER BY source_program~name
+      INTO TABLE @result.
+  ENDMETHOD.
+
+
+  METHOD main_programs_of.
+    IF includes IS INITIAL.
+      RETURN.
+    ENDIF.
+    SELECT FROM @includes AS listed INNER JOIN d010inc AS inclusion
+        ON inclusion~include = listed~include
+      FIELDS inclusion~include, inclusion~master
+      ORDER BY inclusion~include, inclusion~master
+      INTO TABLE @result.
+  ENDMETHOD.
+
+
+  METHOD owners_of_include.
+    DATA(kind) = VALUE trdir-subc( kinds[ name = include_name ]-subc OPTIONAL ).
+    IF kind IS INITIAL OR kind = named_kind-include OR kind = named_kind-behavior OR kind = named_kind-subroutine.
+      DATA(named) = object_by_name( include_name ).
+      IF named-test_frame = abap_true.
+        RETURN.
+      ELSEIF named-object_type IS NOT INITIAL.
+        result = VALUE #( ( include     = include_name
+                            object_type = named-object_type
+                            object_name = named-object_name ) ).
+        RETURN.
+      ENDIF.
+    ENDIF.
+    LOOP AT mains REFERENCE INTO DATA(main) WHERE include = include_name.
+      DATA(main_object) = object_of_program( main->master ).
+      INSERT VALUE #( include     = include_name
+                      object_type = main_object-object_type
+                      object_name = main_object-object_name ) INTO TABLE result.
+    ENDLOOP.
+    IF result IS NOT INITIAL.
+      RETURN.
+    ENDIF.
+    " a main program that refers by itself; an include without a main program is not known
+    DATA(own_object) = COND named_object( WHEN kind IS NOT INITIAL AND kind <> named_kind-include
+                                          THEN object_of_program( include_name )
+                                          ELSE VALUE #( object_name = include_name ) ).
+    result = VALUE #( ( include     = include_name
+                        object_type = own_object-object_type
+                        object_name = own_object-object_name ) ).
+  ENDMETHOD.
+
+
+  METHOD object_by_name.
+    DATA(name) = CONV string( program_name ).
+    IF strlen( name ) <= padded_length.
+      RETURN.
+    ENDIF.
+    DATA(suffix) = substring( val = name
+                              off = padded_length ).
+    FIND PCRE include_suffixes IN suffix.
+    IF sy-subrc <> 0.
+      RETURN.
+    ENDIF.
+    IF suffix = test_frame_suffix.
+      result-test_frame = abap_true.
+      RETURN.
+    ENDIF.
+    result-object_name = replace( val  = substring( val = name
+                                                    len = padded_length )
+                                  pcre = `=+$`
+                                  with = `` ).
+    result-object_type = COND #( WHEN suffix CP 'C*' THEN class_type
+                                 WHEN suffix CP 'I*' THEN interface_type
+                                 ELSE behavior_type ).
+  ENDMETHOD.
+
+
+  METHOD object_of_program.
+    DATA namespace TYPE string.
+    DATA group_name TYPE string.
+
+    FIND PCRE `^(/[^/]+/)?SAPL(.+)$` IN program_name SUBMATCHES namespace group_name.
+    IF sy-subrc = 0.
+      result = VALUE #( object_type = function_group_type
+                        object_name = |{ namespace }{ group_name }| ).
+      RETURN.
+    ENDIF.
+    DATA(named) = object_by_name( program_name ).
+    IF named-object_type = class_type OR named-object_type = interface_type.
+      result = named.
+      RETURN.
+    ENDIF.
+    result = VALUE #( object_type = program_type
+                      object_name = program_name ).
+  ENDMETHOD.
+
+
+  METHOD main_program_of.
+    DATA namespace TYPE string.
+    DATA name TYPE string.
+
+    FIND PCRE `^(/[^/]+/)?(.+)$` IN group_name SUBMATCHES namespace name.
+    result = |{ namespace }SAPL{ name }|.
+  ENDMETHOD.
+
+
+  METHOD referrer_relations.
+    LOOP AT references REFERENCE INTO DATA(reference).
+      LOOP AT owners REFERENCE INTO DATA(owner)
+           WHERE include = reference->include.
+        DATA(relation) = VALUE zif_ccr_assessor=>object_relation(
+          object_type = reference->object_type
+          object_name = reference->object_name
+          relation    = zif_ccr_assessor=>relation-referrer
+          target_type = owner->object_type
+          target_name = owner->object_name ).
+        IF is_referrer( reference = reference->* owner = owner->* families = families )
+           AND NOT line_exists( result[ table_line = relation ] ).
+          INSERT relation INTO TABLE result.
+        ENDIF.
+      ENDLOOP.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD is_referrer.
+    IF owner-object_type = reference-object_type AND owner-object_name = reference-object_name.
+      " an include of the object itself
+      RETURN.
+    ENDIF.
+    DATA(bdef_name) = VALUE seoclassdf-refclsname( families[ pool_name = reference-object_name ]-bdef_name OPTIONAL ).
+    IF reference-object_type <> class_type OR bdef_name IS INITIAL.
+      result = abap_true.
+      RETURN.
+    ENDIF.
+    " a behavior pool goes with its behavior definition, next to the other pools of it
+    result = xsdbool( NOT (    ( owner-object_type = behavior_type AND owner-object_name = bdef_name )
+                            OR ( owner-object_type = class_type
+                                 AND line_exists( families[ pool_name = owner-object_name
+                                                            bdef_name = bdef_name ] ) ) ) ).
   ENDMETHOD.
 
 

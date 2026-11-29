@@ -26,6 +26,14 @@ CLASS ltc_assessor DEFINITION FINAL FOR TESTING
     METHODS when_no_pool_ran_then_bdef FOR TESTING.
     METHODS when_superclass_ran_unknown FOR TESTING.
     METHODS when_superclass_idle_retire FOR TESTING.
+    METHODS when_referrer_ran_unknown FOR TESTING.
+    METHODS when_referrer_idle_retire_both FOR TESTING.
+    METHODS when_referrer_unmeasured_known FOR TESTING.
+    METHODS when_referrer_unresolved_kept FOR TESTING.
+    METHODS when_kept_referrer_keeps_chain FOR TESTING.
+    METHODS when_amdp_class_then_unknown FOR TESTING.
+    METHODS when_pool_referrer_ran_unknown FOR TESTING.
+    METHODS when_used_then_no_referrer FOR TESTING.
     METHODS when_summarized_then_counted FOR TESTING.
     METHODS when_no_object_then_four_lines FOR TESTING.
 
@@ -46,6 +54,13 @@ CLASS ltc_assessor DEFINITION FINAL FOR TESTING
     METHODS subclass_assessment
       IMPORTING superclass_executions TYPE zif_ccr_assessor=>execution_count
       RETURNING VALUE(result)         TYPE zif_ccr_assessor=>assessment.
+
+    "! Assesses ZCL_IDLE, level C, that did not run and that ZREFERRER of the given type refers
+    "! to, and hands back the row of ZCL_IDLE. ZREFERRER is not one of the assessed objects.
+    METHODS referred_assessment
+      IMPORTING referrer_type       TYPE zif_ccr_level_rules=>object_type
+                referrer_executions TYPE zif_ccr_assessor=>execution_count
+      RETURNING VALUE(result)       TYPE zif_ccr_assessor=>assessment.
 
 ENDCLASS.
 
@@ -324,6 +339,214 @@ CLASS ltc_assessor IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( act = assessment-proposal
                                         exp = zif_ccr_assessor=>proposal-retire
                                         msg = `Neither the class nor its superclass ran` ).
+  ENDMETHOD.
+
+
+  METHOD referred_assessment.
+    DATA(object_levels) = VALUE zif_ccr_classifier=>object_levels(
+      ( object_type = 'CLAS' object_name = 'ZCL_IDLE' level = zif_ccr_level_rules=>level-c ) ).
+    DATA(usages) = COND zif_ccr_assessor=>object_usages(
+      WHEN referrer_executions > 0
+      THEN VALUE #( ( object_type = referrer_type
+                      object_name = 'ZREFERRER'
+                      executions  = referrer_executions
+                      last_used   = '20261126' ) ) ).
+    DATA(relations) = VALUE zif_ccr_assessor=>object_relations(
+      ( object_type = 'CLAS'
+        object_name = 'ZCL_IDLE'
+        relation    = zif_ccr_assessor=>relation-referrer
+        target_type = referrer_type
+        target_name = 'ZREFERRER' ) ).
+
+    DATA(assessments) = cut->assess( object_levels = object_levels
+                                     usages        = usages
+                                     relations     = relations ).
+
+    result = assessments[ object_type = 'CLAS'
+                          object_name = 'ZCL_IDLE' ].
+  ENDMETHOD.
+
+
+  METHOD when_referrer_ran_unknown.
+    " ACT
+    DATA(assessment) = referred_assessment( referrer_type       = 'CLAS'
+                                            referrer_executions = 82359 ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-unknown
+                                        msg = `Code that ran refers to the object: it may run too` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-proposal
+                                        exp = zif_ccr_assessor=>proposal-remediate
+                                        msg = `An object that code in use refers to follows its level` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-related_by
+                                        exp = zif_ccr_assessor=>relation-referrer
+                                        msg = `The row says why the usage is unknown` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-related_object
+                                        exp = CONV zif_ccr_level_rules=>object_name( 'ZREFERRER' )
+                                        msg = `The row names the referrer that ran` ).
+  ENDMETHOD.
+
+
+  METHOD when_referrer_idle_retire_both.
+    " ACT
+    DATA(assessment) = referred_assessment( referrer_type       = 'FUGR'
+                                            referrer_executions = 0 ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-not_used
+                                        msg = `Neither the object nor its referrer ran` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-proposal
+                                        exp = zif_ccr_assessor=>proposal-retire
+                                        msg = `An object referred to only by idle code is retired` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-related_object
+                                        exp = CONV zif_ccr_level_rules=>object_name( 'ZREFERRER' )
+                                        msg = `The row names the referrer that goes with it` ).
+  ENDMETHOD.
+
+
+  METHOD when_referrer_unmeasured_known.
+    " ACT
+    DATA(assessment) = referred_assessment( referrer_type       = 'INTF'
+                                            referrer_executions = 0 ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-unknown
+                                        msg = `The usage of an interface that refers to it cannot be measured` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-proposal
+                                        exp = zif_ccr_assessor=>proposal-remediate
+                                        msg = `It is not retired` ).
+  ENDMETHOD.
+
+
+  METHOD when_referrer_unresolved_kept.
+    " ACT
+    DATA(assessment) = referred_assessment( referrer_type       = space
+                                            referrer_executions = 0 ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-unknown
+                                        msg = `A referrer of unknown type cannot be judged, so the object is kept` ).
+  ENDMETHOD.
+
+
+  METHOD when_kept_referrer_keeps_chain.
+    " ARRANGE ZCL_A <- ZCL_B <- ZCL_C: only ZCL_C ran, and it is not one of the assessed objects
+    DATA(object_levels) = VALUE zif_ccr_classifier=>object_levels(
+      ( object_type = 'CLAS' object_name = 'ZCL_A' level = zif_ccr_level_rules=>level-a )
+      ( object_type = 'CLAS' object_name = 'ZCL_B' level = zif_ccr_level_rules=>level-a ) ).
+    DATA(usages) = VALUE zif_ccr_assessor=>object_usages(
+      ( object_type = 'CLAS' object_name = 'ZCL_C' executions = 5 last_used = '20261120' ) ).
+    DATA(relations) = VALUE zif_ccr_assessor=>object_relations(
+      relation    = zif_ccr_assessor=>relation-referrer
+      target_type = 'CLAS'
+      ( object_type = 'CLAS' object_name = 'ZCL_A' target_name = 'ZCL_B' )
+      ( object_type = 'CLAS' object_name = 'ZCL_B' target_name = 'ZCL_C' ) ).
+
+    " ACT
+    DATA(assessments) = cut->assess( object_levels = object_levels
+                                     usages        = usages
+                                     relations     = relations ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessments[ object_name = 'ZCL_B' ]-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-unknown
+                                        msg = `ZCL_C ran and refers to ZCL_B` ).
+    cl_abap_unit_assert=>assert_equals( act = assessments[ object_name = 'ZCL_A' ]-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-unknown
+                                        msg = `ZCL_B is kept, so ZCL_A that it refers to is kept too` ).
+    cl_abap_unit_assert=>assert_equals( act = assessments[ object_name = 'ZCL_A' ]-related_object
+                                        exp = CONV zif_ccr_level_rules=>object_name( 'ZCL_B' )
+                                        msg = `The row names the referrer that keeps it` ).
+  ENDMETHOD.
+
+
+  METHOD when_amdp_class_then_unknown.
+    " ARRANGE
+    DATA(object_levels) = VALUE zif_ccr_classifier=>object_levels(
+      ( object_type = 'CLAS' object_name = 'ZCL_AMDP' level = zif_ccr_level_rules=>level-a ) ).
+    DATA(relations) = VALUE zif_ccr_assessor=>object_relations(
+      ( object_type = 'CLAS'
+        object_name = 'ZCL_AMDP'
+        relation    = zif_ccr_assessor=>relation-amdp
+        target_type = 'INTF'
+        target_name = 'IF_AMDP_MARKER_HDB' ) ).
+
+    " ACT
+    DATA(assessments) = cut->assess( object_levels = object_levels
+                                     usages        = VALUE #( )
+                                     relations     = relations ).
+    DATA(assessment) = assessments[ object_name = 'ZCL_AMDP' ].
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-unknown
+                                        msg = `Database procedures do not show in the usage data` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-proposal
+                                        exp = zif_ccr_assessor=>proposal-keep
+                                        msg = `An AMDP class without usage data is not retired` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-related_by
+                                        exp = zif_ccr_assessor=>relation-amdp
+                                        msg = `The row says why the usage is unknown` ).
+  ENDMETHOD.
+
+
+  METHOD when_pool_referrer_ran_unknown.
+    " ARRANGE the only pool of its behavior definition, and code that ran refers to the definition
+    DATA(object_levels) = VALUE zif_ccr_classifier=>object_levels(
+      ( object_type = 'CLAS' object_name = 'ZBP_ONLY' level = zif_ccr_level_rules=>level-a ) ).
+    DATA(usages) = VALUE zif_ccr_assessor=>object_usages(
+      ( object_type = 'CLAS' object_name = 'ZCL_EML_USER' executions = 7 last_used = '20261101' ) ).
+    DATA(relations) = VALUE zif_ccr_assessor=>object_relations(
+      object_type = 'CLAS'
+      object_name = 'ZBP_ONLY'
+      ( relation = zif_ccr_assessor=>relation-behavior_definition target_type = 'BDEF' target_name = 'ZI_ROOT' )
+      ( relation = zif_ccr_assessor=>relation-referrer target_type = 'CLAS' target_name = 'ZCL_EML_USER' ) ).
+
+    " ACT
+    DATA(assessments) = cut->assess( object_levels = object_levels
+                                     usages        = usages
+                                     relations     = relations ).
+    DATA(assessment) = assessments[ object_name = 'ZBP_ONLY' ].
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-proposal
+                                        exp = zif_ccr_assessor=>proposal-keep
+                                        msg = `A behavior definition that used code refers to is not retired` ).
+    cl_abap_unit_assert=>assert_equals( act = assessment-related_object
+                                        exp = CONV zif_ccr_level_rules=>object_name( 'ZCL_EML_USER' )
+                                        msg = `The row names the referrer that ran` ).
+  ENDMETHOD.
+
+
+  METHOD when_used_then_no_referrer.
+    " ARRANGE
+    DATA(object_levels) = VALUE zif_ccr_classifier=>object_levels(
+      ( object_type = 'PROG' object_name = 'ZREPORT' level = zif_ccr_level_rules=>level-b ) ).
+    DATA(usages) = VALUE zif_ccr_assessor=>object_usages(
+      ( object_type = 'PROG' object_name = 'ZREPORT' executions = 2 last_used = '20261001' ) ).
+    DATA(relations) = VALUE zif_ccr_assessor=>object_relations(
+      ( object_type = 'PROG'
+        object_name = 'ZREPORT'
+        relation    = zif_ccr_assessor=>relation-referrer
+        target_type = 'PROG'
+        target_name = 'ZIDLE_CALLER' ) ).
+
+    " ACT
+    DATA(assessments) = cut->assess( object_levels = object_levels
+                                     usages        = usages
+                                     relations     = relations ).
+    DATA(assessment) = assessments[ object_name = 'ZREPORT' ].
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessment-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-used
+                                        msg = `An object that ran is used, whoever refers to it` ).
+    cl_abap_unit_assert=>assert_initial( act = assessment-related_by
+                                         msg = `A used object names no related object` ).
   ENDMETHOD.
 
 
