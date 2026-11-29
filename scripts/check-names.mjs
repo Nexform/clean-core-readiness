@@ -8,6 +8,8 @@
 // 3. A class or interface whose description in the abapGit XML differs from the short text of
 //    its ABAP Doc ("! <p class="shorttext synchronized" ...>): the system takes the short text,
 //    and abapGit then shows a difference after every pull (#46, #47, fixed in #49).
+// 4. A selection text longer than 22 characters: the selection screen cuts it ("Previous run
+//    to compar", "HTML summary (download", #46, #47, fixed in #50).
 //
 // Usage: node scripts/check-names.mjs [folder ...]   (default: src). Exit code 1 on a finding.
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -111,6 +113,19 @@ for (const folder of folders) {
     if (xml && xml[1] !== shortText[1]) {
       findings.push(`${file}: the short text "${shortText[1]}" differs from the description "${xml[1]}" ` +
                     `of the XML: abapGit would show a difference after every pull`);
+    }
+  }
+}
+const selectionTextLength = 22;
+for (const folder of folders) {
+  for (const file of readdirSync(folder).filter((name) => name.endsWith(".prog.xml")).map((name) => join(folder, name))) {
+    const items = readFileSync(file, "utf8").matchAll(/<ID>S<\/ID>\s*<KEY>([^<]*)<\/KEY>\s*<ENTRY>([^<]*)<\/ENTRY>/g);
+    for (const [, key, entry] of items) {
+      const text = entry.trimStart();
+      if (text.length > selectionTextLength) {
+        findings.push(`${file}: selection text of ${key} "${text}" has ${text.length} characters; ` +
+                      `the screen shows ${selectionTextLength}`);
+      }
     }
   }
 }

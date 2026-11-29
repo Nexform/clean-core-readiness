@@ -3,7 +3,7 @@
 The report writes the result of an assessment to a file on your PC. Choose the output on the selection screen:
 
 - **JSON file (download)**: every object of the scope, with the figures of the worklist. It is meant for scripts, spreadsheets and agents.
-- **HTML summary (download)**: one page with the key figures and the top of the worklist. It has no outside resources, so you can open it in any browser, attach it to a mail or show it in a steering meeting.
+- **HTML page (download)**: one page with the key figures and the top of the worklist. It has no outside resources, so you can open it in any browser, attach it to a mail or show it in a steering meeting.
 
 Both files are UTF-8. The name proposed is `clean-core-<ATC run ID>.json` or `.html`.
 
