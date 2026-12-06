@@ -5,6 +5,18 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- CDS view stack. A CDS view that a CDS view in use reads (`FROM`, `JOIN`, projection, source
+  of a hierarchy) is *used (derived)*, Related by `CDS`, down the whole stack. The tool reads
+  the active DDL sources of the assessed CDS objects; the new core class `ZCL_CCR_DDL_SCAN`
+  finds the names in them.
+- An AMDP class is *used (derived)*, Related by `CDS`, when the table function that its method
+  implements is in use.
+- Two reasons for an object that stays usage unknown: `ASSOCIATION` (a view in use only points
+  to it) and `NO CONSUMER` (no service, no view of the assessed packages and no code names
+  it). Neither is proposed for retirement.
+
 ### Changed
 
 - The assessment runs in the core: `ZCL_CCR_ASSESSMENT` takes the two readers and does every

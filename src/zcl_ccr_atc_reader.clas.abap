@@ -117,6 +117,9 @@ CLASS zcl_ccr_atc_reader DEFINITION
     CONSTANTS table_type TYPE zif_ccr_level_rules=>object_type VALUE 'TABL'.
     CONSTANTS enhancement_type TYPE zif_ccr_level_rules=>object_type VALUE 'ENHO'.
     CONSTANTS view_type TYPE zif_ccr_level_rules=>object_type VALUE 'DDLS'.
+    "! Active version of a DDL source in DDDDLSRC (probe 1.9: 357 of 367 CDS objects of the
+    "! test package have one)
+    CONSTANTS active_source TYPE ddddlsrc-as4local VALUE 'A'.
     CONSTANTS service_binding_type TYPE zif_ccr_level_rules=>object_type VALUE 'SRVB'.
     "! ENHOBJ: the class of a BAdI implementation is an element of type CLAS used as USEO
     "! (probe 1.6)
@@ -542,6 +545,21 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
     IF sy-subrc <> 0.
       CLEAR result.
     ENDIF.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_atc_reader~ddl_sources.
+    IF objects IS INITIAL.
+      RETURN.
+    ENDIF.
+    " the name of a CDS object in TADIR is the name of its DDL source (probe 1.9)
+    SELECT FROM @objects AS checked INNER JOIN ddddlsrc AS definition
+        ON definition~ddlname = checked~object_name
+      FIELDS checked~object_name AS name, definition~source
+      WHERE checked~object_type = @view_type
+        AND definition~as4local = @active_source
+      ORDER BY checked~object_name
+      INTO CORRESPONDING FIELDS OF TABLE @result.
   ENDMETHOD.
 
 

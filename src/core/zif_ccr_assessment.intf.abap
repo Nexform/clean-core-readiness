@@ -29,7 +29,8 @@ INTERFACE zif_ccr_assessment PUBLIC.
   CONSTANTS tool_version TYPE string VALUE `0.7.0`.
 
   "! Findings and objects of the run, classified, then assessed with their usage, the calls of
-  "! the services that expose CDS views and the usage of implementing classes. The objects that
+  "! the services that expose CDS views, the views that read each other (from their DDL
+  "! sources) and the usage of implementing classes. The objects that
   "! are not in use are assessed again with the code that refers to them: an object that did
   "! not run may be kept by it, one whose usage cannot be measured may be used (derived). The
   "! other methods answer for the assessment that ran last.
