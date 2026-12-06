@@ -120,9 +120,9 @@ How to run ATC with the clean core variant and how to read the result by hand: [
 
 ## Design
 
-- The classification and the proposal are plain ABAP behind interfaces, covered by ABAP Unit (package `Z_CCR_CORE`). The unit tests also run off-stack in GitHub Actions, on every pull request.
+- The assessment is plain ABAP behind interfaces, covered by ABAP Unit (package `Z_CCR_CORE`): `ZCL_CCR_ASSESSMENT` runs it from the two readers to the result, and the rules lie in the classes it calls (levels, classification, proposal, procedures, comparison, impact, export). The unit tests also run off-stack in GitHub Actions, on every pull request; there the readers are test doubles, and `test/stubs` holds stand-ins for the SAP dictionary types of the reader interfaces.
 - ATC and SUSG are reached through two reader interfaces with one adapter each (`ZCL_CCR_ATC_READER`, `ZCL_CCR_USAGE_READER`), so the SAP internals stay in two classes. Every SAP table and API they use was first confirmed on a test system with a diagnostic program (see [Open points](docs/guide.md#open-points) in the guide).
-- User interface: the classic report `Z_CCR_READINESS` with ALV.
+- User interface: the classic report `Z_CCR_READINESS` with ALV. It holds the selection screen, the value helps, the lists and the download, and no step of the assessment.
 
 ## Roadmap
 

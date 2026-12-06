@@ -10,6 +10,11 @@
 //    and abapGit then shows a difference after every pull (#46, #47, fixed in #49).
 // 4. A selection text longer than 22 characters: the selection screen cuts it ("Previous run
 //    to compar", "HTML summary (download", #46, #47, fixed in #50).
+// 5. An ALV column header longer than 10 characters without a short text: a narrow column
+//    shows the first 10 characters: "Procedure " for both "Procedure class" and "Procedure
+//    runs" (fixed in #51), "Related ob".
+//    Read from the column lists of a program: ( name = 'X' text = TEXT-c01 short = TEXT-c02 )
+//    and |X;{ TEXT-c01 };{ TEXT-c02 }|.
 //
 // Usage: node scripts/check-names.mjs [folder ...]   (default: src). Exit code 1 on a finding.
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -125,6 +130,34 @@ for (const folder of folders) {
       if (text.length > selectionTextLength) {
         findings.push(`${file}: selection text of ${key} "${text}" has ${text.length} characters; ` +
                       `the screen shows ${selectionTextLength}`);
+      }
+    }
+  }
+}
+const shortTextLength = 10;
+const columnPatterns = [
+  /\(\s*name\s*=\s*'(\w+)'\s+text\s*=\s*text-(\w+)(?:\s+short\s*=\s*text-(\w+))?\s*\)/gi,
+  /\|(\w+);\{\s*text-(\w+)\s*\}(?:;\{\s*text-(\w+)\s*\})?\|/gi,
+];
+for (const folder of folders) {
+  for (const file of readdirSync(folder).filter((name) => name.endsWith(".prog.abap")).map((name) => join(folder, name))) {
+    const pool = new Map();
+    const xml = readFileSync(file.replace(/\.abap$/, ".xml"), "utf8");
+    for (const [, key, entry] of xml.matchAll(/<ID>I<\/ID>\s*<KEY>([^<]*)<\/KEY>\s*<ENTRY>([^<]*)<\/ENTRY>/g)) {
+      pool.set(key.toLowerCase(), entry);
+    }
+    const source = readFileSync(file, "utf8");
+    for (const pattern of columnPatterns) {
+      for (const [, column, textKey, shortKey] of source.matchAll(pattern)) {
+        const text = pool.get(textKey.toLowerCase()) ?? "";
+        const short = shortKey ? pool.get(shortKey.toLowerCase()) ?? "" : "";
+        if (!shortKey && text.length > shortTextLength) {
+          findings.push(`${file}: column ${column.toUpperCase()} "${text}" has ${text.length} characters and no ` +
+                        `short text; a narrow column shows "${text.slice(0, shortTextLength)}"`);
+        } else if (short.length > shortTextLength) {
+          findings.push(`${file}: short text "${short}" of column ${column.toUpperCase()} has ${short.length} ` +
+                        `characters; a short text holds ${shortTextLength}`);
+        }
       }
     }
   }

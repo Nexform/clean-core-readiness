@@ -1,0 +1,92 @@
+"! <p class="shorttext synchronized" lang="EN">Clean core assessment of one ATC run</p>
+"! The whole assessment, from the two readers to the result: the objects of the packages, the
+"! findings of the run and their levels, the usage of the objects and of what they are tied to,
+"! the code that refers to the objects not in use, and the findings in procedures that never
+"! ran. The report shows the result; it holds no step of the assessment itself.
+INTERFACE zif_ccr_assessment PUBLIC.
+
+  "! What to assess: the ATC run, the packages it checked with the object types to take, and
+  "! the usage data set
+  TYPES: BEGIN OF scope,
+           result_id    TYPE zif_ccr_atc_reader=>run-result_id,
+           packages     TYPE zif_ccr_atc_reader=>package_range,
+           object_types TYPE zif_ccr_atc_reader=>object_type_range,
+           usage_id     TYPE zif_ccr_usage_reader=>data_set-usage_id,
+         END OF scope.
+
+  "! A finding by its include and line, with its procedure and whether that ran
+  TYPES: BEGIN OF place,
+           include         TYPE zif_ccr_procedures=>include_name,
+           line            TYPE i,
+           procedure_class TYPE zif_ccr_procedures=>class_name,
+           procedure_name  TYPE zif_ccr_procedures=>procedure_name,
+           ran             TYPE zif_ccr_procedures=>ran_code,
+           executions      TYPE zif_ccr_assessor=>execution_count,
+         END OF place.
+  TYPES places TYPE STANDARD TABLE OF place WITH EMPTY KEY.
+
+  "! Version of the tool, written into the exports
+  CONSTANTS tool_version TYPE string VALUE `0.7.0`.
+
+  "! Findings and objects of the run, classified, then assessed with their usage, the calls of
+  "! the services that expose CDS views and the usage of implementing classes. The objects that
+  "! are not in use are assessed again with the code that refers to them: an object that did
+  "! not run may be kept by it, one whose usage cannot be measured may be used (derived). The
+  "! other methods answer for the assessment that ran last.
+  "!
+  "! @parameter scope  | The run, its packages and object types, and the usage data set
+  "! @parameter result | One row per object; empty when the packages hold no object of the types
+  METHODS assess
+    IMPORTING scope         TYPE scope
+    RETURNING VALUE(result) TYPE zif_ccr_assessor=>assessments.
+
+  "! The objects of the assessment with their package.
+  METHODS assessed_objects
+    RETURNING VALUE(result) TYPE zif_ccr_classifier=>object_keys.
+
+  "! Objects per level and usage state, with their debt.
+  METHODS summary
+    RETURNING VALUE(result) TYPE zif_ccr_assessor=>summary.
+
+  "! The changes since a previous run of the same objects.
+  "!
+  "! @parameter previous_findings | All findings of the previous run
+  "! @parameter result            | One row per object; empty when the previous run has no
+  "!                                clean core finding for the objects - an ATC result does not
+  "!                                list the objects it checked, so it most likely checked other
+  "!                                packages, and every object would look worse
+  METHODS changes_since
+    IMPORTING previous_findings TYPE zif_ccr_level_rules=>findings
+    RETURNING VALUE(result)     TYPE zif_ccr_comparison=>object_changes.
+
+  "! The clean core findings of the objects as uses of SAP objects, for the impact view.
+  "!
+  "! @parameter result | One row per finding that stands for a level
+  METHODS sap_object_uses
+    RETURNING VALUE(result) TYPE zif_ccr_impact=>sap_object_uses.
+
+  "! The procedure of each place of an object's findings and whether it ran. The source of an
+  "! include is read once.
+  "!
+  "! @parameter object_type | Type of the object the findings belong to
+  "! @parameter object_name | Its name
+  "! @parameter places      | Include and line of each finding
+  "! @parameter result      | The same places with procedure, ran and executions
+  METHODS procedures_of
+    IMPORTING object_type   TYPE zif_ccr_level_rules=>object_type
+              object_name   TYPE zif_ccr_level_rules=>object_name
+              places        TYPE places
+    RETURNING VALUE(result) TYPE places.
+
+  "! The result for the export: what it rests on, the summary and every object.
+  "!
+  "! @parameter run        | The assessed ATC run
+  "! @parameter data_set   | The usage data set
+  "! @parameter created_on | Date of the export
+  METHODS export_data
+    IMPORTING run           TYPE zif_ccr_atc_reader=>run
+              data_set      TYPE zif_ccr_usage_reader=>data_set
+              created_on    TYPE d
+    RETURNING VALUE(result) TYPE zif_ccr_export=>report.
+
+ENDINTERFACE.

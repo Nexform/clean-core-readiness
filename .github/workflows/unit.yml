@@ -1,8 +1,10 @@
 name: unit
 
-# Runs the ABAP Unit tests of the core logic off-stack: the sources of src/core are transpiled
-# to JavaScript and run on Node. The readers and the report need ATC and SUSG and are tested
-# in a system only - they live outside src/core and are not transpiled.
+# Runs the ABAP Unit tests of the core logic off-stack: the sources of src/core and the two
+# reader interfaces are transpiled to JavaScript and run on Node (abap_transpile.json). The
+# reader classes and the report need ATC and SUSG and are tested in a system only - they are
+# not transpiled. test/stubs holds stand-ins for the SAP dictionary types that the reader
+# interfaces name, so that the interfaces compile here.
 #
 # Runs for every pull request and for every commit that reaches main. If a ruleset of main
 # requires the job "unit": keep the job name, and add no "paths" filter - a required check
@@ -31,7 +33,7 @@ jobs:
           cache: npm
       - name: Install the toolchain and open-abap-core
         run: npm ci
-      - name: Transpile src/core to JavaScript
+      - name: Transpile src/core and the reader interfaces to JavaScript
         run: npm run transpile
       - name: Run the ABAP Unit tests
         run: npm run unit
