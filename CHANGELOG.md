@@ -13,6 +13,9 @@ All notable changes to this project are listed here. The format follows
   finds the names in them.
 - An AMDP class is *used (derived)*, Related by `CDS`, when the table function that its method
   implements is in use.
+- Code in a local package (`$TMP`, `$...`) is no evidence of use: a referrer there no longer
+  keeps an object from *Retire* and no longer makes an object *used (derived)*. The row shows
+  it as Related by `LOCAL REFERRER`. An object that is local itself keeps its local referrers.
 - Two reasons for an object that stays usage unknown: `ASSOCIATION` (a view in use only points
   to it) and `NO CONSUMER` (no service, no view of the assessed packages and no code names
   it). Neither is proposed for retirement.

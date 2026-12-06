@@ -127,7 +127,8 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
   "!                      definitions, function groups and programs are looked at
   "! @parameter result  | REFERRER relations to the objects the referring includes belong to;
   "!                      TARGET_TYPE is initial and TARGET_NAME the include when that object is
-  "!                      not known
+  "!                      not known. LOCAL REFERRER instead when the referring object lies in a
+  "!                      local package ($...), which cannot be transported to production
   METHODS referrers
     IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
     RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.

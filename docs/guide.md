@@ -93,7 +93,10 @@ Their usage can be derived from objects that use them ("used (derived)", `DERIVE
 What stays unknown gets a reason where there is one:
 
 - `ASSOCIATION` and the view: a view in use points to the object with an association or composition (also a redirection in a projection), but does not read it. Whether the association is ever followed depends on the consumer.
+- `LOCAL REFERRER` and the object: only code in a local package refers to it (see below).
 - `NO CONSUMER`: nothing names the object: no service, no DDL source of the assessed packages, no code, no behavior definition of the same name. It is not proposed for retirement, because its usage is not measured, but it is the first to review. Check before you delete: a view of a package outside the assessment, a metadata extension or an access control may still name it.
+
+Code in a local package (`$TMP`, any package whose name starts with `$`) is weak evidence: it cannot be transported, so it does not exist in production. A referrer in a local package therefore does not keep an object that did not run from *Retire* and does not make an object used (derived), even when it ran in the system you assess. The row shows it as Related by `LOCAL REFERRER`. The package decides, not the name: test programs are called `ZTEST*` in one team and anything else in the next. An object that lies in a local package itself keeps its local referrers.
 
 What is not derived: a CDS view read only by views outside the assessed packages, a service called only through a URL whose name SUSG cut at the front, and code called dynamically. Such objects stay unknown, which never leads to Retire.
 

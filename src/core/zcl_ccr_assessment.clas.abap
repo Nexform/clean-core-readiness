@@ -31,6 +31,8 @@ CLASS zcl_ccr_assessment DEFINITION
 
     CONSTANTS class_type TYPE zif_ccr_level_rules=>object_type VALUE 'CLAS'.
     CONSTANTS view_type TYPE zif_ccr_level_rules=>object_type VALUE 'DDLS'.
+    "! First character of the name of a local package, e.g. $TMP
+    CONSTANTS local_package_prefix TYPE c LENGTH 1 VALUE '$'.
 
     DATA atc_reader TYPE REF TO zif_ccr_atc_reader.
     DATA usage_reader TYPE REF TO zif_ccr_usage_reader.
@@ -78,6 +80,12 @@ CLASS zcl_ccr_assessment DEFINITION
       IMPORTING relations     TYPE zif_ccr_assessor=>object_relations
                 usages        TYPE zif_ccr_assessor=>object_usages
       RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_usages.
+
+    "! The code that refers to the objects. A referrer in a local package counts as one for an
+    "! object that is local itself: only an object that can be transported loses it.
+    METHODS referrers_of
+      IMPORTING candidates    TYPE zif_ccr_classifier=>object_keys
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
 
     "! The assessed objects that are neither used nor used (derived).
     METHODS objects_not_in_use
@@ -154,7 +162,7 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
 
     " where-used only for the objects not in use: only their state can change, and reading it
     " for every object would take long
-    DATA(referrers) = atc_reader->referrers( objects_not_in_use( ) ).
+    DATA(referrers) = referrers_of( objects_not_in_use( ) ).
     INSERT LINES OF referrers INTO TABLE relations.
     INSERT LINES OF target_usages( relations = referrers
                                    usages    = usages ) INTO TABLE usages.
@@ -357,6 +365,20 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
     ENDIF.
     result = usage_reader->usages( usage_id = usage_id
                                    objects  = targets ).
+  ENDMETHOD.
+
+
+  METHOD referrers_of.
+    result = atc_reader->referrers( candidates ).
+    LOOP AT result REFERENCE INTO DATA(relation)
+         WHERE relation = zif_ccr_assessor=>relation-local_referrer.
+      DATA(package) = VALUE zif_ccr_classifier=>package_name(
+        scope_objects[ object_type = relation->object_type
+                       object_name = relation->object_name ]-package OPTIONAL ).
+      IF package IS NOT INITIAL AND package(1) = local_package_prefix.
+        relation->relation = zif_ccr_assessor=>relation-referrer.
+      ENDIF.
+    ENDLOOP.
   ENDMETHOD.
 
 
