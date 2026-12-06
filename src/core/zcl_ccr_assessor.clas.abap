@@ -42,6 +42,21 @@ CLASS zcl_ccr_assessor DEFINITION
              reason   TYPE zif_ccr_assessor=>relation_code,
            END OF derivation_rule.
     TYPES derivation_rules TYPE STANDARD TABLE OF derivation_rule WITH EMPTY KEY.
+    "! An object to retire with the label of its group: objects that refer to each other end up
+    "! with the same label, the lowest of the group
+    TYPES: BEGIN OF retire_member,
+             object_type TYPE zif_ccr_level_rules=>object_type,
+             object_name TYPE zif_ccr_level_rules=>object_name,
+             label       TYPE i,
+           END OF retire_member.
+    TYPES retire_members TYPE SORTED TABLE OF retire_member WITH UNIQUE KEY object_type object_name.
+    "! A label with the number of objects that carry it and the number of its cluster
+    TYPES: BEGIN OF label_size,
+             label   TYPE i,
+             members TYPE i,
+             cluster TYPE i,
+           END OF label_size.
+    TYPES label_sizes TYPE SORTED TABLE OF label_size WITH UNIQUE KEY label.
 
     "! Level and usage of one object; NOT USED unless a related object keeps it.
     METHODS assessment_of
@@ -63,6 +78,33 @@ CLASS zcl_ccr_assessor DEFINITION
     "! the service, a pool or BAdI class that ran.
     METHODS derivation_order
       RETURNING VALUE(result) TYPE derivation_rules.
+
+    "! Numbers the groups of objects that did not run and refer to each other.
+    METHODS number_clusters
+      IMPORTING relations   TYPE zif_ccr_assessor=>object_relations
+      CHANGING  assessments TYPE zif_ccr_assessor=>assessments.
+
+    "! The objects that did not run, each with a label of its own.
+    METHODS retire_members_of
+      IMPORTING assessments   TYPE zif_ccr_assessor=>assessments
+      RETURNING VALUE(result) TYPE retire_members.
+
+    "! Gives two members that refer to each other the lower of their labels, until no label
+    "! changes: every group then carries the lowest label among its members.
+    METHODS merge_labels
+      IMPORTING relations TYPE zif_ccr_assessor=>object_relations
+      CHANGING  members   TYPE retire_members.
+
+    "! Lowers the labels of the two ends of a relation to the lower one.
+    METHODS lower_labels
+      IMPORTING relation TYPE zif_ccr_assessor=>object_relation
+      CHANGING  members  TYPE retire_members
+                changed  TYPE abap_bool.
+
+    "! The labels with more than one member, numbered from 1 in the order of the labels.
+    METHODS clusters_of
+      IMPORTING members       TYPE retire_members
+      RETURNING VALUE(result) TYPE label_sizes.
 
     "! Whether an object in state unknown can become used (derived), and by which rules: every
     "! object whose usage cannot be measured by all rules; an AMDP class only by the table
@@ -251,6 +293,8 @@ CLASS zcl_ccr_assessor IMPLEMENTATION.
                      CHANGING  assessments = result ).
     propose( EXPORTING relations   = relations
              CHANGING  assessments = result ).
+    number_clusters( EXPORTING relations   = relations
+                     CHANGING  assessments = result ).
     LOOP AT result REFERENCE INTO DATA(assessment).
       IF assessment->usage_state = zif_ccr_assessor=>usage_state-used.
         assessment->findings_never_ran = VALUE #( never_ran[ object_type = assessment->object_type
@@ -350,6 +394,85 @@ CLASS zcl_ccr_assessor IMPLEMENTATION.
                         reason   = zif_ccr_assessor=>relation-implementation )
                       ( relation = zif_ccr_assessor=>relation-referrer
                         reason   = zif_ccr_assessor=>relation-referrer ) ).
+  ENDMETHOD.
+
+
+  METHOD number_clusters.
+    DATA(members) = retire_members_of( assessments ).
+    merge_labels( EXPORTING relations = relations
+                  CHANGING  members   = members ).
+    DATA(clusters) = clusters_of( members ).
+    LOOP AT members REFERENCE INTO DATA(member).
+      DATA(cluster) = clusters[ label = member->label ]-cluster.
+      IF cluster > 0.
+        assessments[ object_type = member->object_type
+                     object_name = member->object_name ]-retire_cluster = cluster.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD retire_members_of.
+    LOOP AT assessments REFERENCE INTO DATA(assessment)
+         WHERE usage_state = zif_ccr_assessor=>usage_state-not_used.
+      INSERT VALUE #( object_type = assessment->object_type
+                      object_name = assessment->object_name
+                      label       = lines( result ) + 1 ) INTO TABLE result.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD merge_labels.
+    DATA(changed) = abap_true.
+    WHILE changed = abap_true.
+      changed = abap_false.
+      LOOP AT relations REFERENCE INTO DATA(relation)
+           WHERE relation = zif_ccr_assessor=>relation-referrer.
+        lower_labels( EXPORTING relation = relation->*
+                      CHANGING  members  = members
+                                changed  = changed ).
+      ENDLOOP.
+    ENDWHILE.
+  ENDMETHOD.
+
+
+  METHOD lower_labels.
+    IF    NOT line_exists( members[ object_type = relation-object_type
+                                    object_name = relation-object_name ] )
+       OR NOT line_exists( members[ object_type = relation-target_type
+                                    object_name = relation-target_name ] ).
+      RETURN.
+    ENDIF.
+    DATA(object) = REF #( members[ object_type = relation-object_type
+                                   object_name = relation-object_name ] ).
+    DATA(referrer) = REF #( members[ object_type = relation-target_type
+                                     object_name = relation-target_name ] ).
+    IF object->label = referrer->label.
+      RETURN.
+    ENDIF.
+    DATA(lower) = nmin( val1 = object->label
+                        val2 = referrer->label ).
+    object->label   = lower.
+    referrer->label = lower.
+    changed = abap_true.
+  ENDMETHOD.
+
+
+  METHOD clusters_of.
+    LOOP AT members REFERENCE INTO DATA(member).
+      IF line_exists( result[ label = member->label ] ).
+        DATA(size) = REF #( result[ label = member->label ] ).
+        size->members += 1.
+      ELSE.
+        INSERT VALUE #( label   = member->label
+                        members = 1 ) INTO TABLE result.
+      ENDIF.
+    ENDLOOP.
+    DATA(number) = 0.
+    LOOP AT result REFERENCE INTO size WHERE members > 1.
+      number += 1.
+      size->cluster = number.
+    ENDLOOP.
   ENDMETHOD.
 
 

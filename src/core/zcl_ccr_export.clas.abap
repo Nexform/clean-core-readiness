@@ -103,6 +103,11 @@ CLASS zcl_ccr_export DEFINITION
                 top_objects   TYPE i
       RETURNING VALUE(result) TYPE string.
 
+    "! The objects to retire that refer to each other, one row per cluster; empty without one.
+    METHODS html_clusters
+      IMPORTING assessments   TYPE zif_ccr_assessor=>assessments
+      RETURNING VALUE(result) TYPE string.
+
     METHODS html_style
       RETURNING VALUE(result) TYPE string.
 
@@ -204,7 +209,8 @@ CLASS zcl_ccr_export IMPLEMENTATION.
                                    ( member( key = `proposal`          value = json_text( a-proposal ) ) )
                                    ( member( key = `nextStep`          value = json_text( a-next_step ) ) )
                                    ( member( key = `relatedBy`         value = json_text( a-related_by ) ) )
-                                   ( member( key = `relatedObject`     value = json_text( a-related_object ) ) ) ) ).
+                                   ( member( key = `relatedObject`     value = json_text( a-related_object ) ) )
+                                   ( member( key = `retireCluster`     value = json_number( a-retire_cluster ) ) ) ) ).
   ENDMETHOD.
 
 
@@ -276,6 +282,7 @@ CLASS zcl_ccr_export IMPLEMENTATION.
           && |<h2>Worklist: objects in use with the highest debt (top { top_objects })</h2>|
           && html_worklist( assessments = report-assessments
                             top_objects = top_objects )
+          && html_clusters( report-assessments )
           && |<p class="meta">Created on { iso_date( context-created_on ) } with { tool_name } |
           && |{ html_text( context-tool_version ) }. Debt score: findings weighted B 1, C 3, D 10. |
           && `Potential score: the debt of findings whose SAP object has a successor.</p>`
@@ -347,6 +354,31 @@ CLASS zcl_ccr_export IMPLEMENTATION.
                                             ( |{ assessment-debt_score }| ) ( |{ assessment-potential_score }| )
                                             ( html_text( assessment-usage_state ) )
                                             ( html_text( assessment-next_step ) ) ) ).
+    ENDLOOP.
+    result = result && `</table>`.
+  ENDMETHOD.
+
+
+  METHOD html_clusters.
+    DATA names TYPE string_table.
+
+    LOOP AT assessments REFERENCE INTO DATA(assessment) WHERE retire_cluster > 0.
+      WHILE lines( names ) < assessment->retire_cluster.
+        INSERT `` INTO TABLE names.
+      ENDWHILE.
+      DATA(name) = REF #( names[ assessment->retire_cluster ] ).
+      name->* = COND #( WHEN name->* IS INITIAL
+                        THEN html_text( assessment->object_name )
+                        ELSE |{ name->* }, { html_text( assessment->object_name ) }| ).
+    ENDLOOP.
+    IF names IS INITIAL.
+      RETURN.
+    ENDIF.
+    result = `<h2>Retire together: objects that did not run and refer to each other</h2><table>`
+          && html_row( cells  = VALUE #( ( `Cluster` ) ( `Objects` ) )
+                       header = abap_true ).
+    LOOP AT names REFERENCE INTO name.
+      result = result && html_row( VALUE #( ( |{ sy-tabix }| ) ( name->* ) ) ).
     ENDLOOP.
     result = result && `</table>`.
   ENDMETHOD.

@@ -13,6 +13,10 @@ All notable changes to this project are listed here. The format follows
   finds the names in them.
 - An AMDP class is *used (derived)*, Related by `CDS`, when the table function that its method
   implements is in use.
+- Retire clusters. Objects that did not run and refer to each other get the same number in
+  the new column *Cluster*: they go together or not at all. The list shows the objects that
+  can go alone first, then the clusters; the JSON has `retireCluster` per object and the HTML
+  a section *Retire together*.
 - Code in a local package (`$TMP`, `$...`) is no evidence of use: a referrer there no longer
   keeps an object from *Retire* and no longer makes an object *used (derived)*. The row shows
   it as Related by `LOCAL REFERRER`. An object that is local itself keeps its local referrers.

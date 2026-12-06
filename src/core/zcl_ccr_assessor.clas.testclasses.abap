@@ -1698,3 +1698,125 @@ CLASS ltc_local_referrer IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+
+"! Five classes that did not run. ZCL_A and ZCL_B refer to each other through ZCL_C; ZCL_X
+"! refers to ZCL_Y; ZCL_SINGLE stands alone.
+CLASS ltc_retire_clusters DEFINITION FINAL FOR TESTING
+  RISK LEVEL HARMLESS
+  DURATION SHORT.
+
+  PRIVATE SECTION.
+    DATA cut TYPE REF TO zif_ccr_assessor.
+    DATA object_levels TYPE zif_ccr_classifier=>object_levels.
+    DATA usages TYPE zif_ccr_assessor=>object_usages.
+    DATA relations TYPE zif_ccr_assessor=>object_relations.
+
+    METHODS setup.
+
+    METHODS refer
+      IMPORTING referrer TYPE zif_ccr_level_rules=>object_name
+                object   TYPE zif_ccr_level_rules=>object_name.
+
+    METHODS cluster_of
+      IMPORTING object_name   TYPE zif_ccr_level_rules=>object_name
+      RETURNING VALUE(result) TYPE i.
+
+    METHODS when_chain_then_one_cluster FOR TESTING.
+    METHODS when_second_group_then_next FOR TESTING.
+    METHODS when_alone_then_no_cluster FOR TESTING.
+    METHODS when_referrer_kept_no_cluster FOR TESTING.
+    METHODS when_local_referrer_no_cluster FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltc_retire_clusters IMPLEMENTATION.
+
+  METHOD setup.
+    cut = NEW zcl_ccr_assessor( ).
+    object_levels = VALUE #( ( object_type = 'CLAS' object_name = 'ZCL_A' level = zif_ccr_level_rules=>level-a )
+                             ( object_type = 'CLAS' object_name = 'ZCL_B' level = zif_ccr_level_rules=>level-c )
+                             ( object_type = 'CLAS' object_name = 'ZCL_C' level = zif_ccr_level_rules=>level-a )
+                             ( object_type = 'CLAS' object_name = 'ZCL_SINGLE' level = zif_ccr_level_rules=>level-a )
+                             ( object_type = 'CLAS' object_name = 'ZCL_X' level = zif_ccr_level_rules=>level-a )
+                             ( object_type = 'CLAS' object_name = 'ZCL_Y' level = zif_ccr_level_rules=>level-a ) ).
+    " listed against the order of the names, so that the labels have to travel
+    refer( referrer = 'ZCL_X' object = 'ZCL_Y' ).
+    refer( referrer = 'ZCL_C' object = 'ZCL_B' ).
+    refer( referrer = 'ZCL_A' object = 'ZCL_C' ).
+  ENDMETHOD.
+
+
+  METHOD refer.
+    INSERT VALUE #( object_type = 'CLAS'
+                    object_name = object
+                    relation    = zif_ccr_assessor=>relation-referrer
+                    target_type = 'CLAS'
+                    target_name = referrer ) INTO TABLE relations.
+  ENDMETHOD.
+
+
+  METHOD cluster_of.
+    DATA(assessments) = cut->assess( object_levels = object_levels
+                                     usages        = usages
+                                     relations     = relations ).
+    result = assessments[ object_name = object_name ]-retire_cluster.
+  ENDMETHOD.
+
+
+  METHOD when_chain_then_one_cluster.
+    cl_abap_unit_assert=>assert_equals( act = cluster_of( 'ZCL_A' )
+                                        exp = 1
+                                        msg = `ZCL_A refers to ZCL_C` ).
+    cl_abap_unit_assert=>assert_equals( act = cluster_of( 'ZCL_B' )
+                                        exp = 1
+                                        msg = `ZCL_B is reached through ZCL_C: the same cluster` ).
+    cl_abap_unit_assert=>assert_equals( act = cluster_of( 'ZCL_C' )
+                                        exp = 1
+                                        msg = `The class in the middle` ).
+  ENDMETHOD.
+
+
+  METHOD when_second_group_then_next.
+    cl_abap_unit_assert=>assert_equals( act = cluster_of( 'ZCL_X' )
+                                        exp = 2
+                                        msg = `Clusters are numbered in the order of the objects` ).
+    cl_abap_unit_assert=>assert_equals( act = cluster_of( 'ZCL_Y' )
+                                        exp = 2
+                                        msg = `Both ends of a reference` ).
+  ENDMETHOD.
+
+
+  METHOD when_alone_then_no_cluster.
+    cl_abap_unit_assert=>assert_equals( act = cluster_of( 'ZCL_SINGLE' )
+                                        exp = 0
+                                        msg = `An object that nothing idle refers to can go alone` ).
+  ENDMETHOD.
+
+
+  METHOD when_referrer_kept_no_cluster.
+    " ARRANGE ZCL_X ran: it keeps ZCL_Y, which is then no object to retire
+    usages = VALUE #( ( object_type = 'CLAS' object_name = 'ZCL_X' executions = 4 last_used = '20261201' ) ).
+
+    cl_abap_unit_assert=>assert_equals( act = cluster_of( 'ZCL_Y' )
+                                        exp = 0
+                                        msg = `Only objects to retire form clusters` ).
+    cl_abap_unit_assert=>assert_equals( act = cluster_of( 'ZCL_A' )
+                                        exp = 1
+                                        msg = `The other cluster stays` ).
+  ENDMETHOD.
+
+
+  METHOD when_local_referrer_no_cluster.
+    " ARRANGE a local program refers to ZCL_SINGLE and to ZCL_X
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_SINGLE'
+                    relation = zif_ccr_assessor=>relation-local_referrer
+                    target_type = 'CLAS' target_name = 'ZCL_X' ) INTO TABLE relations.
+
+    cl_abap_unit_assert=>assert_equals( act = cluster_of( 'ZCL_SINGLE' )
+                                        exp = 0
+                                        msg = `A local referrer ties nothing together` ).
+  ENDMETHOD.
+
+ENDCLASS.
