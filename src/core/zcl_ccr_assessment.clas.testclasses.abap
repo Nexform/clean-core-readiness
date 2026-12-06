@@ -160,9 +160,9 @@ CLASS ltc_assessment DEFINITION FINAL FOR TESTING
 
   PRIVATE SECTION.
     CONSTANTS api_usage TYPE zif_ccr_level_rules=>check_name VALUE 'CL_YCM_CC_CHECK_API_USAGE'.
-    CONSTANTS local_data TYPE zif_ccr_usage_reader=>data_set-usage_id VALUE '48DF375A63481EDAB9CD441C782E0445'.
+    CONSTANTS local_data TYPE zif_ccr_usage_reader=>data_set-usage_id VALUE '0000000000000000000000000000B001'.
     CONSTANTS production_data TYPE zif_ccr_usage_reader=>data_set-usage_id
-                              VALUE '0A1B2C3D4E5F1EDAB9CD441C782E0999'.
+                              VALUE '0000000000000000000000000000B002'.
     "! Include of the first method of class ZCL_RAN
     CONSTANTS method_include TYPE zif_ccr_procedures=>include_name VALUE 'ZCL_RAN=======================CM001'.
 
@@ -226,6 +226,16 @@ CLASS ltc_assessment DEFINITION FINAL FOR TESTING
     METHODS when_procedure_ran_elsewhere FOR TESTING.
     METHODS when_two_sets_then_both_named FOR TESTING.
     METHODS when_packages_then_in_export FOR TESTING.
+    METHODS when_export_then_details FOR TESTING.
+    METHODS when_series_then_run_before FOR TESTING.
+    METHODS when_no_series_then_no_run FOR TESTING.
+    METHODS when_first_of_series_no_run FOR TESTING.
+
+    "! Runs of the series WEEKLY on 1, 8 and 15 November for system DEV, one of 9 November for
+    "! another system, one of 10 November of another series, one of 12 November without series
+    METHODS weekly_runs
+      RETURNING VALUE(result) TYPE zif_ccr_atc_reader=>run_list.
+    METHODS when_findings_asked_then_read FOR TESTING.
 
 ENDCLASS.
 
@@ -297,7 +307,7 @@ CLASS ltc_assessment IMPLEMENTATION.
 
 
   METHOD assess.
-    result = cut->assess( VALUE #( result_id = '6B3F0747197D1FD1BAB31227F2D7833D'
+    result = cut->assess( VALUE #( result_id = '0000000000000000000000000000A001'
                                    packages  = VALUE #( ( sign = 'I' option = 'CP' low = 'ZSALES*' ) )
                                    usage_ids = usage_ids ) ).
   ENDMETHOD.
@@ -334,10 +344,10 @@ CLASS ltc_assessment IMPLEMENTATION.
                                         exp = 'ZSALES*'
                                         msg = `Objects of the packages of the scope` ).
     cl_abap_unit_assert=>assert_equals( act = |{ atc_reader->asked_result_id }|
-                                        exp = `6B3F0747197D1FD1BAB31227F2D7833D`
+                                        exp = `0000000000000000000000000000A001`
                                         msg = `Findings of the run of the scope` ).
     cl_abap_unit_assert=>assert_equals( act = |{ usage_reader->asked_usage_id }|
-                                        exp = `48DF375A63481EDAB9CD441C782E0445`
+                                        exp = `0000000000000000000000000000B001`
                                         msg = `Usage of the data set of the scope` ).
     cl_abap_unit_assert=>assert_equals( act = cut->assessed_objects( )
                                         exp = atc_reader->given_objects
@@ -938,24 +948,24 @@ CLASS ltc_assessment IMPLEMENTATION.
 
     " ACT
     DATA(report) = cut->export_data(
-      run        = VALUE #( result_id = '6B3F0747197D1FD1BAB31227F2D7833D' title = 'ISD: Thursday, CW48 2026'
-                            checked_system = 'ISD' )
-      data_sets  = VALUE #( ( description = 'Local data' system_id = 'ISD' date_from = '20200824'
-                              date_to = '20261205' days_available = 1246 ) )
+      run        = VALUE #( result_id = '0000000000000000000000000000A001' title = 'Weekly check, week 48'
+                            checked_system = 'DEV' )
+      data_sets  = VALUE #( ( description = 'Local data' system_id = 'DEV' date_from = '20250101'
+                              date_to = '20261205' days_available = 700 ) )
       created_on = '20261206' ).
 
     " ASSERT
     cl_abap_unit_assert=>assert_equals(
       act = report-context
       exp = VALUE zif_ccr_export=>report_context( tool_version      = zif_ccr_assessment=>tool_version
-                                                  run_title         = `ISD: Thursday, CW48 2026`
-                                                  run_id            = `6B3F0747197D1FD1BAB31227F2D7833D`
-                                                  checked_system    = `ISD`
+                                                  run_title         = `Weekly check, week 48`
+                                                  run_id            = `0000000000000000000000000000A001`
+                                                  checked_system    = `DEV`
                                                   usage_description = `Local data`
-                                                  usage_system      = `ISD`
-                                                  usage_from        = '20200824'
+                                                  usage_system      = `DEV`
+                                                  usage_from        = '20250101'
                                                   usage_to          = '20261205'
-                                                  usage_days        = 1246
+                                                  usage_days        = 700
                                                   created_on        = '20261206' )
       msg = `What the result rests on: run, usage data, version and date` ).
   ENDMETHOD.
@@ -1099,8 +1109,8 @@ CLASS ltc_assessment IMPLEMENTATION.
     " ACT
     DATA(report) = cut->export_data(
       run        = VALUE #( )
-      data_sets  = VALUE #( ( description = 'Local data' system_id = 'ISD' date_from = '20200824'
-                              date_to = '20261205' days_available = 1246 )
+      data_sets  = VALUE #( ( description = 'Local data' system_id = 'DEV' date_from = '20250101'
+                              date_to = '20261205' days_available = 700 )
                             ( description = 'Snapshot PRD' system_id = 'PRD' date_from = '20251201'
                               date_to = '20261206' days_available = 370 )
                             ( description = 'Older snapshot' system_id = 'PRD' date_from = '20190101'
@@ -1112,7 +1122,7 @@ CLASS ltc_assessment IMPLEMENTATION.
                                         exp = `Local data + Snapshot PRD + Older snapshot`
                                         msg = `Every data set by its description` ).
     cl_abap_unit_assert=>assert_equals( act = report-context-usage_system
-                                        exp = `ISD + PRD`
+                                        exp = `DEV + PRD`
                                         msg = `Each system once` ).
     cl_abap_unit_assert=>assert_equals( act = report-context-usage_from
                                         exp = '20190101'
@@ -1121,7 +1131,7 @@ CLASS ltc_assessment IMPLEMENTATION.
                                         exp = '20261206'
                                         msg = `To the latest day` ).
     cl_abap_unit_assert=>assert_equals( act = report-context-usage_days
-                                        exp = 1246
+                                        exp = 700
                                         msg = `Days of the longest data set: periods can overlap` ).
   ENDMETHOD.
 
@@ -1146,6 +1156,102 @@ CLASS ltc_assessment IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( act = report-packages
                                         exp = packages
                                         msg = `The export carries the packages` ).
+  ENDMETHOD.
+
+
+  METHOD when_export_then_details.
+    " ARRANGE the finding of ZCL_RAN lies in a method that never ran
+    given_finding_in_idle_method( ).
+    atc_reader->given_objects[ object_name = 'ZCL_RAN' ]-author = 'DEV_ANNA'.
+    assess( ).
+
+    " ACT
+    DATA(report) = cut->export_data( run        = VALUE #( )
+                                     data_sets  = VALUE #( )
+                                     created_on = '20261206' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals(
+      act = report-details[ object_name = 'ZCL_RAN' ]
+      exp = VALUE zif_ccr_export=>object_detail( object_type     = 'CLAS'
+                                                 object_name     = 'ZCL_RAN'
+                                                 package         = 'ZSALES'
+                                                 author          = 'DEV_ANNA'
+                                                 idle_procedures = VALUE #( ( `ZCL_RAN=>OLD_WAY` ) ) )
+      msg = `Package, author and the procedure that never ran; no findings unless asked for` ).
+    cl_abap_unit_assert=>assert_initial( act = atc_reader->detail_requests
+                                         msg = `The findings are not read` ).
+  ENDMETHOD.
+
+
+  METHOD when_findings_asked_then_read.
+    " ARRANGE ZCL_RAN has a clean core finding and one of another check
+    given_two_classes( ).
+    atc_reader->given_details = VALUE #(
+      ( object_name = 'ZCL_RAN'
+        detail      = VALUE #( check_name = api_usage code = 'INTRNL' kind = 'W' sub_object = `ZCL_RAN====CM001`
+                               line = 7 message = `Usage of table BSEG` ref_object_type = `TABL`
+                               ref_object_name = `BSEG` successor = `I_JOURNALENTRY` ) )
+      ( object_name = 'ZCL_RAN'
+        detail      = VALUE #( check_name = 'CL_CI_TEST_SELECT' code = '0001' kind = 'W' ) ) ).
+    assess( ).
+
+    " ACT
+    DATA(report) = cut->export_data( run           = VALUE #( )
+                                     data_sets     = VALUE #( )
+                                     created_on    = '20261206'
+                                     with_findings = abap_true ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals(
+      act = report-details[ object_name = 'ZCL_RAN' ]-findings
+      exp = VALUE zif_ccr_export=>findings( ( check_name = api_usage code = 'INTRNL' level = 'C'
+                                              include = `ZCL_RAN====CM001` line = 7
+                                              message = `Usage of table BSEG` sap_object_type = `TABL`
+                                              sap_object_name = `BSEG` successor = `I_JOURNALENTRY` ) )
+      msg = `The findings that stand for a level, with where they are and what they use` ).
+  ENDMETHOD.
+
+
+  METHOD weekly_runs.
+    result = VALUE #(
+      ( title = 'Week 46' run_series = 'WEEKLY' scheduled_on = '20261115060000' checked_system = 'DEV' )
+      ( title = 'Week 44' run_series = 'WEEKLY' scheduled_on = '20261101060000' checked_system = 'DEV' )
+      ( title = 'Week 45' run_series = 'WEEKLY' scheduled_on = '20261108060000' checked_system = 'DEV' )
+      ( title = 'Other system' run_series = 'WEEKLY' scheduled_on = '20261109060000' checked_system = 'QAS' )
+      ( title = 'Other series' run_series = 'NIGHTLY' scheduled_on = '20261110060000' checked_system = 'DEV' )
+      ( title = 'By hand' scheduled_on = '20261112060000' checked_system = 'DEV' ) ).
+  ENDMETHOD.
+
+
+  METHOD when_series_then_run_before.
+    " ACT the run of 15 November
+    DATA(runs) = weekly_runs( ).
+    DATA(earlier) = cut->earlier_run( run  = runs[ title = 'Week 46' ]
+                                      runs = runs ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = earlier-title
+                                        exp = 'Week 45'
+                                        msg = `The newest earlier run of the same series and system` ).
+  ENDMETHOD.
+
+
+  METHOD when_no_series_then_no_run.
+    DATA(runs) = weekly_runs( ).
+
+    cl_abap_unit_assert=>assert_initial( act = cut->earlier_run( run  = runs[ title = 'By hand' ]
+                                                                 runs = runs )
+                                         msg = `A run without run series has no run to compare with` ).
+  ENDMETHOD.
+
+
+  METHOD when_first_of_series_no_run.
+    DATA(runs) = weekly_runs( ).
+
+    cl_abap_unit_assert=>assert_initial( act = cut->earlier_run( run  = runs[ title = 'Week 44' ]
+                                                                 runs = runs )
+                                         msg = `The first run of a series has none before it` ).
   ENDMETHOD.
 
 ENDCLASS.

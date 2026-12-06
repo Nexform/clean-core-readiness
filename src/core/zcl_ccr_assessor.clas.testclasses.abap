@@ -1039,21 +1039,21 @@ CLASS ltc_derived_usage IMPLEMENTATION.
   METHOD when_v4_call_then_binding.
     " ARRANGE two repositories of one OData V4 binding with a namespace
     DATA(calls) = VALUE zif_ccr_assessor=>service_calls(
-      ( root_type  = '4' root_name = '/SAP/OPU/ODATA4/HEC1/UI_WORKLIST_O4/SRVD'
+      ( root_type  = '4' root_name = '/SAP/OPU/ODATA4/ACME/UI_ORDERS_O4/SRVD'
         executions = 10  last_used = '20261120' )
-      ( root_type  = '4' root_name = '/SAP/OPU/ODATA4/HEC1/UI_WORKLIST_O4/SRVD_F4'
+      ( root_type  = '4' root_name = '/SAP/OPU/ODATA4/ACME/UI_ORDERS_O4/SRVD_F4'
         executions = 2   last_used = '20261125' ) ).
 
     " ACT
     DATA(usages) = cut->service_usages(
-      services = VALUE #( ( object_type = 'SRVB' object_name = '/HEC1/UI_WORKLIST_O4' ) )
+      services = VALUE #( ( object_type = 'SRVB' object_name = '/ACME/UI_ORDERS_O4' ) )
       calls    = calls ).
 
     " ASSERT
-    cl_abap_unit_assert=>assert_equals( act = usages[ object_name = '/HEC1/UI_WORKLIST_O4' ]-executions
+    cl_abap_unit_assert=>assert_equals( act = usages[ object_name = '/ACME/UI_ORDERS_O4' ]-executions
                                         exp = 12
                                         msg = `The calls of all repositories` ).
-    cl_abap_unit_assert=>assert_equals( act = usages[ object_name = '/HEC1/UI_WORKLIST_O4' ]-last_used
+    cl_abap_unit_assert=>assert_equals( act = usages[ object_name = '/ACME/UI_ORDERS_O4' ]-last_used
                                         exp = '20261125'
                                         msg = `The last call` ).
   ENDMETHOD.

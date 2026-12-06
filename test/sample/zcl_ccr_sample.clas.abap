@@ -17,6 +17,9 @@ CLASS zcl_ccr_sample DEFINITION
     METHODS html
       RETURNING VALUE(result) TYPE string.
 
+    METHODS text
+      RETURNING VALUE(result) TYPE string.
+
   PRIVATE SECTION.
     CONSTANTS api_usage TYPE zif_ccr_level_rules=>check_name VALUE 'CL_YCM_CC_CHECK_API_USAGE'.
     CONSTANTS legacy_include TYPE zif_ccr_procedures=>include_name VALUE 'ZCL_SALES_LEGACY_API==========CM001'.
@@ -48,6 +51,11 @@ CLASS zcl_ccr_sample IMPLEMENTATION.
   ENDMETHOD.
 
 
+  METHOD text.
+    result = NEW zcl_ccr_export( )->zif_ccr_export~to_text( report( ) ).
+  ENDMETHOD.
+
+
   METHOD report.
     DATA(flow) = CAST zif_ccr_assessment( NEW zcl_ccr_assessment( atc_reader   = me
                                                                   usage_reader = me ) ).
@@ -55,11 +63,12 @@ CLASS zcl_ccr_sample IMPLEMENTATION.
                            packages  = VALUE #( ( sign = 'I' option = 'CP' low = 'ZSALES*' ) )
                            usage_ids = VALUE #( ( production ) ) ) ).
     result = flow->export_data(
-      run        = VALUE #( result_id = '5A4D504C450000000000000000000001' title = 'Sample run (synthetic data)'
+      run           = VALUE #( result_id = '5A4D504C450000000000000000000001' title = 'Sample run (synthetic data)'
                             checked_system = 'DEV' )
-      data_sets  = VALUE #( ( description = 'Production, snapshot' system_id = 'PRD' date_from = '20251201'
+      data_sets     = VALUE #( ( description = 'Production, snapshot' system_id = 'PRD' date_from = '20251201'
                               date_to = '20261130' days_available = 365 ) )
-      created_on = '20261206' ).
+      created_on    = '20261206'
+      with_findings = abap_true ).
   ENDMETHOD.
 
 
@@ -177,7 +186,20 @@ CLASS zcl_ccr_sample IMPLEMENTATION.
   ENDMETHOD.
 
 
-  METHOD zif_ccr_atc_reader~finding_details ##NEEDED.
+  METHOD zif_ccr_atc_reader~finding_details.
+    CASE object_name.
+      WHEN 'ZCL_SALES_ORDER'.
+        result = VALUE #( check_name = api_usage code = 'INTRNL_SUC' kind = 'W'
+                          sub_object = `ZCL_SALES_ORDER===============CM003`
+                          ( line = 14 message = `Usage of table VBAK` ref_object_type = `TABL`
+                            ref_object_name = `VBAK` successor = `I_SALESDOCUMENT` )
+                          ( line = 31 message = `Usage of table VBAP` ref_object_type = `TABL`
+                            ref_object_name = `VBAP` successor = `I_SALESDOCUMENTITEM` ) ).
+      WHEN 'ZCL_SALES_LEGACY_API'.
+        result = VALUE #( ( check_name = api_usage code = 'INTRNL' kind = 'W' sub_object = |{ legacy_include }|
+                            line = 2 message = `Usage of function module WS_DOWNLOAD`
+                            ref_object_type = `FUNC` ref_object_name = `WS_DOWNLOAD` ) ).
+    ENDCASE.
   ENDMETHOD.
 
 

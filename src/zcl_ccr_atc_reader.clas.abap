@@ -110,7 +110,7 @@ CLASS zcl_ccr_atc_reader DEFINITION
     "! Relation type of a superclass in SEOMETAREL (probe 1.6; 1 is an interface)
     CONSTANTS inheritance TYPE seometarel-reltype VALUE '2'.
     CONSTANTS implementation TYPE seometarel-reltype VALUE '1'.
-    "! Interface of every AMDP class (probe 1.8: 11 classes of the test package, none in SUSG)
+    "! Interface of every AMDP class (probe 1.8: none of them has usage data)
     CONSTANTS amdp_marker TYPE seometarel-refclsname VALUE 'IF_AMDP_MARKER_HDB'.
     CONSTANTS interface_type TYPE zif_ccr_level_rules=>object_type VALUE 'INTF'.
     CONSTANTS behavior_type TYPE zif_ccr_level_rules=>object_type VALUE 'BDEF'.
@@ -119,8 +119,7 @@ CLASS zcl_ccr_atc_reader DEFINITION
     CONSTANTS table_type TYPE zif_ccr_level_rules=>object_type VALUE 'TABL'.
     CONSTANTS enhancement_type TYPE zif_ccr_level_rules=>object_type VALUE 'ENHO'.
     CONSTANTS view_type TYPE zif_ccr_level_rules=>object_type VALUE 'DDLS'.
-    "! Active version of a DDL source in DDDDLSRC (probe 1.9: 357 of 367 CDS objects of the
-    "! test package have one)
+    "! Active version of a DDL source in DDDDLSRC (probe 1.9: not every CDS object has one)
     CONSTANTS active_source TYPE ddddlsrc-as4local VALUE 'A'.
     CONSTANTS service_binding_type TYPE zif_ccr_level_rules=>object_type VALUE 'SRVB'.
     "! ENHOBJ: the class of a BAdI implementation is an element of type CLAS used as USEO
@@ -262,8 +261,8 @@ CLASS zcl_ccr_atc_reader DEFINITION
       RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
 
     "! Turns the relations whose referring object lies in a local package into LOCAL REFERRER
-    "! relations. The package tells local code apart, names do not (probe 1.9: 27 referrers
-    "! in $TMP, with names like ZTEST*, YTEST*, ZTC_* and others).
+    "! relations. The package tells local code apart, names do not (probe 1.9: local test
+    "! programs follow no naming rule).
     METHODS mark_local_referrers
       CHANGING relations TYPE zif_ccr_assessor=>object_relations.
 
@@ -431,7 +430,6 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
       RETURN.
     ENDIF.
     " TVDIR names the function group of the maintenance dialog of a table or view in AREA
-    " (SE16 on the test system: the seven function groups without any reference of probe 1.8)
     SELECT FROM @objects AS checked INNER JOIN tvdir AS maintenance_view
         ON maintenance_view~area = checked~object_name
       FIELDS checked~object_type, checked~object_name, maintenance_view~tabname

@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.21 ()               \   #*
+*#      |       __)    /        Version: 1.23 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -145,6 +145,18 @@
 *& Change Request :                                                    *
 *&--------------------------------------------------------------------&*
 *& Description    : Output "By package"; column Author in the list     *
+*& Author         : George Drakos                                      *
+*& Date           : 07/12/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
+*& Description    : JSON file with the findings of each object         *
+*&                  (schema version 2)                                 *
+*& Author         : George Drakos                                      *
+*& Date           : 07/12/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
+*& Description    : Without a previous run on the screen: comparison   *
+*&                  with the run before this one in its run series     *
 *& Author         : George Drakos                                      *
 *& Date           : 07/12/2026                                         *
 *& Change Request :                                                    *
@@ -632,10 +644,12 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
     METHODS chosen_previous_run
       RETURNING VALUE(result) TYPE zif_ccr_atc_reader=>run.
 
-    "! The changes since the previous run on the screen; initial without one, when it is not a
-    "! complete run of the check variant that checked this system, or when it has no clean core
-    "! finding for the objects (it checked other packages).
+    "! The changes since the previous run on the screen, or without one since the run before
+    "! this one in its run series; initial when there is none, when the run on the screen is
+    "! not a complete run of the check variant that checked this system, or when the previous
+    "! run has no clean core finding for the objects (it checked other packages).
     METHODS comparison_of
+      IMPORTING atc_run       TYPE zif_ccr_atc_reader=>run
       RETURNING VALUE(result) TYPE lcl_alv=>comparison.
 
     "! Shows the result in the output chosen on the screen.
@@ -1619,9 +1633,10 @@ CLASS lcl_application IMPLEMENTATION.
                                          run      = atc_run ).
       WHEN output-json.
         lcl_download=>save( content   = NEW zcl_ccr_export( )->zif_ccr_export~to_json(
-                                          flow->export_data( run        = atc_run
-                                                             data_sets  = data_sets
-                                                             created_on = sy-datum ) )
+                                          flow->export_data( run           = atc_run
+                                                             data_sets     = data_sets
+                                                             created_on    = sy-datum
+                                                             with_findings = abap_true ) )
                             file_name = |clean-core-{ atc_run-result_id }.json| ).
       WHEN output-html.
         lcl_download=>save( content   = NEW zcl_ccr_export( )->zif_ccr_export~to_html(
@@ -1638,7 +1653,7 @@ CLASS lcl_application IMPLEMENTATION.
                                  flow        = flow
                                  objects     = flow->assessed_objects( )
                                  changelogs  = atc_reader->changelogs( )
-                                 comparison  = comparison_of( ) ).
+                                 comparison  = comparison_of( atc_run ) ).
     ENDCASE.
   ENDMETHOD.
 
@@ -1657,10 +1672,12 @@ CLASS lcl_application IMPLEMENTATION.
 
 
   METHOD comparison_of.
-    IF selection-previous_id IS INITIAL.
-      RETURN.
-    ENDIF.
-    DATA(previous_run) = chosen_previous_run( ).
+    " no run named: the run before this one in its run series, if it has one
+    DATA(previous_run) = COND zif_ccr_atc_reader=>run(
+      WHEN selection-previous_id IS NOT INITIAL
+      THEN chosen_previous_run( )
+      ELSE flow->earlier_run( run  = atc_run
+                              runs = atc_reader->runs( selection-check_variant ) ) ).
     IF previous_run IS INITIAL.
       RETURN.
     ENDIF.
@@ -1669,7 +1686,10 @@ CLASS lcl_application IMPLEMENTATION.
     DATA(changes) = flow->changes_since( previous_reader->findings( previous_run-result_id ) ).
     " a run without any clean core finding for these objects most likely checked other packages
     IF changes IS INITIAL.
-      MESSAGE TEXT-e13 TYPE 'S' DISPLAY LIKE 'W'.
+      " said only when the user named the run
+      IF selection-previous_id IS NOT INITIAL.
+        MESSAGE TEXT-e13 TYPE 'S' DISPLAY LIKE 'W'.
+      ENDIF.
       RETURN.
     ENDIF.
     result = VALUE #( run     = previous_run

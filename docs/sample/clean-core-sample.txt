@@ -1,0 +1,39 @@
+Clean core readiness: ATC run Sample run (synthetic data), checked system DEV
+Usage data Production, snapshot (PRD), 2025-12-01 to 2026-11-30
+18 objects, clean core share 50.0 %
+
+Objects in use with the highest debt (top 6):
+
+CLAS ZCL_SALES_PRICING (package ZSALES, author DEV_ANNA)
+  Level D: findings B 0, C 1, D 1; with a successor 0; in procedures that never ran 0; debt 13, potential 0
+  Usage USED: 12044 executions, last used 2026-11-30
+  Next step: REMEDIATE
+
+CLAS ZCL_SALES_ORDER (package ZSALES, author DEV_ANNA)
+  Level C: findings B 1, C 2, D 0; with a successor 2; in procedures that never ran 0; debt 7, potential 6
+  Usage USED: 45810 executions, last used 2026-11-30
+  Next step: USE SUCCESSOR
+  - Level C, ZCL_SALES_ORDER===============CM003 line 14: uses TABL VBAK, successor I_SALESDOCUMENT
+  - Level C, ZCL_SALES_ORDER===============CM003 line 31: uses TABL VBAP, successor I_SALESDOCUMENTITEM
+
+CLAS ZCL_SALES_LEGACY_API (package ZSALES_LEGACY, author DEV_BEN)
+  Level C: findings B 0, C 1, D 0; with a successor 0; in procedures that never ran 1; debt 3, potential 0
+  Usage USED: 96 executions, last used 2026-11-17
+  Next step: DELETE PROCEDURE
+  - Level C, ZCL_SALES_LEGACY_API==========CM001 line 2: uses FUNC WS_DOWNLOAD
+  Never ran: ZCL_SALES_LEGACY_API=>EXPORT_TO_FILE
+
+CLAS ZCL_SALES_TOTALS_AMDP (package ZSALES, author DEV_ANNA)
+  Level C: findings B 0, C 1, D 0; with a successor 0; in procedures that never ran 0; debt 3, potential 0
+  Usage DERIVED: 0 executions, last used 2026-11-30; related by CDS ZTF_SALESTOTALS
+  Next step: REMEDIATE
+
+DDLS ZR_SALESORDER (package ZSALES, author DEV_ANNA)
+  Level C: findings B 0, C 1, D 0; with a successor 1; in procedures that never ran 0; debt 3, potential 3
+  Usage DERIVED: 0 executions, last used 2026-11-30; related by CDS ZI_SALESORDER
+  Next step: USE SUCCESSOR
+
+FUGR ZSALES_RFC (package ZSALES, author DEV_ANNA)
+  Level B: findings B 1, C 0, D 0; with a successor 0; in procedures that never ran 0; debt 1, potential 0
+  Usage USED: 310 executions, last used 2026-10-29
+  Next step: NONE

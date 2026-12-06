@@ -130,7 +130,7 @@ The worklist goes object by object. Many findings, though, come from a few SAP o
 
 ### Progress between two runs
 
-Run ATC again after a round of remediation and enter the earlier run as *Compare with run*. The report classifies both runs over the same objects and counts per object, check and message code: more findings now are new, fewer are fixed. The level before and the change (better, worse, same) show next to the current level. Both runs must be complete runs of the same check variant that checked this system. An ATC result does not list the objects it checked, so a previous run without any clean core finding for the objects in scope is taken as a run of other packages, and the report does not compare.
+Run ATC again after a round of remediation and enter the earlier run as *Compare with run*. The report classifies both runs over the same objects and counts per object, check and message code: more findings now are new, fewer are fixed. The level before and the change (better, worse, same) show next to the current level. Both runs must be complete runs of the same check variant that checked this system. An ATC result does not list the objects it checked, so a previous run without any clean core finding for the objects in scope is taken as a run of other packages, and the report does not compare. When the ATC run belongs to a run series (a scheduled, repeated check), you need not enter anything: the report takes the newest earlier complete run of the same series and system. A run series repeats the same check, so both runs cover the same packages; a run picked by hand may have checked other packages, which the report tells you.
 
 ## Pitfalls
 

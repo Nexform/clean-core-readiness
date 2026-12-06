@@ -47,6 +47,8 @@ CLASS zcl_ccr_assessment DEFINITION
     DATA run_findings TYPE zif_ccr_level_rules=>findings.
     "! The result of the assessment
     DATA assessments TYPE zif_ccr_assessor=>assessments.
+    "! The procedures with clean core findings that never ran, per object in use
+    DATA idle_objects TYPE zif_ccr_export=>object_details.
     "! Sources read so far, one per include
     DATA sources TYPE HASHED TABLE OF include_source WITH UNIQUE KEY include.
 
@@ -113,6 +115,21 @@ CLASS zcl_ccr_assessment DEFINITION
     "! For the objects that ran: their clean core findings in procedures that never ran.
     METHODS never_ran_counts
       RETURNING VALUE(result) TYPE zif_ccr_assessor=>finding_counts.
+
+    "! The procedures among the places that never ran, each once, as CLASS=>METHOD or by name.
+    METHODS idle_procedures_of
+      IMPORTING places        TYPE zif_ccr_assessment=>places
+      RETURNING VALUE(result) TYPE string_table.
+
+    "! Package, author, idle procedures and - when asked for - the findings of every object.
+    METHODS details_of
+      IMPORTING with_findings TYPE abap_bool
+      RETURNING VALUE(result) TYPE zif_ccr_export=>object_details.
+
+    "! The clean core findings of an object with the SAP object each one uses.
+    METHODS findings_of
+      IMPORTING assessment    TYPE zif_ccr_assessor=>assessment
+      RETURNING VALUE(result) TYPE zif_ccr_export=>findings.
 
     "! Include and line of the findings of one object that stand for a level.
     METHODS clean_core_places
@@ -212,6 +229,22 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
   ENDMETHOD.
 
 
+  METHOD zif_ccr_assessment~earlier_run.
+    IF run-run_series IS INITIAL.
+      RETURN.
+    ENDIF.
+    LOOP AT runs REFERENCE INTO DATA(candidate)
+         WHERE     run_series      = run-run_series
+               AND checked_system  = run-checked_system
+               AND object_provider = run-object_provider
+               AND scheduled_on    < run-scheduled_on.
+      IF candidate->scheduled_on > result-scheduled_on.
+        result = candidate->*.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+
   METHOD zif_ccr_assessment~changes_since.
     DATA(classifier) = CAST zif_ccr_classifier( NEW zcl_ccr_classifier( level_rules ) ).
     DATA(previous_levels) = classifier->classify( findings = previous_findings
@@ -280,12 +313,68 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
                       summary     = summary
                       share       = assessor->clean_core_share( summary )
                       packages    = zif_ccr_assessment~packages_summary( )
-                      assessments = assessments ).
+                      assessments = assessments
+                      details     = details_of( with_findings ) ).
     result-context-tool_version   = zif_ccr_assessment=>tool_version.
     result-context-run_title      = run-title.
     result-context-run_id         = |{ run-result_id }|.
     result-context-checked_system = run-checked_system.
     result-context-created_on     = created_on.
+  ENDMETHOD.
+
+
+  METHOD idle_procedures_of.
+    LOOP AT places REFERENCE INTO DATA(place) WHERE ran = zif_ccr_procedures=>ran_state-no.
+      DATA(procedure) = COND string( WHEN place->procedure_class IS NOT INITIAL
+                                     THEN |{ place->procedure_class }=>{ place->procedure_name }|
+                                     ELSE |{ place->procedure_name }| ).
+      IF NOT line_exists( result[ table_line = procedure ] ).
+        INSERT procedure INTO TABLE result.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD details_of.
+    LOOP AT assessments REFERENCE INTO DATA(assessment).
+      DATA(object) = VALUE zif_ccr_classifier=>object_key(
+        scope_objects[ object_type = assessment->object_type
+                       object_name = assessment->object_name ] OPTIONAL ).
+      INSERT VALUE #( object_type     = assessment->object_type
+                      object_name     = assessment->object_name
+                      package         = object-package
+                      author          = object-author
+                      idle_procedures = VALUE #( idle_objects[ object_type = assessment->object_type
+                                                               object_name = assessment->object_name
+                                                             ]-idle_procedures OPTIONAL )
+                      findings        = COND #( WHEN     with_findings = abap_true
+                                                     AND assessment->level <> zif_ccr_level_rules=>level-a
+                                                THEN findings_of( assessment->* ) ) ) INTO TABLE result.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD findings_of.
+    DATA(details) = atc_reader->finding_details( object_type = assessment-object_type
+                                                 object_name = assessment-object_name ).
+    LOOP AT details REFERENCE INTO DATA(detail).
+      DATA(level) = level_rules->level_of( VALUE #( object_type = assessment-object_type
+                                                    object_name = assessment-object_name
+                                                    check_name  = detail->check_name
+                                                    code        = detail->code
+                                                    kind        = detail->kind ) ).
+      IF level <> zif_ccr_level_rules=>level-none.
+        INSERT VALUE #( check_name      = detail->check_name
+                        code            = detail->code
+                        level           = level
+                        include         = detail->sub_object
+                        line            = detail->line
+                        message         = detail->message
+                        sap_object_type = detail->ref_object_type
+                        sap_object_name = detail->ref_object_name
+                        successor       = detail->successor ) INTO TABLE result.
+      ENDIF.
+    ENDLOOP.
   ENDMETHOD.
 
 
@@ -490,6 +579,7 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
 
   METHOD never_ran_counts.
     DATA(all_places) = atc_reader->finding_places( ).
+    CLEAR idle_objects.
     LOOP AT assessments REFERENCE INTO DATA(assessment)
          WHERE usage_state = zif_ccr_assessor=>usage_state-used
            AND level      <> zif_ccr_level_rules=>level-a.
@@ -507,6 +597,9 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
         INSERT VALUE #( object_type = assessment->object_type
                         object_name = assessment->object_name
                         findings    = never_ran ) INTO TABLE result.
+        INSERT VALUE #( object_type     = assessment->object_type
+                        object_name     = assessment->object_name
+                        idle_procedures = idle_procedures_of( object_places ) ) INTO TABLE idle_objects.
       ENDIF.
     ENDLOOP.
   ENDMETHOD.
