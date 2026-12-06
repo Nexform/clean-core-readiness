@@ -117,6 +117,8 @@ With *Output: Impact by SAP object* the report shows the findings the other way 
 
 With *Output: By package* the report shows one row per package: objects, objects at level A or B and their share, debt and potential score, and how many objects are used, usage unknown and not used. The package with the highest debt comes first. Use it for a scope of thousands of objects, where the worklist is too long to read. The worklist itself has the columns *Package* and *Author* (the user who created the object, `TADIR-AUTHOR`).
 
+Without SAP GUI, or for an AI agent that can run a class: save a variant `CONSOLE` of the report in SE38 once, then run the class `ZCL_CCR_CONSOLE` in ABAP development tools (F9). It prints the summary and the ten objects in use with the highest debt, each with its findings and next step ([sample](docs/sample/clean-core-sample.txt)). The JSON file (schema version 2) carries the same per object: package, author, the findings with the SAP object each one uses and its successor, and the procedures that never ran; [`skills/clean-core-readiness`](skills/clean-core-readiness/SKILL.md) tells an agent how to plan from it and how to work through it object by object.
+
 The popup of an object (double click) lists its clean core findings with the procedure each lies in (method, form or function module, read from the source) and whether that procedure ran in the usage data. A finding of a used object in a procedure that never ran gets the hint "Never ran: delete the procedure, do not remediate": deleting it removes the finding. For objects whose usage is unknown the columns stay empty.
 
 How to run ATC with the clean core variant and how to read the result by hand: [Clean Core Readiness: a short guide](docs/guide.md).

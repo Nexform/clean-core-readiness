@@ -20,12 +20,40 @@ INTERFACE zif_ccr_export PUBLIC.
          END OF report_context.
 
   "! The whole result of one assessment
+  "! A clean core finding of an object, with the SAP object it uses
+  TYPES: BEGIN OF finding,
+           check_name      TYPE zif_ccr_level_rules=>check_name,
+           code            TYPE zif_ccr_level_rules=>message_code,
+           level           TYPE zif_ccr_level_rules=>clean_core_level,
+           include         TYPE string,
+           line            TYPE i,
+           message         TYPE string,
+           sap_object_type TYPE string,
+           sap_object_name TYPE string,
+           successor       TYPE string,
+         END OF finding.
+  TYPES findings TYPE STANDARD TABLE OF finding WITH EMPTY KEY.
+
+  "! What the export says about an object beyond its assessment
+  TYPES: BEGIN OF object_detail,
+           object_type     TYPE zif_ccr_level_rules=>object_type,
+           object_name     TYPE zif_ccr_level_rules=>object_name,
+           package         TYPE zif_ccr_classifier=>package_name,
+           author          TYPE zif_ccr_classifier=>author_name,
+           "! Procedures with clean core findings that never ran, as CLASS=>METHOD or by name
+           idle_procedures TYPE string_table,
+           "! The clean core findings; empty when the export was asked to leave them out
+           findings        TYPE findings,
+         END OF object_detail.
+  TYPES object_details TYPE SORTED TABLE OF object_detail WITH UNIQUE KEY object_type object_name.
+
   TYPES: BEGIN OF report,
            context     TYPE report_context,
            summary     TYPE zif_ccr_assessor=>summary,
            share       TYPE zif_ccr_assessor=>share_percent,
            packages    TYPE zif_ccr_assessor=>package_summaries,
            assessments TYPE zif_ccr_assessor=>assessments,
+           details     TYPE object_details,
          END OF report.
 
   "! The report as JSON, one member per field, names in camel case: {"tool", "version", "run",
@@ -48,6 +76,28 @@ INTERFACE zif_ccr_export PUBLIC.
   METHODS to_html
     IMPORTING report        TYPE report
               top_objects   TYPE i DEFAULT 20
+    RETURNING VALUE(result) TYPE string.
+
+  "! The result as plain text for a console or a chat: the summary in three lines, then the
+  "! brief of each of the objects in use with the highest debt.
+  "!
+  "! @parameter report | Result of the assessment
+  "! @parameter result | Lines separated by line feeds
+  METHODS to_text
+    IMPORTING report        TYPE report
+    RETURNING VALUE(result) TYPE string.
+
+  "! One object as plain text, for a ticket, a developer or an AI agent: what it is, its level
+  "! and findings, whether it is in use, the next step, and where the findings are.
+  "!
+  "! @parameter report      | Result of the assessment
+  "! @parameter object_type | Type of the object
+  "! @parameter object_name | Its name
+  "! @parameter result      | Lines separated by line feeds; empty when the object is not assessed
+  METHODS to_brief
+    IMPORTING report        TYPE report
+              object_type   TYPE zif_ccr_level_rules=>object_type
+              object_name   TYPE zif_ccr_level_rules=>object_name
     RETURNING VALUE(result) TYPE string.
 
 ENDINTERFACE.

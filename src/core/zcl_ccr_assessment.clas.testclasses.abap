@@ -226,6 +226,8 @@ CLASS ltc_assessment DEFINITION FINAL FOR TESTING
     METHODS when_procedure_ran_elsewhere FOR TESTING.
     METHODS when_two_sets_then_both_named FOR TESTING.
     METHODS when_packages_then_in_export FOR TESTING.
+    METHODS when_export_then_details FOR TESTING.
+    METHODS when_findings_asked_then_read FOR TESTING.
 
 ENDCLASS.
 
@@ -1146,6 +1148,60 @@ CLASS ltc_assessment IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( act = report-packages
                                         exp = packages
                                         msg = `The export carries the packages` ).
+  ENDMETHOD.
+
+
+  METHOD when_export_then_details.
+    " ARRANGE the finding of ZCL_RAN lies in a method that never ran
+    given_finding_in_idle_method( ).
+    atc_reader->given_objects[ object_name = 'ZCL_RAN' ]-author = 'DEV_ANNA'.
+    assess( ).
+
+    " ACT
+    DATA(report) = cut->export_data( run        = VALUE #( )
+                                     data_sets  = VALUE #( )
+                                     created_on = '20261206' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals(
+      act = report-details[ object_name = 'ZCL_RAN' ]
+      exp = VALUE zif_ccr_export=>object_detail( object_type     = 'CLAS'
+                                                 object_name     = 'ZCL_RAN'
+                                                 package         = 'ZSALES'
+                                                 author          = 'DEV_ANNA'
+                                                 idle_procedures = VALUE #( ( `ZCL_RAN=>OLD_WAY` ) ) )
+      msg = `Package, author and the procedure that never ran; no findings unless asked for` ).
+    cl_abap_unit_assert=>assert_initial( act = atc_reader->detail_requests
+                                         msg = `The findings are not read` ).
+  ENDMETHOD.
+
+
+  METHOD when_findings_asked_then_read.
+    " ARRANGE ZCL_RAN has a clean core finding and one of another check
+    given_two_classes( ).
+    atc_reader->given_details = VALUE #(
+      ( object_name = 'ZCL_RAN'
+        detail      = VALUE #( check_name = api_usage code = 'INTRNL' kind = 'W' sub_object = `ZCL_RAN====CM001`
+                               line = 7 message = `Usage of table BSEG` ref_object_type = `TABL`
+                               ref_object_name = `BSEG` successor = `I_JOURNALENTRY` ) )
+      ( object_name = 'ZCL_RAN'
+        detail      = VALUE #( check_name = 'CL_CI_TEST_SELECT' code = '0001' kind = 'W' ) ) ).
+    assess( ).
+
+    " ACT
+    DATA(report) = cut->export_data( run           = VALUE #( )
+                                     data_sets     = VALUE #( )
+                                     created_on    = '20261206'
+                                     with_findings = abap_true ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals(
+      act = report-details[ object_name = 'ZCL_RAN' ]-findings
+      exp = VALUE zif_ccr_export=>findings( ( check_name = api_usage code = 'INTRNL' level = 'C'
+                                              include = `ZCL_RAN====CM001` line = 7
+                                              message = `Usage of table BSEG` sap_object_type = `TABL`
+                                              sap_object_name = `BSEG` successor = `I_JOURNALENTRY` ) )
+      msg = `The findings that stand for a level, with where they are and what they use` ).
   ENDMETHOD.
 
 ENDCLASS.

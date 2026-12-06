@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.21 ()               \   #*
+*#      |       __)    /        Version: 1.22 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -145,6 +145,12 @@
 *& Change Request :                                                    *
 *&--------------------------------------------------------------------&*
 *& Description    : Output "By package"; column Author in the list     *
+*& Author         : George Drakos                                      *
+*& Date           : 07/12/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
+*& Description    : JSON file with the findings of each object         *
+*&                  (schema version 2)                                 *
 *& Author         : George Drakos                                      *
 *& Date           : 07/12/2026                                         *
 *& Change Request :                                                    *
@@ -1619,9 +1625,10 @@ CLASS lcl_application IMPLEMENTATION.
                                          run      = atc_run ).
       WHEN output-json.
         lcl_download=>save( content   = NEW zcl_ccr_export( )->zif_ccr_export~to_json(
-                                          flow->export_data( run        = atc_run
-                                                             data_sets  = data_sets
-                                                             created_on = sy-datum ) )
+                                          flow->export_data( run           = atc_run
+                                                             data_sets     = data_sets
+                                                             created_on    = sy-datum
+                                                             with_findings = abap_true ) )
                             file_name = |clean-core-{ atc_run-result_id }.json| ).
       WHEN output-html.
         lcl_download=>save( content   = NEW zcl_ccr_export( )->zif_ccr_export~to_html(

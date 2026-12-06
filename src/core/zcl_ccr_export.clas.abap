@@ -24,6 +24,11 @@ CLASS zcl_ccr_export DEFINITION
     CONSTANTS top_packages TYPE i VALUE 10.
 
     CONSTANTS tool_name TYPE string VALUE `clean-core-readiness`.
+    "! Version of the JSON members: 2 adds schemaVersion, packages, and per object package,
+    "! author, idleProcedures and findings
+    CONSTANTS schema_version TYPE i VALUE 2.
+    "! Number of objects in the plain text
+    CONSTANTS text_objects TYPE i VALUE 10.
 
     "! "key":value - VALUE is JSON already
     METHODS member
@@ -76,6 +81,22 @@ CLASS zcl_ccr_export DEFINITION
 
     METHODS object_json
       IMPORTING assessment    TYPE zif_ccr_assessor=>assessment
+                detail        TYPE zif_ccr_export=>object_detail
+      RETURNING VALUE(result) TYPE string.
+
+    METHODS finding_json
+      IMPORTING finding       TYPE zif_ccr_export=>finding
+      RETURNING VALUE(result) TYPE string.
+
+    "! One object as plain text.
+    METHODS brief_of
+      IMPORTING assessment    TYPE zif_ccr_assessor=>assessment
+                detail        TYPE zif_ccr_export=>object_detail
+      RETURNING VALUE(result) TYPE string.
+
+    "! The findings of an object as lines of the brief, and its procedures that never ran.
+    METHODS brief_findings
+      IMPORTING detail        TYPE zif_ccr_export=>object_detail
       RETURNING VALUE(result) TYPE string.
 
     "! Text with &, <, > and " escaped for HTML
@@ -139,7 +160,9 @@ ENDCLASS.
 CLASS zcl_ccr_export IMPLEMENTATION.
 
   METHOD zif_ccr_export~to_json.
-    result = json_object( VALUE #( ( member( key   = `tool`
+    result = json_object( VALUE #( ( member( key   = `schemaVersion`
+                                             value = json_number( schema_version ) ) )
+                                   ( member( key   = `tool`
                                              value = json_text( tool_name ) ) )
                                    ( member( key   = `version`
                                              value = json_text( report-context-tool_version ) ) )
@@ -155,8 +178,14 @@ CLASS zcl_ccr_export IMPLEMENTATION.
                                              value = json_array( VALUE #( FOR package IN report-packages
                                                                           ( package_json( package ) ) ) ) ) )
                                    ( member( key   = `objects`
-                                             value = json_array( VALUE #( FOR assessment IN report-assessments
-                                                                          ( object_json( assessment ) ) ) ) ) ) ) ).
+                                             value = json_array( VALUE #(
+                                               FOR assessment IN report-assessments
+                                               ( object_json(
+                                                   assessment = assessment
+                                                   detail     = VALUE #( report-details[
+                                                                  object_type = assessment-object_type
+                                                                  object_name = assessment-object_name ]
+                                                                  OPTIONAL ) ) ) ) ) ) ) ) ).
   ENDMETHOD.
 
 
@@ -225,7 +254,92 @@ CLASS zcl_ccr_export IMPLEMENTATION.
                                    ( member( key = `nextStep`          value = json_text( a-next_step ) ) )
                                    ( member( key = `relatedBy`         value = json_text( a-related_by ) ) )
                                    ( member( key = `relatedObject`     value = json_text( a-related_object ) ) )
-                                   ( member( key = `retireCluster`     value = json_number( a-retire_cluster ) ) ) ) ).
+                                   ( member( key = `retireCluster`     value = json_number( a-retire_cluster ) ) )
+                                   ( member( key = `package`           value = json_text( detail-package ) ) )
+                                   ( member( key = `author`            value = json_text( detail-author ) ) )
+                                   ( member( key   = `idleProcedures`
+                                             value = json_array( VALUE #( FOR procedure IN detail-idle_procedures
+                                                                          ( json_text( procedure ) ) ) ) ) )
+                                   ( member( key   = `findings`
+                                             value = json_array( VALUE #( FOR finding IN detail-findings
+                                                                          ( finding_json( finding ) ) ) ) ) ) ) ).
+  ENDMETHOD.
+
+
+  METHOD finding_json.
+    result = json_object( VALUE #( ( member( key = `check`         value = json_text( finding-check_name ) ) )
+                                   ( member( key = `code`          value = json_text( finding-code ) ) )
+                                   ( member( key = `level`         value = json_text( finding-level ) ) )
+                                   ( member( key = `include`       value = json_text( finding-include ) ) )
+                                   ( member( key = `line`          value = json_number( finding-line ) ) )
+                                   ( member( key = `message`       value = json_text( finding-message ) ) )
+                                   ( member( key = `sapObjectType` value = json_text( finding-sap_object_type ) ) )
+                                   ( member( key = `sapObject`     value = json_text( finding-sap_object_name ) ) )
+                                   ( member( key = `successor`     value = json_text( finding-successor ) ) ) ) ).
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_export~to_text.
+    DATA(context) = report-context.
+    result = |Clean core readiness: ATC run { context-run_title }, checked system { context-checked_system }\n|
+          && |Usage data { context-usage_description } ({ context-usage_system }), |
+          && |{ iso_date( context-usage_from ) } to { iso_date( context-usage_to ) }\n|
+          && |{ lines( report-assessments ) } objects, clean core share { report-share } %\n|.
+    DATA(worklist) = worklist_of( assessments = report-assessments
+                                  top_objects = text_objects ).
+    result = result && |\nObjects in use with the highest debt (top { lines( worklist ) }):\n|.
+    LOOP AT worklist REFERENCE INTO DATA(assessment).
+      DATA(detail) = VALUE zif_ccr_export=>object_detail( report-details[
+                                                            object_type = assessment->object_type
+                                                            object_name = assessment->object_name ] OPTIONAL ).
+      DATA(brief) = brief_of( assessment = assessment->*
+                              detail     = detail ).
+      result = |{ result }\n{ brief }|.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_export~to_brief.
+    IF NOT line_exists( report-assessments[ object_type = object_type
+                                            object_name = object_name ] ).
+      RETURN.
+    ENDIF.
+    result = brief_of( assessment = report-assessments[ object_type = object_type
+                                                        object_name = object_name ]
+                       detail     = VALUE #( report-details[ object_type = object_type
+                                                             object_name = object_name ] OPTIONAL ) ).
+  ENDMETHOD.
+
+
+  METHOD brief_of.
+    DATA(a) = assessment.
+    result = |{ a-object_type } { a-object_name }|
+          && COND string( WHEN detail-package IS NOT INITIAL
+                          THEN | (package { detail-package }, author { detail-author })| )
+          && |\n  Level { a-level }: findings B { a-findings_b }, C { a-findings_c }, D { a-findings_d }; |
+          && |with a successor { a-findings_successor }; in procedures that never ran { a-findings_never_ran }; |
+          && |debt { a-debt_score }, potential { a-potential_score }\n|
+          && |  Usage { a-usage_state }: { a-executions } executions, last used { iso_date( a-last_used ) }|
+          && COND string( WHEN a-related_by IS NOT INITIAL
+                          THEN |; related by { a-related_by } { a-related_object }| )
+          && |\n  Next step: { a-next_step }\n|
+          && brief_findings( detail ).
+  ENDMETHOD.
+
+
+  METHOD brief_findings.
+    LOOP AT detail-findings REFERENCE INTO DATA(finding).
+      result = result && |  - Level { finding->level }, { finding->include } line { finding->line }: |
+                      && |uses { finding->sap_object_type } { finding->sap_object_name }|
+                      && COND string( WHEN finding->successor IS NOT INITIAL
+                                      THEN |, successor { finding->successor }| )
+                      && |\n|.
+    ENDLOOP.
+    IF detail-idle_procedures IS NOT INITIAL.
+      DATA(procedures) = concat_lines_of( table = detail-idle_procedures
+                                          sep   = `, ` ).
+      result = |{ result }  Never ran: { procedures }\n|.
+    ENDIF.
   ENDMETHOD.
 
 
@@ -393,9 +507,9 @@ CLASS zcl_ccr_export IMPLEMENTATION.
     ENDIF.
     DATA(by_debt) = VALUE package_list( FOR listed IN packages ( listed ) ).
     SORT by_debt BY debt_score DESCENDING objects DESCENDING package.
-    result = |<h2>Packages with the highest debt{ COND #( WHEN lines( packages ) > top_packages
-                                                          THEN | (top { top_packages } of { lines( packages ) })| ) }|
-          && `</h2><table>`
+    DATA(shown) = COND string( WHEN lines( packages ) > top_packages
+                               THEN | (top { top_packages } of { lines( packages ) })| ).
+    result = |<h2>Packages with the highest debt{ shown }</h2><table>|
           && html_row( cells  = VALUE #( ( `Package` ) ( `Objects` ) ( `Clean core share` ) ( `Debt` )
                                          ( `Potential` ) ( `Used` ) ( `Unknown` ) ( `Not used` ) )
                        header = abap_true ).

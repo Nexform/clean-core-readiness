@@ -92,10 +92,13 @@ INTERFACE zif_ccr_assessment PUBLIC.
   "! @parameter data_sets  | The usage data sets: the export names them all, with the period
   "!                         from the earliest to the latest day and the days of the longest
   "! @parameter created_on | Date of the export
+  "! @parameter with_findings | Whether each object comes with its clean core findings: one
+  "!                            more read per object that has findings
   METHODS export_data
     IMPORTING run           TYPE zif_ccr_atc_reader=>run
               data_sets     TYPE zif_ccr_usage_reader=>data_set_list
               created_on    TYPE d
+              with_findings TYPE abap_bool DEFAULT abap_false
     RETURNING VALUE(result) TYPE zif_ccr_export=>report.
 
 ENDINTERFACE.

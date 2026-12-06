@@ -20,6 +20,14 @@ CLASS ltc_export DEFINITION FINAL FOR TESTING
     METHODS when_top_one_then_one_row FOR TESTING.
     METHODS when_worklist_then_debt_order FOR TESTING.
     METHODS when_cluster_then_listed FOR TESTING.
+    METHODS when_details_then_in_json FOR TESTING.
+    METHODS when_brief_then_what_to_do FOR TESTING.
+    METHODS when_brief_stranger_then_empty FOR TESTING.
+    METHODS when_text_then_top_objects FOR TESTING.
+
+    "! The sample report with package, author, a finding and an idle procedure for ZCL_USED
+    METHODS detailed_report
+      RETURNING VALUE(result) TYPE zif_ccr_export=>report.
     METHODS when_packages_then_by_debt FOR TESTING.
     METHODS when_one_package_no_table FOR TESTING.
     METHODS when_no_cluster_no_section FOR TESTING.
@@ -96,6 +104,85 @@ CLASS ltc_export IMPLEMENTATION.
   ENDMETHOD.
 
 
+  METHOD detailed_report.
+    result = sample_report( ).
+    result-details = VALUE #(
+      ( object_type     = 'CLAS'
+        object_name     = 'ZCL_USED'
+        package         = 'ZSALES'
+        author          = 'DEV_ANNA'
+        idle_procedures = VALUE #( ( `ZCL_USED=>OLD_WAY` ) )
+        findings        = VALUE #( ( check_name = 'CL_YCM_CC_CHECK_API_USAGE' code = 'INTRNL_SUC' level = 'C'
+                                     include = `ZCL_USED======================CM001` line = 12
+                                     message = `Usage of table "BSEG"` sap_object_type = `TABL`
+                                     sap_object_name = `BSEG` successor = `I_JOURNALENTRY` ) ) ) ).
+  ENDMETHOD.
+
+
+  METHOD when_details_then_in_json.
+    " ACT
+    DATA(json) = cut->to_json( detailed_report( ) ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_char_cp(
+      act = json
+      exp = `*"name":"ZCL_USED",*"package":"ZSALES","author":"DEV_ANNA","idleProcedures":["ZCL_USED=>OLD_WAY"],` &&
+            `"findings":[{"check":"CL_YCM_CC_CHECK_API_USAGE","code":"INTRNL_SUC","level":"C",` &&
+            `"include":"ZCL_USED======================CM001","line":12,"message":"Usage of table \"BSEG\"",` &&
+            `"sapObjectType":"TABL","sapObject":"BSEG","successor":"I_JOURNALENTRY"}]}*`
+      msg = `Package, author, idle procedures and findings of an object` ).
+    cl_abap_unit_assert=>assert_char_cp(
+      act = json
+      exp = `*"name":"ZCL_IDLE",*"package":"","author":"","idleProcedures":[],"findings":[]}*`
+      msg = `An object without details has the members, empty` ).
+  ENDMETHOD.
+
+
+  METHOD when_brief_then_what_to_do.
+    " ACT
+    DATA(brief) = cut->to_brief( report      = detailed_report( )
+                                 object_type = 'CLAS'
+                                 object_name = 'ZCL_USED' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals(
+      act = brief
+      exp = |CLAS ZCL_USED (package ZSALES, author DEV_ANNA)\n| &&
+            |  Level C: findings B 0, C 2, D 0; with a successor 1; in procedures that never ran 0; | &&
+            |debt 6, potential 3\n| &&
+            |  Usage USED: 4581 executions, last used 2026-11-26\n| &&
+            |  Next step: USE SUCCESSOR\n| &&
+            |  - Level C, ZCL_USED======================CM001 line 12: uses TABL BSEG, successor I_JOURNALENTRY\n| &&
+            |  Never ran: ZCL_USED=>OLD_WAY\n|
+      msg = `What the object is, its level, its usage, the next step and where the findings are` ).
+  ENDMETHOD.
+
+
+  METHOD when_brief_stranger_then_empty.
+    cl_abap_unit_assert=>assert_initial( act = cut->to_brief( report      = detailed_report( )
+                                                              object_type = 'CLAS'
+                                                              object_name = 'ZCL_ELSEWHERE' )
+                                         msg = `No brief for an object that is not assessed` ).
+  ENDMETHOD.
+
+
+  METHOD when_text_then_top_objects.
+    " ACT
+    DATA(text) = cut->to_text( detailed_report( ) ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_char_cp(
+      act = text
+      exp = `Clean core readiness: ATC run Clean core, checked system ISD*` &&
+            `2 objects, clean core share 80.0 %*Objects in use with the highest debt (top 1):*` &&
+            `CLAS ZCL_USED (package ZSALES, author DEV_ANNA)*Next step: USE SUCCESSOR*`
+      msg = `The summary, then the brief of each object in use with debt` ).
+    cl_abap_unit_assert=>assert_char_np( act = text
+                                         exp = `*ZCL_IDLE*`
+                                         msg = `An object to retire is no work for a developer` ).
+  ENDMETHOD.
+
+
   METHOD when_cluster_then_listed.
     " ARRANGE two more idle classes that refer to each other, in cluster 1
     DATA(report) = sample_report( ).
@@ -115,10 +202,10 @@ CLASS ltc_export IMPLEMENTATION.
                                          exp = `*<td>1</td><td>ZCL_OLD_A, ZCL_OLD_B</td>*`
                                          msg = `One row per cluster with its objects` ).
     cl_abap_unit_assert=>assert_char_cp( act = json
-                                         exp = `*"name":"ZCL_OLD_A",*"retireCluster":1}*`
+                                         exp = `*"name":"ZCL_OLD_A",*"retireCluster":1,*`
                                          msg = `The cluster of an object` ).
     cl_abap_unit_assert=>assert_char_cp( act = json
-                                         exp = `*"name":"ZCL_IDLE",*"retireCluster":0}*`
+                                         exp = `*"name":"ZCL_IDLE",*"retireCluster":0,*`
                                          msg = `0 for an object that can go alone` ).
   ENDMETHOD.
 
@@ -147,7 +234,7 @@ CLASS ltc_export IMPLEMENTATION.
                                          exp = `*"executions":4581,"lastUsed":"2026-11-26"*`
                                          msg = `Numbers plain, dates as ISO text` ).
     cl_abap_unit_assert=>assert_char_cp( act = json
-                                         exp = `{"tool":"clean-core-readiness","version":"0.7.0",*`
+                                         exp = `{"schemaVersion":2,"tool":"clean-core-readiness","version":"0.7.0",*`
                                          msg = `The tool and its version first` ).
   ENDMETHOD.
 
