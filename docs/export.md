@@ -16,8 +16,8 @@ Both files are UTF-8. The name proposed is `clean-core-<ATC run ID>.json` or `.h
   "tool": "clean-core-readiness",
   "version": "0.7.0",
   "createdOn": "2026-11-29",
-  "run": { "title": "…", "id": "…", "checkedSystem": "ISD" },
-  "usage": { "description": "…", "system": "ISD", "from": "2025-11-29", "to": "2026-11-28", "days": 365 },
+  "run": { "title": "…", "id": "…", "checkedSystem": "DEV" },
+  "usage": { "description": "…", "system": "DEV", "from": "2025-11-29", "to": "2026-11-28", "days": 365 },
   "summary": {
     "cleanCoreShare": 91.6,
     "levels": [

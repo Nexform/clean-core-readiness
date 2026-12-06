@@ -45,7 +45,7 @@ CLASS ltc_export IMPLEMENTATION.
   METHOD sample_report.
     result = VALUE #(
       context     = VALUE #( tool_version = `0.7.0` run_title = `Clean core` run_id = `ABC`
-                             checked_system = `ISD` usage_from = '20251129' usage_to = '20261128'
+                             checked_system = `DEV` usage_from = '20251129' usage_to = '20261128'
                              usage_days = 365 created_on = '20261129' )
       summary     = VALUE #( ( level = 'A' total = 8 used = 8 )
                              ( level = 'B' )
@@ -173,7 +173,7 @@ CLASS ltc_export IMPLEMENTATION.
     " ASSERT
     cl_abap_unit_assert=>assert_char_cp(
       act = text
-      exp = `Clean core readiness: ATC run Clean core, checked system ISD*` &&
+      exp = `Clean core readiness: ATC run Clean core, checked system DEV*` &&
             `2 objects, clean core share 80.0 %*Objects in use with the highest debt (top 1):*` &&
             `CLAS ZCL_USED (package ZSALES, author DEV_ANNA)*Next step: USE SUCCESSOR*`
       msg = `The summary, then the brief of each object in use with debt` ).

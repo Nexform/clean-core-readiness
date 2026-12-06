@@ -113,19 +113,19 @@ CLASS ltc_procedures IMPLEMENTATION.
 
   METHOD when_function_then_name.
     " ARRANGE
-    DATA(source) = VALUE zif_ccr_procedures=>source_lines( ( `FUNCTION /hec1/ncdd_cdd_fields_upd.` )
+    DATA(source) = VALUE zif_ccr_procedures=>source_lines( ( `FUNCTION /acme/order_update.` )
                                                            ( `*"  IMPORTING` )
-                                                           ( `  UPDATE /hec1/fields FROM TABLE it_fields.` )
+                                                           ( `  UPDATE /acme/fields FROM TABLE it_fields.` )
                                                            ( `ENDFUNCTION.` ) ).
 
     " ACT
     DATA(procedure) = cut->procedure_at( source  = source
                                          line    = 3
-                                         include = '/HEC1/LNCDD_CDD_FIELDSU01' ).
+                                         include = '/ACME/LORDER_UPDATEU01' ).
 
     " ASSERT
     cl_abap_unit_assert=>assert_equals( act = procedure-name
-                                        exp = '/HEC1/NCDD_CDD_FIELDS_UPD'
+                                        exp = '/ACME/ORDER_UPDATE'
                                         msg = `The function module` ).
   ENDMETHOD.
 

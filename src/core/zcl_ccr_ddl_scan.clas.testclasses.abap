@@ -215,15 +215,15 @@ CLASS ltc_ddl_scan IMPLEMENTATION.
 
 
   METHOD when_namespace_then_kept.
-    DATA(content) = cut->content_of( |define view entity /HEC1/I_Order as select from /hec1/i_orderbase\n| &&
+    DATA(content) = cut->content_of( |define view entity /ACME/I_Order as select from /acme/i_orderbase\n| &&
                                      |\{ key id, amount / 100 as Amount \}| ).
 
     cl_abap_unit_assert=>assert_equals( act = content-entity
-                                        exp = '/HEC1/I_ORDER'
+                                        exp = '/ACME/I_ORDER'
                                         msg = `A name keeps its namespace` ).
     cl_abap_unit_assert=>assert_equals(
       act = content-uses
-      exp = VALUE zif_ccr_ddl_scan=>named_uses( ( name = '/HEC1/I_ORDERBASE'
+      exp = VALUE zif_ccr_ddl_scan=>named_uses( ( name = '/ACME/I_ORDERBASE'
                                                   kind = zif_ccr_ddl_scan=>kind-selection ) )
       msg = `Upper case, with namespace; a division is no name` ).
   ENDMETHOD.

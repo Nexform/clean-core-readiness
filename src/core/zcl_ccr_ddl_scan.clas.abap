@@ -1,6 +1,6 @@
 "! <p class="shorttext synchronized" lang="EN">What a CDS DDL source defines and uses</p>
-"! Word by word, without a parser: probe 1.9 found every mention of an entity in 2,402 DDL
-"! sources after one of ten words.
+"! Word by word, without a parser: in the DDL sources that probe 1.9 read, every mention of an
+"! entity followed one of ten words.
 CLASS zcl_ccr_ddl_scan DEFINITION
   PUBLIC
   FINAL
@@ -87,7 +87,7 @@ CLASS zcl_ccr_ddl_scan IMPLEMENTATION.
                           pcre = `/\*[\s\S]*?\*/|//[^\n]*|--[^\n]*|'[^']*'`
                           with = ` `
                           occ  = 0 ).
-    " a name can have a namespace: /HEC1/I_ORDER
+    " a name can have a namespace: /ACME/I_ORDER
     code = replace( val  = code
                     pcre = `[^A-Za-z0-9_/$]+`
                     with = ` `
