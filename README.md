@@ -13,6 +13,8 @@ Open-source ABAP tool that shows where the custom code of an SAP S/4HANA system 
 
 The tool is read-only. It changes no custom code and deletes nothing.
 
+To see the output without a system: [`docs/sample`](docs/sample) holds the JSON and the HTML summary that the tool writes for a made-up package `ZSALES` with 18 objects. They are built in CI from the real assessment and export classes ([`test/sample`](test/sample/zcl_ccr_sample.clas.abap), `npm run sample`); object names and figures are synthetic.
+
 ## How an object gets its level
 
 The level comes from the four clean core checks of the ATC variant and the message kind of their findings. The priority number is not used: it is configurable, and the clean core variant also holds checks that have nothing to do with the level.
@@ -153,7 +155,7 @@ How to run ATC with the clean core variant and how to read the result by hand: [
 
 Issues and pull requests are welcome. Reports from other releases (which ATC and SUSG objects exist there and how they behave) are especially useful.
 
-Before a pull request: `npm ci`, then `npm run lint` (abaplint and a check for names that abaplint accepts but the ABAP compiler refuses, `scripts/check-names.mjs`) and `npm test` (the ABAP Unit tests of `src/core`, off-stack). CI runs the same.
+Before a pull request: `npm ci`, then `npm run lint` (abaplint and a check for names that abaplint accepts but the ABAP compiler refuses, `scripts/check-names.mjs`) and `npm test` (the ABAP Unit tests of `src/core`, off-stack), `npm run sample` when a rule or the export changes (CI checks that `docs/sample` is up to date). CI runs the same.
 
 ## License
 

@@ -1,5 +1,7 @@
 # Export: JSON file and HTML summary
 
+A complete example, built from synthetic data: [`sample/clean-core-sample.json`](sample/clean-core-sample.json) and [`sample/clean-core-sample.html`](sample/clean-core-sample.html).
+
 The report writes the result of an assessment to a file on your PC. Choose the output on the selection screen:
 
 - **JSON file (download)**: every object of the scope, with the figures of the worklist. It is meant for scripts, spreadsheets and agents.

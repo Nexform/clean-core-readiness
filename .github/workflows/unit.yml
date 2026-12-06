@@ -37,3 +37,7 @@ jobs:
         run: npm run transpile
       - name: Run the ABAP Unit tests
         run: npm run unit
+      # docs/sample holds what the tool writes for the synthetic data of test/sample; a change
+      # of the rules or of the export must come with the new sample (npm run sample)
+      - name: Check that the sample output is up to date
+        run: node scripts/build-sample.mjs && git diff --exit-code docs/sample

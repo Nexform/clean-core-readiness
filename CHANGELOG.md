@@ -13,6 +13,8 @@ All notable changes to this project are listed here. The format follows
   finds the names in them.
 - An AMDP class is *used (derived)*, Related by `CDS`, when the table function that its method
   implements is in use.
+- Sample output without a system: `docs/sample` holds the JSON and the HTML summary for a
+  made-up package, built in CI from the real assessment and export classes.
 - Several usage data sets. The new field *More usage data* takes further data sets, e.g. of
   other production systems. An object ran when it ran in one of them; executions are added
   up, the last use is the newest. The header lists every data set, the export names them all.
