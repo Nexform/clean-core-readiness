@@ -29,7 +29,7 @@ Both files are UTF-8. The name proposed is `clean-core-<ATC run ID>.json` or `.h
       "findingsSuccessor": 1, "findingsNeverRan": 2, "debtScore": 20, "potentialScore": 3,
       "usage": "USED", "executions": 4581, "lastUsed": "2026-11-26",
       "proposal": "REMEDIATE", "nextStep": "DELETE PROCEDURE",
-      "relatedBy": "", "relatedObject": "" }
+      "relatedBy": "", "relatedObject": "", "retireCluster": 0 }
   ]
 }
 ```
@@ -48,6 +48,7 @@ Both files are UTF-8. The name proposed is `clean-core-<ATC run ID>.json` or `.h
 | `objects[].proposal` | `KEEP`, `REMEDIATE`, `REMEDIATE FIRST`, `RETIRE`, `RETIRE WITH BDEF`, `RETIRE WITH ENHO` |
 | `objects[].nextStep` | `RETIRE`, `DELETE PROCEDURE`, `USE SUCCESSOR`, `REMEDIATE`, `NONE` |
 | `objects[].relatedBy`, `relatedObject` | Why the usage is unknown or derived (`BDEF`, `SUPERCLASS`, `AMDP`, `REFERRER`, `MAINTAINS`, `ENHO`, `SERVICE`, `POOL`, `BADI CLASS`, `ENTITY`, `IMPL CLASS`, `CDS`, `ASSOCIATION`), or the idle code that goes with an object to retire. `LOCAL REFERRER`: only code in a local package refers to the object, which does not count as use. `NO CONSUMER` without an object: nothing names an object whose usage is not measured |
+| `objects[].retireCluster` | Number of the group of objects to retire that refer to each other: they go together or not at all. `0` for every other object |
 
 The JSON holds no source code and no findings text: only object names and figures.
 

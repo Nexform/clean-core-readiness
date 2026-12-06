@@ -19,6 +19,8 @@ CLASS ltc_export DEFINITION FINAL FOR TESTING
     METHODS when_html_then_worklist_in_use FOR TESTING.
     METHODS when_top_one_then_one_row FOR TESTING.
     METHODS when_worklist_then_debt_order FOR TESTING.
+    METHODS when_cluster_then_listed FOR TESTING.
+    METHODS when_no_cluster_no_section FOR TESTING.
 
 ENDCLASS.
 
@@ -49,6 +51,44 @@ CLASS ltc_export IMPLEMENTATION.
                                usage_state = zif_ccr_assessor=>usage_state-used executions = 4581
                                last_used = '20261126' proposal = zif_ccr_assessor=>proposal-remediate
                                next_step = zif_ccr_assessor=>next_step-use_successor ) ) ).
+  ENDMETHOD.
+
+
+  METHOD when_cluster_then_listed.
+    " ARRANGE two more idle classes that refer to each other, in cluster 1
+    DATA(report) = sample_report( ).
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_OLD_A'
+                    usage_state = zif_ccr_assessor=>usage_state-not_used retire_cluster = 1 )
+           INTO TABLE report-assessments.
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_OLD_B'
+                    usage_state = zif_ccr_assessor=>usage_state-not_used retire_cluster = 1 )
+           INTO TABLE report-assessments.
+
+    " ACT
+    DATA(html) = cut->to_html( report ).
+    DATA(json) = cut->to_json( report ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_char_cp( act = html
+                                         exp = `*<td>1</td><td>ZCL_OLD_A, ZCL_OLD_B</td>*`
+                                         msg = `One row per cluster with its objects` ).
+    cl_abap_unit_assert=>assert_char_cp( act = json
+                                         exp = `*"name":"ZCL_OLD_A",*"retireCluster":1}*`
+                                         msg = `The cluster of an object` ).
+    cl_abap_unit_assert=>assert_char_cp( act = json
+                                         exp = `*"name":"ZCL_IDLE",*"retireCluster":0}*`
+                                         msg = `0 for an object that can go alone` ).
+  ENDMETHOD.
+
+
+  METHOD when_no_cluster_no_section.
+    " ACT
+    DATA(html) = cut->to_html( sample_report( ) ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_char_np( act = html
+                                         exp = `*Retire together*`
+                                         msg = `No section without a cluster` ).
   ENDMETHOD.
 
 

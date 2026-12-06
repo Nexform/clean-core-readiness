@@ -68,6 +68,9 @@ INTERFACE zif_ccr_assessor PUBLIC.
            "! and did not run either, to retire with it
            related_by         TYPE relation_code,
            related_object     TYPE zif_ccr_level_rules=>object_name,
+           "! Number of the group of objects to retire that refer to each other; 0 for an
+           "! object that can go alone
+           retire_cluster     TYPE i,
          END OF assessment.
   "! One row per custom object
   TYPES assessments TYPE SORTED TABLE OF assessment WITH UNIQUE KEY object_type object_name.
@@ -214,6 +217,10 @@ INTERFACE zif_ccr_assessor PUBLIC.
   "! What stays usage unknown without a relation gets a reason where there is one: ASSOCIATION
   "! and the view, when a view in use only points to it - an association is read only when a
   "! consumer follows it; NO CONSUMER, when the relations name nothing that uses the object.
+  "!
+  "! Objects that did not run and refer to each other go together: deleting one breaks the
+  "! others. Each such group gets a number in RETIRE_CLUSTER, counted from 1 in the order of
+  "! the objects.
   "!
   "! @parameter object_levels | Custom objects with their clean core level
   "! @parameter usages        | Usage of the objects that ran, also of referrers and

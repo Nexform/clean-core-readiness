@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.18 ()               \   #*
+*#      |       __)    /        Version: 1.19 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -128,6 +128,12 @@
 *&--------------------------------------------------------------------&*
 *& Description    : Referrers in local packages: LOCAL REFERRER        *
 *&                  (rules in the core and the reader, no change here) *
+*& Author         : George Drakos                                      *
+*& Date           : 06/12/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
+*& Description    : Column Cluster: objects to retire that refer to    *
+*&                  each other, sorted together                        *
 *& Author         : George Drakos                                      *
 *& Date           : 06/12/2026                                         *
 *& Change Request :                                                    *
@@ -278,6 +284,8 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
     TYPES findings_new TYPE i.
     TYPES findings_fixed TYPE i.
     TYPES change TYPE zif_ccr_comparison=>change_code.
+    "! Number of the cluster of objects to retire; empty for an object that can go alone
+    TYPES cluster TYPE c LENGTH 6.
     TYPES colors TYPE lvc_t_scol.
     TYPES END OF output_row.
     TYPES output_rows TYPE STANDARD TABLE OF output_row WITH EMPTY KEY.
@@ -831,10 +839,13 @@ CLASS lcl_alv IMPLEMENTATION.
                                package    = VALUE #( objects[ object_type = assessment-object_type
                                                               object_name = assessment-object_name ]-package OPTIONAL )
                                colors     = colors_of( assessment-level )
+                               cluster    = COND #( WHEN assessment-retire_cluster > 0
+                                                    THEN |{ assessment-retire_cluster }| )
                                work_group = work_group_of( assessment-usage_state ) ) ) ).
     add_changes( comparison-changes ).
-    " the worklist: objects in use with the highest debt first, the ones to retire last
-    SORT rows BY work_group debt_score DESCENDING level DESCENDING object_type object_name.
+    " the worklist: objects in use with the highest debt first, the ones to retire last, those
+    " that can go alone before the clusters that go together
+    SORT rows BY work_group retire_cluster debt_score DESCENDING level DESCENDING object_type object_name.
     reader = atc_reader.
     me->flow = flow.
     level_rules = NEW zcl_ccr_level_rules( ).
@@ -888,11 +899,14 @@ CLASS lcl_alv IMPLEMENTATION.
                                      ( name = 'PREVIOUS_LEVEL'     text = TEXT-c45 short = TEXT-c46 )
                                      ( name = 'FINDINGS_NEW'       text = TEXT-c47 short = TEXT-c48 )
                                      ( name = 'FINDINGS_FIXED'     text = TEXT-c49 short = TEXT-c50 )
-                                     ( name = 'CHANGE'             text = TEXT-c51 ) ) ).
+                                     ( name = 'CHANGE'             text = TEXT-c51 )
+                                     ( name = 'CLUSTER'            text = TEXT-c60 ) ) ).
     TRY.
         alv->get_columns( )->set_column_position( columnname = 'PACKAGE'
                                                   position   = 3 ).
         alv->get_columns( )->get_column( 'WORK_GROUP' )->set_technical( abap_true ).
+        " shown as text in CLUSTER, so that an object that goes alone has no 0
+        alv->get_columns( )->get_column( 'RETIRE_CLUSTER' )->set_technical( abap_true ).
         IF compared = abap_false.
           alv->get_columns( )->get_column( 'PREVIOUS_LEVEL' )->set_technical( abap_true ).
           alv->get_columns( )->get_column( 'FINDINGS_NEW' )->set_technical( abap_true ).
