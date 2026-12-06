@@ -366,6 +366,30 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>C56</KEY>
+     <ENTRY>Rel object</ENTRY>
+     <LENGTH>10</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C57</KEY>
+     <ENTRY>Chk class</ENTRY>
+     <LENGTH>9</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C58</KEY>
+     <ENTRY>SAP object</ENTRY>
+     <LENGTH>10</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C59</KEY>
+     <ENTRY>Breaks</ENTRY>
+     <LENGTH>6</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>E01</KEY>
      <ENTRY>The ATC run is not a complete run of this check variant</ENTRY>
      <LENGTH>55</LENGTH>

@@ -5,6 +5,23 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The assessment runs in the core: `ZCL_CCR_ASSESSMENT` takes the two readers and does every
+  step that the report did before (objects, findings, classification, usage, relations,
+  where-used of the objects not in use, findings in procedures that never ran, comparison with
+  a previous run, uses of SAP objects for the impact view, data of the exports). The report
+  keeps the selection screen, the value helps, the lists and the download. No change in the
+  result. The flow is unit tested off-stack with test doubles of the readers; for that the two
+  reader interfaces are transpiled too, with stand-ins for their SAP dictionary types in
+  `test/stubs` (not part of the installation).
+
+### Fixed
+
+- Narrow columns no longer show a cut header: *Related object*, *Check class*, *Uses SAP
+  object* and *Breaks at upgrade* have a short text. `scripts/check-names.mjs` now reports a
+  column header longer than 10 characters without one.
+
 ## [0.7.0] - 2026-11-29
 
 Versions 0.3 to 0.6 were milestones without a release; their changes are listed here.

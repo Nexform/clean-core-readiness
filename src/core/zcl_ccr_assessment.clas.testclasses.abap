@@ -1,0 +1,753 @@
+"! Answers of the ATC reader that a test sets, and what the assessment asked it for
+CLASS ltd_atc_reader DEFINITION FINAL FOR TESTING.
+
+  PUBLIC SECTION.
+    INTERFACES zif_ccr_atc_reader PARTIALLY IMPLEMENTED.
+
+    TYPES: BEGIN OF object_detail,
+             object_name TYPE zif_ccr_level_rules=>object_name,
+             detail      TYPE zif_ccr_atc_reader=>finding_detail,
+           END OF object_detail.
+    TYPES: BEGIN OF include_source,
+             include TYPE zif_ccr_procedures=>include_name,
+             lines   TYPE zif_ccr_procedures=>source_lines,
+           END OF include_source.
+
+    DATA given_objects TYPE zif_ccr_classifier=>object_keys.
+    DATA given_findings TYPE zif_ccr_level_rules=>findings.
+    DATA given_relations TYPE zif_ccr_assessor=>object_relations.
+    DATA given_referrers TYPE zif_ccr_assessor=>object_relations.
+    DATA given_places TYPE zif_ccr_atc_reader=>finding_place_list.
+    DATA given_details TYPE STANDARD TABLE OF object_detail WITH EMPTY KEY.
+    DATA given_sources TYPE STANDARD TABLE OF include_source WITH EMPTY KEY.
+
+    DATA asked_packages TYPE zif_ccr_atc_reader=>package_range.
+    DATA asked_result_id TYPE zif_ccr_atc_reader=>run-result_id.
+    DATA finding_reads TYPE i.
+    DATA referrer_candidates TYPE zif_ccr_classifier=>object_keys.
+    DATA detail_requests TYPE string_table.
+    DATA source_reads TYPE i.
+
+ENDCLASS.
+
+
+CLASS ltd_atc_reader IMPLEMENTATION.
+
+  METHOD zif_ccr_atc_reader~objects.
+    asked_packages = packages.
+    result = given_objects.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_atc_reader~findings.
+    asked_result_id = result_id.
+    finding_reads += 1.
+    result = given_findings.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_atc_reader~relations.
+    result = given_relations.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_atc_reader~referrers.
+    referrer_candidates = objects.
+    result = given_referrers.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_atc_reader~finding_places.
+    result = given_places.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_atc_reader~finding_details.
+    INSERT |{ object_name }| INTO TABLE detail_requests.
+    LOOP AT given_details REFERENCE INTO DATA(given) WHERE object_name = object_name.
+      INSERT given->detail INTO TABLE result.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_atc_reader~source_of.
+    source_reads += 1.
+    LOOP AT given_sources REFERENCE INTO DATA(given) WHERE include = include.
+      result = given->lines.
+    ENDLOOP.
+  ENDMETHOD.
+
+ENDCLASS.
+
+
+"! Answers of the usage reader that a test sets. Like the adapter, it returns the usage of the
+"! objects it is asked for only.
+CLASS ltd_usage_reader DEFINITION FINAL FOR TESTING.
+
+  PUBLIC SECTION.
+    INTERFACES zif_ccr_usage_reader PARTIALLY IMPLEMENTED.
+
+    TYPES: BEGIN OF owner_usage,
+             object_name TYPE zif_ccr_level_rules=>object_name,
+             usage       TYPE zif_ccr_procedures=>procedure_usage,
+           END OF owner_usage.
+
+    DATA given_usages TYPE zif_ccr_assessor=>object_usages.
+    DATA given_calls TYPE zif_ccr_assessor=>service_calls.
+    DATA given_procedure_usages TYPE STANDARD TABLE OF owner_usage WITH EMPTY KEY.
+
+    DATA asked_usage_id TYPE zif_ccr_usage_reader=>data_set-usage_id.
+    "! The object names of every call of USAGES, in the order of the calls
+    DATA usage_requests TYPE string_table.
+    DATA call_reads TYPE i.
+
+ENDCLASS.
+
+
+CLASS ltd_usage_reader IMPLEMENTATION.
+
+  METHOD zif_ccr_usage_reader~usages.
+    asked_usage_id = usage_id.
+    DATA(names) = ``.
+    LOOP AT objects REFERENCE INTO DATA(object).
+      names = |{ names } { object->object_name }|.
+      LOOP AT given_usages REFERENCE INTO DATA(given)
+           WHERE object_type = object->object_type AND object_name = object->object_name.
+        INSERT given->* INTO TABLE result.
+      ENDLOOP.
+    ENDLOOP.
+    INSERT condense( names ) INTO TABLE usage_requests.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_usage_reader~service_calls.
+    call_reads += 1.
+    result = given_calls.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_usage_reader~procedure_usages.
+    LOOP AT objects REFERENCE INTO DATA(object).
+      LOOP AT given_procedure_usages REFERENCE INTO DATA(given) WHERE object_name = object->object_name.
+        INSERT given->usage INTO TABLE result.
+      ENDLOOP.
+    ENDLOOP.
+  ENDMETHOD.
+
+ENDCLASS.
+
+
+CLASS ltc_assessment DEFINITION FINAL FOR TESTING
+  RISK LEVEL HARMLESS
+  DURATION SHORT.
+
+  PRIVATE SECTION.
+    CONSTANTS api_usage TYPE zif_ccr_level_rules=>check_name VALUE 'CL_YCM_CC_CHECK_API_USAGE'.
+    "! Include of the first method of class ZCL_RAN
+    CONSTANTS method_include TYPE zif_ccr_procedures=>include_name VALUE 'ZCL_RAN=======================CM001'.
+
+    DATA atc_reader TYPE REF TO ltd_atc_reader.
+    DATA usage_reader TYPE REF TO ltd_usage_reader.
+    DATA cut TYPE REF TO zif_ccr_assessment.
+
+    METHODS setup.
+
+    "! ZCL_RAN with a level C finding that ran, ZCL_IDLE with a level D finding that did not
+    METHODS given_two_classes.
+
+    "! The finding of ZCL_RAN lies in method OLD_WAY; only method NEW_WAY ran
+    METHODS given_finding_in_idle_method.
+
+    METHODS assess
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>assessments.
+
+    METHODS when_no_object_then_nothing FOR TESTING.
+    METHODS when_scope_then_passed_on FOR TESTING.
+    METHODS when_ran_then_used FOR TESTING.
+    METHODS when_no_usage_then_retire FOR TESTING.
+    METHODS when_clean_then_usage_read FOR TESTING.
+    METHODS when_service_called_then_used FOR TESTING.
+    METHODS when_no_service_then_no_calls FOR TESTING.
+    METHODS when_referrer_ran_then_unknown FOR TESTING.
+    METHODS when_in_use_then_no_where_used FOR TESTING.
+    METHODS when_referrer_then_usage_read FOR TESTING.
+    METHODS when_class_ran_then_interface FOR TESTING.
+    METHODS when_never_ran_then_counted FOR TESTING.
+    METHODS when_procedure_ran_then_none FOR TESTING.
+    METHODS when_other_check_then_no_place FOR TESTING.
+    METHODS when_same_include_one_read FOR TESTING.
+    METHODS when_other_class_its_usage FOR TESTING.
+    METHODS when_previous_run_then_changes FOR TESTING.
+    METHODS when_previous_clean_then_empty FOR TESTING.
+    METHODS when_uses_then_levels_only FOR TESTING.
+    METHODS when_summary_then_per_level FOR TESTING.
+    METHODS when_export_then_context FOR TESTING.
+    METHODS when_export_then_result FOR TESTING.
+    METHODS when_again_then_new_result FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltc_assessment IMPLEMENTATION.
+
+  METHOD setup.
+    atc_reader = NEW #( ).
+    usage_reader = NEW #( ).
+    cut = NEW zcl_ccr_assessment( atc_reader   = atc_reader
+                                  usage_reader = usage_reader ).
+  ENDMETHOD.
+
+
+  METHOD given_two_classes.
+    atc_reader->given_objects = VALUE #( ( object_type = 'CLAS' object_name = 'ZCL_IDLE' package = 'ZSALES' )
+                                         ( object_type = 'CLAS' object_name = 'ZCL_RAN' package = 'ZSALES' ) ).
+    atc_reader->given_findings = VALUE #(
+      ( object_type = 'CLAS' object_name = 'ZCL_RAN' check_name = api_usage code = 'INTRNL' kind = 'W' )
+      ( object_type = 'CLAS' object_name = 'ZCL_IDLE' check_name = api_usage code = 'NOAPI' kind = 'E' ) ).
+    usage_reader->given_usages = VALUE #(
+      ( object_type = 'CLAS' object_name = 'ZCL_RAN' executions = 401 last_used = '20261021' ) ).
+  ENDMETHOD.
+
+
+  METHOD given_finding_in_idle_method.
+    given_two_classes( ).
+    atc_reader->given_places = VALUE #(
+      ( object_type = 'CLAS' object_name = 'ZCL_RAN' check_name = api_usage code = 'INTRNL' kind = 'W'
+        include = method_include line = 2 ) ).
+    atc_reader->given_sources = VALUE #( ( include = method_include
+                                           lines   = VALUE #( ( `  METHOD old_way.` )
+                                                              ( `    CALL FUNCTION 'INTERNAL_ONE'.` )
+                                                              ( `  ENDMETHOD.` ) ) ) ).
+    usage_reader->given_procedure_usages = VALUE #(
+      ( object_name = 'ZCL_RAN'
+        usage       = VALUE #( class_name = 'ZCL_RAN' name = 'NEW_WAY' executions = 401 last_used = '20261021' ) ) ).
+  ENDMETHOD.
+
+
+  METHOD assess.
+    result = cut->assess( VALUE #( result_id = '6B3F0747197D1FD1BAB31227F2D7833D'
+                                   packages  = VALUE #( ( sign = 'I' option = 'CP' low = 'ZSALES*' ) )
+                                   usage_id  = '48DF375A63481EDAB9CD441C782E0445' ) ).
+  ENDMETHOD.
+
+
+  METHOD when_no_object_then_nothing.
+    " ARRANGE the packages hold no object, the run has findings of other packages
+    atc_reader->given_findings = VALUE #(
+      ( object_type = 'CLAS' object_name = 'ZCL_ELSEWHERE' check_name = api_usage code = 'NOAPI' kind = 'E' ) ).
+
+    " ACT
+    DATA(assessments) = assess( ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_initial( act = assessments
+                                         msg = `Without objects there is nothing to assess` ).
+    cl_abap_unit_assert=>assert_equals( act = atc_reader->finding_reads
+                                        exp = 0
+                                        msg = `The findings are not read` ).
+    cl_abap_unit_assert=>assert_initial( act = cut->assessed_objects( )
+                                         msg = `No object` ).
+  ENDMETHOD.
+
+
+  METHOD when_scope_then_passed_on.
+    " ARRANGE
+    given_two_classes( ).
+
+    " ACT
+    assess( ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = atc_reader->asked_packages[ 1 ]-low
+                                        exp = 'ZSALES*'
+                                        msg = `Objects of the packages of the scope` ).
+    cl_abap_unit_assert=>assert_equals( act = |{ atc_reader->asked_result_id }|
+                                        exp = `6B3F0747197D1FD1BAB31227F2D7833D`
+                                        msg = `Findings of the run of the scope` ).
+    cl_abap_unit_assert=>assert_equals( act = |{ usage_reader->asked_usage_id }|
+                                        exp = `48DF375A63481EDAB9CD441C782E0445`
+                                        msg = `Usage of the data set of the scope` ).
+    cl_abap_unit_assert=>assert_equals( act = cut->assessed_objects( )
+                                        exp = atc_reader->given_objects
+                                        msg = `The objects with their package, for the list` ).
+  ENDMETHOD.
+
+
+  METHOD when_ran_then_used.
+    " ARRANGE
+    given_two_classes( ).
+
+    " ACT
+    DATA(assessments) = assess( ).
+
+    " ASSERT
+    DATA(ran) = assessments[ object_type = 'CLAS' object_name = 'ZCL_RAN' ].
+    cl_abap_unit_assert=>assert_equals( act = ran-level
+                                        exp = zif_ccr_level_rules=>level-c
+                                        msg = `A warning of a clean core check is level C` ).
+    cl_abap_unit_assert=>assert_equals( act = ran-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-used
+                                        msg = `The class has a usage row` ).
+    cl_abap_unit_assert=>assert_equals( act = ran-executions
+                                        exp = 401
+                                        msg = `Executions of the usage row` ).
+    cl_abap_unit_assert=>assert_equals( act = ran-proposal
+                                        exp = zif_ccr_assessor=>proposal-remediate
+                                        msg = `Level C in use: remediate` ).
+  ENDMETHOD.
+
+
+  METHOD when_no_usage_then_retire.
+    " ARRANGE
+    given_two_classes( ).
+
+    " ACT
+    DATA(assessments) = assess( ).
+
+    " ASSERT
+    DATA(idle) = assessments[ object_type = 'CLAS' object_name = 'ZCL_IDLE' ].
+    cl_abap_unit_assert=>assert_equals( act = idle-level
+                                        exp = zif_ccr_level_rules=>level-d
+                                        msg = `An error of a clean core check is level D` ).
+    cl_abap_unit_assert=>assert_equals( act = idle-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-not_used
+                                        msg = `A class without usage row and without referrer did not run` ).
+    cl_abap_unit_assert=>assert_equals( act = idle-next_step
+                                        exp = zif_ccr_assessor=>next_step-retire
+                                        msg = `Not used: retire` ).
+  ENDMETHOD.
+
+
+  METHOD when_clean_then_usage_read.
+    " ARRANGE a class without finding
+    atc_reader->given_objects = VALUE #( ( object_type = 'CLAS' object_name = 'ZCL_CLEAN' ) ).
+    usage_reader->given_usages = VALUE #(
+      ( object_type = 'CLAS' object_name = 'ZCL_CLEAN' executions = 7 last_used = '20261101' ) ).
+
+    " ACT
+    DATA(assessments) = assess( ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = usage_reader->usage_requests[ 1 ]
+                                        exp = `ZCL_CLEAN`
+                                        msg = `Usage is read for every object: one missing would count as not used` ).
+    cl_abap_unit_assert=>assert_equals( act = assessments[ object_name = 'ZCL_CLEAN' ]-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-used
+                                        msg = `Level A and in use` ).
+  ENDMETHOD.
+
+
+  METHOD when_service_called_then_used.
+    " ARRANGE a CDS view exposed by a service binding that was called
+    atc_reader->given_objects = VALUE #( ( object_type = 'DDLS' object_name = 'ZC_ORDERS' ) ).
+    atc_reader->given_relations = VALUE #(
+      ( object_type = 'DDLS' object_name = 'ZC_ORDERS' relation = zif_ccr_assessor=>relation-service
+        target_type = 'SRVB' target_name = 'ZUI_ORDERS_O4' ) ).
+    usage_reader->given_calls = VALUE #(
+      ( root_type = '4' root_name = '/SAP/OPU/ODATA4/SAP/ZUI_ORDERS_O4/SRVD' executions = 12 last_used = '20261125' ) ).
+
+    " ACT
+    DATA(assessments) = assess( ).
+
+    " ASSERT
+    DATA(view) = assessments[ object_type = 'DDLS' object_name = 'ZC_ORDERS' ].
+    cl_abap_unit_assert=>assert_equals( act = view-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-derived
+                                        msg = `The calls of the service make the view used (derived)` ).
+    cl_abap_unit_assert=>assert_equals( act = view-related_object
+                                        exp = 'ZUI_ORDERS_O4'
+                                        msg = `The row names the service binding` ).
+    cl_abap_unit_assert=>assert_equals( act = view-last_used
+                                        exp = '20261125'
+                                        msg = `Last use is the last call of the service` ).
+  ENDMETHOD.
+
+
+  METHOD when_no_service_then_no_calls.
+    " ARRANGE no object is exposed by a service binding
+    given_two_classes( ).
+
+    " ACT
+    assess( ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = usage_reader->call_reads
+                                        exp = 0
+                                        msg = `The calls are many rows: not read without a service` ).
+  ENDMETHOD.
+
+
+  METHOD when_referrer_ran_then_unknown.
+    " ARRANGE a class outside the packages refers to ZCL_IDLE, and it ran
+    given_two_classes( ).
+    atc_reader->given_referrers = VALUE #(
+      ( object_type = 'CLAS' object_name = 'ZCL_IDLE' relation = zif_ccr_assessor=>relation-referrer
+        target_type = 'CLAS' target_name = 'ZCL_CALLER' ) ).
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_CALLER' executions = 3 last_used = '20261110' )
+           INTO TABLE usage_reader->given_usages.
+
+    " ACT
+    DATA(assessments) = assess( ).
+
+    " ASSERT
+    DATA(idle) = assessments[ object_type = 'CLAS' object_name = 'ZCL_IDLE' ].
+    cl_abap_unit_assert=>assert_equals( act = idle-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-unknown
+                                        msg = `Code that ran refers to the class: not proposed for retirement` ).
+    cl_abap_unit_assert=>assert_equals( act = idle-related_by
+                                        exp = zif_ccr_assessor=>relation-referrer
+                                        msg = `The row names the relation` ).
+    cl_abap_unit_assert=>assert_equals( act = idle-related_object
+                                        exp = 'ZCL_CALLER'
+                                        msg = `The row names the referrer` ).
+  ENDMETHOD.
+
+
+  METHOD when_in_use_then_no_where_used.
+    " ARRANGE
+    given_two_classes( ).
+
+    " ACT
+    assess( ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals(
+      act = atc_reader->referrer_candidates
+      exp = VALUE zif_ccr_classifier=>object_keys( ( object_type = 'CLAS' object_name = 'ZCL_IDLE' ) )
+      msg = `Where-used only for the objects not in use` ).
+  ENDMETHOD.
+
+
+  METHOD when_referrer_then_usage_read.
+    " ARRANGE ZCL_IDLE has a referrer outside the packages and two among the assessed objects
+    given_two_classes( ).
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_SLEEPER' ) INTO TABLE atc_reader->given_objects.
+    atc_reader->given_referrers = VALUE #(
+      ( object_type = 'CLAS' object_name = 'ZCL_IDLE' relation = zif_ccr_assessor=>relation-referrer
+        target_type = 'CLAS' target_name = 'ZCL_CALLER' )
+      ( object_type = 'CLAS' object_name = 'ZCL_IDLE' relation = zif_ccr_assessor=>relation-referrer
+        target_type = 'CLAS' target_name = 'ZCL_RAN' )
+      ( object_type = 'CLAS' object_name = 'ZCL_IDLE' relation = zif_ccr_assessor=>relation-referrer
+        target_type = 'CLAS' target_name = 'ZCL_SLEEPER' )
+      ( object_type = 'CLAS' object_name = 'ZCL_IDLE' relation = zif_ccr_assessor=>relation-referrer
+        target_name = 'ZSOME_INCLUDE' ) ).
+
+    " ACT
+    assess( ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals(
+      act = usage_reader->usage_requests
+      exp = VALUE string_table( ( `ZCL_IDLE ZCL_RAN ZCL_SLEEPER` ) ( `ZCL_CALLER` ) )
+      msg = `Usage of the referrer outside; not again for assessed objects, not for an unknown type` ).
+  ENDMETHOD.
+
+
+  METHOD when_class_ran_then_interface.
+    " ARRANGE an interface whose implementing class lies outside the packages and ran
+    atc_reader->given_objects = VALUE #( ( object_type = 'INTF' object_name = 'ZIF_PORT' ) ).
+    atc_reader->given_relations = VALUE #(
+      ( object_type = 'INTF' object_name = 'ZIF_PORT' relation = zif_ccr_assessor=>relation-implementation
+        target_type = 'CLAS' target_name = 'ZCL_ADAPTER' ) ).
+    usage_reader->given_usages = VALUE #(
+      ( object_type = 'CLAS' object_name = 'ZCL_ADAPTER' executions = 9 last_used = '20261105' ) ).
+
+    " ACT
+    DATA(assessments) = assess( ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = usage_reader->usage_requests
+                                        exp = VALUE string_table( ( `ZIF_PORT` ) ( `ZCL_ADAPTER` ) )
+                                        msg = `Usage of the implementing class is read before the first assessment` ).
+    cl_abap_unit_assert=>assert_equals( act = assessments[ object_name = 'ZIF_PORT' ]-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-derived
+                                        msg = `A class that ran implements the interface` ).
+  ENDMETHOD.
+
+
+  METHOD when_never_ran_then_counted.
+    " ARRANGE
+    given_finding_in_idle_method( ).
+
+    " ACT
+    DATA(assessments) = assess( ).
+
+    " ASSERT
+    DATA(ran) = assessments[ object_type = 'CLAS' object_name = 'ZCL_RAN' ].
+    cl_abap_unit_assert=>assert_equals( act = ran-findings_never_ran
+                                        exp = 1
+                                        msg = `The finding lies in a method that never ran` ).
+    cl_abap_unit_assert=>assert_equals( act = ran-next_step
+                                        exp = zif_ccr_assessor=>next_step-delete_procedure
+                                        msg = `All findings in procedures that never ran: delete the procedure` ).
+    cl_abap_unit_assert=>assert_equals( act = ran-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-used
+                                        msg = `The class itself stays in use` ).
+  ENDMETHOD.
+
+
+  METHOD when_procedure_ran_then_none.
+    " ARRANGE the method of the finding ran
+    given_finding_in_idle_method( ).
+    usage_reader->given_procedure_usages = VALUE #(
+      ( object_name = 'ZCL_RAN'
+        usage       = VALUE #( class_name = 'ZCL_RAN' name = 'OLD_WAY' executions = 5 last_used = '20261021' ) ) ).
+
+    " ACT
+    DATA(assessments) = assess( ).
+
+    " ASSERT
+    DATA(ran) = assessments[ object_type = 'CLAS' object_name = 'ZCL_RAN' ].
+    cl_abap_unit_assert=>assert_equals( act = ran-findings_never_ran
+                                        exp = 0
+                                        msg = `The method of the finding ran` ).
+    cl_abap_unit_assert=>assert_equals( act = ran-next_step
+                                        exp = zif_ccr_assessor=>next_step-remediate
+                                        msg = `In use, no successor: remediate` ).
+  ENDMETHOD.
+
+
+  METHOD when_other_check_then_no_place.
+    " ARRANGE a finding of another check in the method that never ran
+    given_finding_in_idle_method( ).
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_RAN' check_name = 'CL_CI_TEST_SELECT' code = '0001'
+                    kind = 'W' include = method_include line = 2 ) INTO TABLE atc_reader->given_places.
+
+    " ACT
+    DATA(assessments) = assess( ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessments[ object_name = 'ZCL_RAN' ]-findings_never_ran
+                                        exp = 1
+                                        msg = `Only findings that stand for a level are counted` ).
+  ENDMETHOD.
+
+
+  METHOD when_same_include_one_read.
+    " ARRANGE
+    given_finding_in_idle_method( ).
+    assess( ).
+    DATA(reads_of_assessment) = atc_reader->source_reads.
+
+    " ACT the findings popup asks for the same include
+    DATA(places) = cut->procedures_of( object_type = 'CLAS'
+                                       object_name = 'ZCL_RAN'
+                                       places      = VALUE #( ( include = method_include line = 2 )
+                                                              ( include = method_include line = 3 ) ) ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = reads_of_assessment
+                                        exp = 1
+                                        msg = `The assessment read the source` ).
+    cl_abap_unit_assert=>assert_equals( act = atc_reader->source_reads
+                                        exp = 1
+                                        msg = `The source of an include is read once` ).
+    cl_abap_unit_assert=>assert_equals(
+      act = places[ 1 ]
+      exp = VALUE zif_ccr_assessment=>place( include         = method_include
+                                             line            = 2
+                                             procedure_class = 'ZCL_RAN'
+                                             procedure_name  = 'OLD_WAY'
+                                             ran             = zif_ccr_procedures=>ran_state-no )
+      msg = `Procedure of the place, and that it never ran` ).
+  ENDMETHOD.
+
+
+  METHOD when_other_class_its_usage.
+    " ARRANGE a finding of ZCL_RAN lies in a method include of another class (probe 1.6)
+    given_two_classes( ).
+    assess( ).
+    atc_reader->given_sources = VALUE #( ( include = 'ZCL_BASE======================CM003'
+                                           lines   = VALUE #( ( `  METHOD read.` )
+                                                              ( `    SELECT SINGLE * FROM t001 INTO @DATA(row).` )
+                                                              ( `  ENDMETHOD.` ) ) ) ).
+    usage_reader->given_procedure_usages = VALUE #(
+      ( object_name = 'ZCL_BASE'
+        usage       = VALUE #( class_name = 'ZCL_BASE' name = 'READ' executions = 44 last_used = '20261120' ) ) ).
+
+    " ACT
+    DATA(places) = cut->procedures_of(
+      object_type = 'CLAS'
+      object_name = 'ZCL_RAN'
+      places      = VALUE #( ( include = 'ZCL_BASE======================CM003' line = 2 )
+                             ( line = 7 ) ) ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = places[ 1 ]-ran
+                                        exp = zif_ccr_procedures=>ran_state-yes
+                                        msg = `The usage of the class of the procedure is read` ).
+    cl_abap_unit_assert=>assert_equals( act = places[ 1 ]-executions
+                                        exp = 44
+                                        msg = `Executions of the method` ).
+    cl_abap_unit_assert=>assert_equals( act = places[ 2 ]-ran
+                                        exp = zif_ccr_procedures=>ran_state-unknown
+                                        msg = `A place without include has no procedure` ).
+  ENDMETHOD.
+
+
+  METHOD when_previous_run_then_changes.
+    " ARRANGE the previous run had an error and a warning for ZCL_RAN, and the same for ZCL_IDLE
+    given_two_classes( ).
+    assess( ).
+    DATA(previous_findings) = VALUE zif_ccr_level_rules=>findings(
+      ( object_type = 'CLAS' object_name = 'ZCL_RAN' check_name = api_usage code = 'INTRNL' kind = 'W' )
+      ( object_type = 'CLAS' object_name = 'ZCL_RAN' check_name = api_usage code = 'NOAPI' kind = 'E' )
+      ( object_type = 'CLAS' object_name = 'ZCL_IDLE' check_name = api_usage code = 'NOAPI' kind = 'E' ) ).
+
+    " ACT
+    DATA(changes) = cut->changes_since( previous_findings ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals(
+      act = changes
+      exp = VALUE zif_ccr_comparison=>object_changes(
+              ( object_type = 'CLAS' object_name = 'ZCL_IDLE' previous_level = 'D'
+                change = zif_ccr_comparison=>change-same )
+              ( object_type = 'CLAS' object_name = 'ZCL_RAN' previous_level = 'D' findings_fixed = 1
+                change = zif_ccr_comparison=>change-better ) )
+      msg = `One row per object: level before, fixed findings, better or the same` ).
+  ENDMETHOD.
+
+
+  METHOD when_previous_clean_then_empty.
+    " ARRANGE the previous run checked other packages
+    given_two_classes( ).
+    assess( ).
+    DATA(previous_findings) = VALUE zif_ccr_level_rules=>findings(
+      ( object_type = 'CLAS' object_name = 'ZCL_ELSEWHERE' check_name = api_usage code = 'NOAPI' kind = 'E' )
+      ( object_type = 'CLAS' object_name = 'ZCL_RAN' check_name = 'CL_CI_TEST_SELECT' code = '0001' kind = 'W' ) ).
+
+    " ACT
+    DATA(changes) = cut->changes_since( previous_findings ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_initial(
+      act = changes
+      msg = `No clean core finding for the objects: no comparison, every object would look worse` ).
+  ENDMETHOD.
+
+
+  METHOD when_uses_then_levels_only.
+    " ARRANGE ZCL_RAN reads table BSEG and has a finding of another check; ZCL_CLEAN has none
+    given_two_classes( ).
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_CLEAN' ) INTO TABLE atc_reader->given_objects.
+    atc_reader->given_details = VALUE #(
+      ( object_name = 'ZCL_RAN'
+        detail      = VALUE #( check_name = api_usage code = 'INTRNL' kind = 'W'
+                               ref_object_type = `TABL` ref_object_name = `BSEG` successor = `I_JOURNALENTRY` ) )
+      ( object_name = 'ZCL_RAN'
+        detail      = VALUE #( check_name = 'CL_CI_TEST_SELECT' code = '0001' kind = 'W' ) )
+      ( object_name = 'ZCL_RAN'
+        detail      = VALUE #( check_name = api_usage code = 'ATTRIBUTE' kind = 'N' ) ) ).
+    assess( ).
+
+    " ACT
+    DATA(uses) = cut->sap_object_uses( ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals(
+      act = uses
+      exp = VALUE zif_ccr_impact=>sap_object_uses(
+              ( object_type = 'CLAS' object_name = 'ZCL_RAN' level = 'C'
+                ref_object_type = `TABL` ref_object_name = `BSEG` successor = `I_JOURNALENTRY` ) )
+      msg = `Only findings that stand for a level, with the SAP object and its successor` ).
+    cl_abap_unit_assert=>assert_equals( act = atc_reader->detail_requests
+                                        exp = VALUE string_table( ( `ZCL_IDLE` ) ( `ZCL_RAN` ) )
+                                        msg = `Details are read for objects with findings only` ).
+  ENDMETHOD.
+
+
+  METHOD when_summary_then_per_level.
+    " ARRANGE
+    given_two_classes( ).
+    assess( ).
+
+    " ACT
+    DATA(summary) = cut->summary( ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = lines( summary )
+                                        exp = 4
+                                        msg = `One line per level A to D` ).
+    cl_abap_unit_assert=>assert_equals(
+      act = summary[ level = 'C' ]
+      exp = VALUE zif_ccr_assessor=>summary_line( level = 'C' used = 1 total = 1 debt_score = 3 )
+      msg = `ZCL_RAN at level C, in use, debt 3` ).
+    cl_abap_unit_assert=>assert_equals(
+      act = summary[ level = 'D' ]
+      exp = VALUE zif_ccr_assessor=>summary_line( level = 'D' not_used = 1 total = 1 debt_score = 10 )
+      msg = `ZCL_IDLE at level D, not used, debt 10` ).
+  ENDMETHOD.
+
+
+  METHOD when_export_then_context.
+    " ARRANGE
+    given_two_classes( ).
+    assess( ).
+
+    " ACT
+    DATA(report) = cut->export_data(
+      run        = VALUE #( result_id = '6B3F0747197D1FD1BAB31227F2D7833D' title = 'ISD: Thursday, CW48 2026'
+                            checked_system = 'ISD' )
+      data_set   = VALUE #( description = 'Local data' system_id = 'ISD' date_from = '20200824'
+                            date_to = '20261205' days_available = 1246 )
+      created_on = '20261206' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals(
+      act = report-context
+      exp = VALUE zif_ccr_export=>report_context( tool_version      = zif_ccr_assessment=>tool_version
+                                                  run_title         = `ISD: Thursday, CW48 2026`
+                                                  run_id            = `6B3F0747197D1FD1BAB31227F2D7833D`
+                                                  checked_system    = `ISD`
+                                                  usage_description = `Local data`
+                                                  usage_system      = `ISD`
+                                                  usage_from        = '20200824'
+                                                  usage_to          = '20261205'
+                                                  usage_days        = 1246
+                                                  created_on        = '20261206' )
+      msg = `What the result rests on: run, usage data, version and date` ).
+  ENDMETHOD.
+
+
+  METHOD when_export_then_result.
+    " ARRANGE
+    given_two_classes( ).
+    DATA(assessments) = assess( ).
+
+    " ACT
+    DATA(report) = cut->export_data( run        = VALUE #( )
+                                     data_set   = VALUE #( )
+                                     created_on = '20261206' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = report-assessments
+                                        exp = assessments
+                                        msg = `Every object of the assessment` ).
+    cl_abap_unit_assert=>assert_equals( act = report-summary
+                                        exp = cut->summary( )
+                                        msg = `The summary of the assessment` ).
+    cl_abap_unit_assert=>assert_equals( act = report-share
+                                        exp = 0
+                                        msg = `Clean core share: no object at level A or B` ).
+  ENDMETHOD.
+
+
+  METHOD when_again_then_new_result.
+    " ARRANGE a first assessment, then packages without objects
+    given_two_classes( ).
+    assess( ).
+    CLEAR atc_reader->given_objects.
+
+    " ACT
+    assess( ).
+
+    " ASSERT
+    DATA(report) = cut->export_data( run        = VALUE #( )
+                                     data_set   = VALUE #( )
+                                     created_on = '20261206' ).
+    cl_abap_unit_assert=>assert_initial( act = report-assessments
+                                         msg = `Nothing is left of the assessment before` ).
+  ENDMETHOD.
+
+ENDCLASS.

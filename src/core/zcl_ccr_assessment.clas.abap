@@ -1,0 +1,348 @@
+"! <p class="shorttext synchronized" lang="EN">Clean core assessment of one ATC run</p>
+"! Runs the assessment with what the two readers deliver; every rule lies in the classes it
+"! calls (level rules, classifier, assessor, procedures, comparison).
+CLASS zcl_ccr_assessment DEFINITION
+  PUBLIC
+  FINAL
+  CREATE PUBLIC.
+
+  PUBLIC SECTION.
+    INTERFACES zif_ccr_assessment.
+
+    "! @parameter atc_reader   | Reads the ATC run; it keeps the findings of the assessed run
+    "! @parameter usage_reader | Reads the usage data
+    METHODS constructor
+      IMPORTING atc_reader   TYPE REF TO zif_ccr_atc_reader
+                usage_reader TYPE REF TO zif_ccr_usage_reader.
+
+  PRIVATE SECTION.
+    TYPES: BEGIN OF include_source,
+             include TYPE zif_ccr_procedures=>include_name,
+             lines   TYPE zif_ccr_procedures=>source_lines,
+           END OF include_source.
+
+    CONSTANTS class_type TYPE zif_ccr_level_rules=>object_type VALUE 'CLAS'.
+
+    DATA atc_reader TYPE REF TO zif_ccr_atc_reader.
+    DATA usage_reader TYPE REF TO zif_ccr_usage_reader.
+    DATA level_rules TYPE REF TO zif_ccr_level_rules.
+    DATA assessor TYPE REF TO zif_ccr_assessor.
+    DATA procedures TYPE REF TO zif_ccr_procedures.
+    "! The usage data set of the assessment
+    DATA usage_id TYPE zif_ccr_usage_reader=>data_set-usage_id.
+    "! The objects of the packages and object types, with their package
+    DATA scope_objects TYPE zif_ccr_classifier=>object_keys.
+    "! The findings of the assessed run, for the comparison with a previous run
+    DATA run_findings TYPE zif_ccr_level_rules=>findings.
+    "! The result of the assessment
+    DATA assessments TYPE zif_ccr_assessor=>assessments.
+    "! Sources read so far, one per include
+    DATA sources TYPE HASHED TABLE OF include_source WITH UNIQUE KEY include.
+
+    "! Usage of the service bindings that expose CDS views, from the calls of their services.
+    METHODS service_usages
+      IMPORTING relations     TYPE zif_ccr_assessor=>object_relations
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_usages.
+
+    "! Usage of the targets of relations - referrers, implementing classes - whose usage is not
+    "! read yet.
+    METHODS target_usages
+      IMPORTING relations     TYPE zif_ccr_assessor=>object_relations
+                usages        TYPE zif_ccr_assessor=>object_usages
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_usages.
+
+    "! The assessed objects that are neither used nor used (derived).
+    METHODS objects_not_in_use
+      RETURNING VALUE(result) TYPE zif_ccr_classifier=>object_keys.
+
+    "! For the objects that ran: their clean core findings in procedures that never ran.
+    METHODS never_ran_counts
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>finding_counts.
+
+    "! Include and line of the findings of one object that stand for a level.
+    METHODS clean_core_places
+      IMPORTING object_type   TYPE zif_ccr_level_rules=>object_type
+                object_name   TYPE zif_ccr_level_rules=>object_name
+                all_places    TYPE zif_ccr_atc_reader=>finding_place_list
+      RETURNING VALUE(result) TYPE zif_ccr_assessment=>places.
+
+    METHODS source_of
+      IMPORTING include       TYPE zif_ccr_procedures=>include_name
+      RETURNING VALUE(result) TYPE zif_ccr_procedures=>source_lines.
+
+    "! The object and the global classes of the procedures, to read their usage: a finding can
+    "! lie in an include of another class (probe 1.6); a local class has no object of its own,
+    "! its usage rows belong to the object.
+    METHODS owners_of
+      IMPORTING object_type   TYPE zif_ccr_level_rules=>object_type
+                object_name   TYPE zif_ccr_level_rules=>object_name
+                places        TYPE zif_ccr_assessment=>places
+      RETURNING VALUE(result) TYPE zif_ccr_classifier=>object_keys.
+
+    "! A level other than A among the levels: the run has a clean core finding for the objects.
+    METHODS has_finding
+      IMPORTING object_levels TYPE zif_ccr_classifier=>object_levels
+      RETURNING VALUE(result) TYPE abap_bool.
+
+ENDCLASS.
+
+
+CLASS zcl_ccr_assessment IMPLEMENTATION.
+
+  METHOD constructor.
+    me->atc_reader   = atc_reader.
+    me->usage_reader = usage_reader.
+    level_rules = NEW zcl_ccr_level_rules( ).
+    assessor    = NEW zcl_ccr_assessor( ).
+    procedures  = NEW zcl_ccr_procedures( ).
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_assessment~assess.
+    CLEAR assessments.
+    usage_id = scope-usage_id.
+    " the packages and object types are the scope; the classifier leaves out findings of
+    " objects outside it, and without objects there is nothing to assess
+    scope_objects = atc_reader->objects( packages     = scope-packages
+                                         object_types = scope-object_types ).
+    IF scope_objects IS INITIAL.
+      RETURN.
+    ENDIF.
+    run_findings = atc_reader->findings( scope-result_id ).
+    DATA(classifier) = CAST zif_ccr_classifier( NEW zcl_ccr_classifier( level_rules ) ).
+    DATA(object_levels) = classifier->classify( findings = run_findings
+                                                objects  = scope_objects ).
+
+    " usage is read for every classified object: one missing here would count as not used
+    DATA(usages) = usage_reader->usages( usage_id = usage_id
+                                         objects  = CORRESPONDING #( object_levels ) ).
+    DATA(relations) = atc_reader->relations( scope_objects ).
+    INSERT LINES OF service_usages( relations ) INTO TABLE usages.
+    INSERT LINES OF target_usages( relations = relations
+                                   usages    = usages ) INTO TABLE usages.
+    assessments = assessor->assess( object_levels = object_levels
+                                    usages        = usages
+                                    relations     = relations ).
+
+    " where-used only for the objects not in use: only their state can change, and reading it
+    " for every object would take long
+    DATA(referrers) = atc_reader->referrers( objects_not_in_use( ) ).
+    INSERT LINES OF referrers INTO TABLE relations.
+    INSERT LINES OF target_usages( relations = referrers
+                                   usages    = usages ) INTO TABLE usages.
+    assessments = assessor->assess( object_levels = object_levels
+                                    usages        = usages
+                                    relations     = relations ).
+    " the objects that ran stay so: their findings in procedures that never ran set the next step
+    assessments = assessor->assess( object_levels = object_levels
+                                    usages        = usages
+                                    relations     = relations
+                                    never_ran     = never_ran_counts( ) ).
+    result = assessments.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_assessment~assessed_objects.
+    result = scope_objects.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_assessment~summary.
+    result = assessor->summarize( assessments ).
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_assessment~changes_since.
+    DATA(classifier) = CAST zif_ccr_classifier( NEW zcl_ccr_classifier( level_rules ) ).
+    DATA(previous_levels) = classifier->classify( findings = previous_findings
+                                                  objects  = scope_objects ).
+    IF has_finding( previous_levels ) = abap_false.
+      RETURN.
+    ENDIF.
+    DATA(comparison) = CAST zif_ccr_comparison( NEW zcl_ccr_comparison( level_rules ) ).
+    result = comparison->compare( current           = CORRESPONDING #( assessments )
+                                  previous          = previous_levels
+                                  current_findings  = run_findings
+                                  previous_findings = previous_findings ).
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_assessment~sap_object_uses.
+    " the details unpack the attributes of each finding: only objects with findings
+    LOOP AT assessments REFERENCE INTO DATA(assessment) WHERE level <> zif_ccr_level_rules=>level-a.
+      DATA(details) = atc_reader->finding_details( object_type = assessment->object_type
+                                                   object_name = assessment->object_name ).
+      LOOP AT details REFERENCE INTO DATA(detail).
+        DATA(level) = level_rules->level_of( VALUE #( object_type = assessment->object_type
+                                                      object_name = assessment->object_name
+                                                      check_name  = detail->check_name
+                                                      code        = detail->code
+                                                      kind        = detail->kind ) ).
+        IF level <> zif_ccr_level_rules=>level-none.
+          INSERT VALUE #( object_type     = assessment->object_type
+                          object_name     = assessment->object_name
+                          level           = level
+                          ref_object_type = detail->ref_object_type
+                          ref_object_name = detail->ref_object_name
+                          successor       = detail->successor ) INTO TABLE result.
+        ENDIF.
+      ENDLOOP.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_assessment~procedures_of.
+    result = places.
+    LOOP AT result REFERENCE INTO DATA(place) WHERE include IS NOT INITIAL.
+      DATA(procedure) = procedures->procedure_at( source  = source_of( place->include )
+                                                  line    = place->line
+                                                  include = place->include ).
+      place->procedure_class = procedure-class_name.
+      place->procedure_name  = procedure-name.
+    ENDLOOP.
+    DATA(owners) = owners_of( object_type = object_type
+                              object_name = object_name
+                              places      = result ).
+    DATA(usages) = usage_reader->procedure_usages( usage_id = usage_id
+                                                   objects  = owners ).
+    LOOP AT result REFERENCE INTO place.
+      DATA(procedure_run) = procedures->run_of( procedure = VALUE #( class_name = place->procedure_class
+                                                                     name       = place->procedure_name )
+                                                usages    = usages ).
+      place->ran        = procedure_run-ran.
+      place->executions = procedure_run-executions.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_assessment~export_data.
+    DATA(summary) = assessor->summarize( assessments ).
+    result = VALUE #( context     = VALUE #( tool_version      = zif_ccr_assessment=>tool_version
+                                             run_title         = run-title
+                                             run_id            = |{ run-result_id }|
+                                             checked_system    = run-checked_system
+                                             usage_description = data_set-description
+                                             usage_system      = data_set-system_id
+                                             usage_from        = data_set-date_from
+                                             usage_to          = data_set-date_to
+                                             usage_days        = data_set-days_available
+                                             created_on        = created_on )
+                      summary     = summary
+                      share       = assessor->clean_core_share( summary )
+                      assessments = assessments ).
+  ENDMETHOD.
+
+
+  METHOD service_usages.
+    DATA services TYPE zif_ccr_classifier=>object_keys.
+
+    LOOP AT relations REFERENCE INTO DATA(relation)
+         WHERE relation = zif_ccr_assessor=>relation-service.
+      INSERT VALUE #( object_type = relation->target_type
+                      object_name = relation->target_name ) INTO TABLE services.
+    ENDLOOP.
+    " the calls are read from many rows: only when a checked CDS view is exposed
+    IF services IS INITIAL.
+      RETURN.
+    ENDIF.
+    result = assessor->service_usages( services = services
+                                       calls    = usage_reader->service_calls( usage_id ) ).
+  ENDMETHOD.
+
+
+  METHOD target_usages.
+    DATA targets TYPE zif_ccr_classifier=>object_keys.
+
+    " the usage of the checked objects is read already; an object without a row did not run
+    LOOP AT relations REFERENCE INTO DATA(relation)
+         WHERE    relation = zif_ccr_assessor=>relation-referrer
+               OR relation = zif_ccr_assessor=>relation-implementation.
+      IF     relation->target_type IS NOT INITIAL
+         AND NOT line_exists( scope_objects[ object_type = relation->target_type
+                                             object_name = relation->target_name ] )
+         AND NOT line_exists( usages[ object_type = relation->target_type
+                                      object_name = relation->target_name ] ).
+        INSERT VALUE #( object_type = relation->target_type
+                        object_name = relation->target_name ) INTO TABLE targets.
+      ENDIF.
+    ENDLOOP.
+    IF targets IS INITIAL.
+      RETURN.
+    ENDIF.
+    result = usage_reader->usages( usage_id = usage_id
+                                   objects  = targets ).
+  ENDMETHOD.
+
+
+  METHOD objects_not_in_use.
+    LOOP AT assessments REFERENCE INTO DATA(assessment)
+         WHERE     usage_state <> zif_ccr_assessor=>usage_state-used
+               AND usage_state <> zif_ccr_assessor=>usage_state-derived.
+      INSERT VALUE #( object_type = assessment->object_type
+                      object_name = assessment->object_name ) INTO TABLE result.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD never_ran_counts.
+    DATA(all_places) = atc_reader->finding_places( ).
+    LOOP AT assessments REFERENCE INTO DATA(assessment)
+         WHERE usage_state = zif_ccr_assessor=>usage_state-used
+           AND level      <> zif_ccr_level_rules=>level-a.
+      DATA(object_places) = zif_ccr_assessment~procedures_of(
+        object_type = assessment->object_type
+        object_name = assessment->object_name
+        places      = clean_core_places( object_type = assessment->object_type
+                                         object_name = assessment->object_name
+                                         all_places  = all_places ) ).
+      DATA(never_ran) = 0.
+      LOOP AT object_places TRANSPORTING NO FIELDS WHERE ran = zif_ccr_procedures=>ran_state-no.
+        never_ran += 1.
+      ENDLOOP.
+      IF never_ran > 0.
+        INSERT VALUE #( object_type = assessment->object_type
+                        object_name = assessment->object_name
+                        findings    = never_ran ) INTO TABLE result.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD clean_core_places.
+    LOOP AT all_places REFERENCE INTO DATA(place)
+         WHERE object_type = object_type AND object_name = object_name.
+      IF level_rules->level_of( CORRESPONDING #( place->* ) ) <> zif_ccr_level_rules=>level-none.
+        INSERT VALUE #( include = place->include
+                        line    = place->line ) INTO TABLE result.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD source_of.
+    IF NOT line_exists( sources[ include = include ] ).
+      INSERT VALUE #( include = include
+                      lines   = atc_reader->source_of( include ) ) INTO TABLE sources.
+    ENDIF.
+    result = sources[ include = include ]-lines.
+  ENDMETHOD.
+
+
+  METHOD owners_of.
+    result = VALUE #( ( object_type = object_type
+                        object_name = object_name ) ).
+    LOOP AT places REFERENCE INTO DATA(place) WHERE procedure_class IS NOT INITIAL.
+      INSERT VALUE #( object_type = class_type
+                      object_name = place->procedure_class ) INTO TABLE result.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD has_finding.
+    LOOP AT object_levels TRANSPORTING NO FIELDS WHERE level <> zif_ccr_level_rules=>level-a.
+      result = abap_true.
+      RETURN.
+    ENDLOOP.
+  ENDMETHOD.
+
+ENDCLASS.

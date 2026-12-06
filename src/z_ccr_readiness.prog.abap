@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.15 ()               \   #*
+*#      |       __)    /        Version: 1.16 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -114,6 +114,12 @@
 *& Date           : 29/11/2026                                         *
 *& Change Request :                                                    *
 *&--------------------------------------------------------------------&*
+*& Description    : The assessment runs in ZCL_CCR_ASSESSMENT; the     *
+*&                  report keeps screen, value helps, lists, download  *
+*& Author         : George Drakos                                      *
+*& Date           : 06/12/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
 REPORT z_ccr_readiness.
 *&---------------------------------------------------------------------*
 *& GLOBAL DATA DECLARATION
@@ -220,65 +226,6 @@ CLASS lcl_atc_guide DEFINITION FINAL CREATE PUBLIC.
 ENDCLASS.
 
 *&----------------------------------------------------------------------*
-*&CLASS lcl_procedure_runs DEFINITION
-*&----------------------------------------------------------------------*
-"! The procedure of findings and whether it ran, for the list and the findings popup: reads the
-"! source of each include once and the usage per procedure of the object.
-CLASS lcl_procedure_runs DEFINITION FINAL CREATE PUBLIC.
-
-  PUBLIC SECTION.
-    "! A finding by its include and line, with its procedure and whether that ran
-    TYPES: BEGIN OF place,
-             include         TYPE zif_ccr_procedures=>include_name,
-             line            TYPE i,
-             procedure_class TYPE zif_ccr_procedures=>class_name,
-             procedure_name  TYPE zif_ccr_procedures=>procedure_name,
-             ran             TYPE zif_ccr_procedures=>ran_code,
-             executions      TYPE zif_ccr_assessor=>execution_count,
-           END OF place.
-    TYPES places TYPE STANDARD TABLE OF place WITH EMPTY KEY.
-
-    METHODS constructor
-      IMPORTING atc_reader   TYPE REF TO zif_ccr_atc_reader
-                usage_reader TYPE REF TO zif_ccr_usage_reader
-                usage_id     TYPE susg_admin-usgid.
-
-    "! The procedure of each place of an object's findings and whether it ran.
-    METHODS resolve
-      IMPORTING object_type TYPE zif_ccr_level_rules=>object_type
-                object_name TYPE zif_ccr_level_rules=>object_name
-      CHANGING  places      TYPE places.
-
-  PRIVATE SECTION.
-    TYPES: BEGIN OF include_source,
-             include TYPE zif_ccr_procedures=>include_name,
-             lines   TYPE zif_ccr_procedures=>source_lines,
-           END OF include_source.
-    CONSTANTS class_type TYPE zif_ccr_level_rules=>object_type VALUE 'CLAS'.
-
-    DATA atc_reader TYPE REF TO zif_ccr_atc_reader.
-    DATA usage_reader TYPE REF TO zif_ccr_usage_reader.
-    DATA usage_id TYPE susg_admin-usgid.
-    DATA procedures TYPE REF TO zif_ccr_procedures.
-    "! Sources read so far, one per include
-    DATA sources TYPE HASHED TABLE OF include_source WITH UNIQUE KEY include.
-
-    METHODS source_of
-      IMPORTING include       TYPE zif_ccr_procedures=>include_name
-      RETURNING VALUE(result) TYPE zif_ccr_procedures=>source_lines.
-
-    "! The object and the global classes of the procedures, to read their usage: a finding can
-    "! lie in an include of another class (probe 1.6); a local class has no object of its own,
-    "! its usage rows belong to the object.
-    METHODS owners_of
-      IMPORTING object_type   TYPE zif_ccr_level_rules=>object_type
-                object_name   TYPE zif_ccr_level_rules=>object_name
-                places        TYPE places
-      RETURNING VALUE(result) TYPE zif_ccr_classifier=>object_keys.
-
-ENDCLASS.
-
-*&----------------------------------------------------------------------*
 *&CLASS lcl_alv DEFINITION
 *&----------------------------------------------------------------------*
 "! Shows the assessment as ALV list. Above it: the ATC run and the system it checked, the usage
@@ -297,15 +244,15 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
            END OF comparison.
 
     METHODS display
-      IMPORTING assessments  TYPE zif_ccr_assessor=>assessments
-                summary      TYPE zif_ccr_assessor=>summary
-                run          TYPE zif_ccr_atc_reader=>run
-                data_set     TYPE zif_ccr_usage_reader=>data_set
-                atc_reader   TYPE REF TO zif_ccr_atc_reader
-                usage_reader TYPE REF TO zif_ccr_usage_reader
-                objects      TYPE zif_ccr_classifier=>object_keys
-                changelogs   TYPE zif_ccr_atc_reader=>changelog_list
-                comparison   TYPE comparison OPTIONAL.
+      IMPORTING assessments TYPE zif_ccr_assessor=>assessments
+                summary     TYPE zif_ccr_assessor=>summary
+                run         TYPE zif_ccr_atc_reader=>run
+                data_set    TYPE zif_ccr_usage_reader=>data_set
+                atc_reader  TYPE REF TO zif_ccr_atc_reader
+                flow        TYPE REF TO zif_ccr_assessment
+                objects     TYPE zif_ccr_classifier=>object_keys
+                changelogs  TYPE zif_ccr_atc_reader=>changelog_list
+                comparison  TYPE comparison OPTIONAL.
 
   PRIVATE SECTION.
     "! A row of the list: the assessment with the color of its level
@@ -370,7 +317,8 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
     "! The object whose findings the popup shows
     DATA popup_object TYPE zif_ccr_assessor=>assessment.
     DATA reader TYPE REF TO zif_ccr_atc_reader.
-    DATA procedure_runs TYPE REF TO lcl_procedure_runs.
+    "! The assessment the list shows: it finds the procedure of a finding and whether it ran
+    DATA flow TYPE REF TO zif_ccr_assessment.
     DATA level_rules TYPE REF TO zif_ccr_level_rules.
 
     METHODS name_columns
@@ -549,7 +497,8 @@ ENDCLASS.
 *&----------------------------------------------------------------------*
 *&CLASS lcl_application DEFINITION
 *&----------------------------------------------------------------------*
-"! Composition root: reads the ATC run and the usage data, classifies and assesses the objects.
+"! Composition root: checks the selection, lets ZCL_CCR_ASSESSMENT assess the run with the two
+"! readers, and shows the result in the output chosen on the screen.
 CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
 
   PUBLIC SECTION.
@@ -571,8 +520,6 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
                  json     TYPE c LENGTH 1 VALUE 'J',
                  html     TYPE c LENGTH 1 VALUE 'H',
                END OF output.
-    "! Version of the tool, written into the exports
-    CONSTANTS tool_version TYPE string VALUE `0.7.0`.
 
     METHODS constructor
       IMPORTING selection TYPE screen_selection.
@@ -583,11 +530,8 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
     DATA selection TYPE screen_selection.
     DATA atc_reader TYPE REF TO zif_ccr_atc_reader.
     DATA usage_reader TYPE REF TO zif_ccr_usage_reader.
-    DATA assessor TYPE REF TO zif_ccr_assessor.
-    "! The objects of the packages and object types on the screen, with their package
-    DATA objects TYPE zif_ccr_classifier=>object_keys.
-    "! The findings of the chosen run, for the comparison with a previous run
-    DATA run_findings TYPE zif_ccr_level_rules=>findings.
+    "! The assessment of the chosen run
+    DATA flow TYPE REF TO zif_ccr_assessment.
 
     "! The chosen run, if it is a complete run of the check variant; initial otherwise.
     METHODS chosen_run
@@ -610,15 +554,6 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
       IMPORTING atc_run       TYPE zif_ccr_atc_reader=>run
       RETURNING VALUE(result) TYPE abap_bool.
 
-    "! Findings and objects of the run, classified, then assessed with their usage, the calls of
-    "! the services that expose CDS views and the usage of implementing classes. The objects that
-    "! are not in use are assessed again with the code that refers to them: an object that did
-    "! not run may be kept by it, one whose usage cannot be measured may be used (derived).
-    METHODS assess
-      IMPORTING result_id     TYPE satc_d_result_id
-                usage_id      TYPE susg_admin-usgid
-      RETURNING VALUE(result) TYPE zif_ccr_assessor=>assessments.
-
     "! The previous run on the screen, if it is a complete run of the check variant that checked
     "! this system; initial with a message otherwise.
     METHODS chosen_previous_run
@@ -628,15 +563,7 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
     "! complete run of the check variant that checked this system, or when it has no clean core
     "! finding for the objects (it checked other packages).
     METHODS comparison_of
-      IMPORTING assessments   TYPE zif_ccr_assessor=>assessments
       RETURNING VALUE(result) TYPE lcl_alv=>comparison.
-
-    "! The result for the export: what it rests on, the summary and every object.
-    METHODS export_report
-      IMPORTING assessments   TYPE zif_ccr_assessor=>assessments
-                atc_run       TYPE zif_ccr_atc_reader=>run
-                data_set      TYPE zif_ccr_usage_reader=>data_set
-      RETURNING VALUE(result) TYPE zif_ccr_export=>report.
 
     "! Shows the result in the output chosen on the screen.
     METHODS show
@@ -648,26 +575,6 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
     METHODS show_impact
       IMPORTING assessments TYPE zif_ccr_assessor=>assessments
                 atc_run     TYPE zif_ccr_atc_reader=>run.
-
-    "! For the objects that ran: their clean core findings in procedures that never ran.
-    METHODS never_ran_counts
-      IMPORTING assessments   TYPE zif_ccr_assessor=>assessments
-                usage_id      TYPE susg_admin-usgid
-      RETURNING VALUE(result) TYPE zif_ccr_assessor=>finding_counts.
-
-    "! Usage of the targets of relations - referrers, implementing classes - whose usage is not
-    "! read yet.
-    METHODS target_usages
-      IMPORTING usage_id      TYPE susg_admin-usgid
-                relations     TYPE zif_ccr_assessor=>object_relations
-                usages        TYPE zif_ccr_assessor=>object_usages
-      RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_usages.
-
-    "! Usage of the service bindings that expose CDS views, from the calls of their services.
-    METHODS service_usages
-      IMPORTING usage_id      TYPE susg_admin-usgid
-                relations     TYPE zif_ccr_assessor=>object_relations
-      RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_usages.
 
 ENDCLASS.
 
@@ -904,60 +811,6 @@ ENDCLASS.
 *&----------------------------------------------------------------------*
 *&CLASS lcl_alv IMPLEMENTATION
 *&----------------------------------------------------------------------*
-CLASS lcl_procedure_runs IMPLEMENTATION.
-
-  METHOD constructor.
-    me->atc_reader   = atc_reader.
-    me->usage_reader = usage_reader.
-    me->usage_id     = usage_id.
-    procedures = NEW zcl_ccr_procedures( ).
-  ENDMETHOD.
-
-
-  METHOD resolve.
-    LOOP AT places REFERENCE INTO DATA(place) WHERE include IS NOT INITIAL.
-      DATA(procedure) = procedures->procedure_at( source  = source_of( place->include )
-                                                  line    = place->line
-                                                  include = place->include ).
-      place->procedure_class = procedure-class_name.
-      place->procedure_name  = procedure-name.
-    ENDLOOP.
-    DATA(owners) = owners_of( object_type = object_type
-                              object_name = object_name
-                              places      = places ).
-    DATA(usages) = usage_reader->procedure_usages( usage_id = usage_id
-                                                   objects  = owners ).
-    LOOP AT places REFERENCE INTO place.
-      DATA(run) = procedures->run_of( procedure = VALUE #( class_name = place->procedure_class
-                                                           name       = place->procedure_name )
-                                      usages    = usages ).
-      place->ran        = run-ran.
-      place->executions = run-executions.
-    ENDLOOP.
-  ENDMETHOD.
-
-
-  METHOD source_of.
-    IF NOT line_exists( sources[ include = include ] ).
-      INSERT VALUE #( include = include
-                      lines   = atc_reader->source_of( include ) ) INTO TABLE sources.
-    ENDIF.
-    result = sources[ include = include ]-lines.
-  ENDMETHOD.
-
-
-  METHOD owners_of.
-    result = VALUE #( ( object_type = object_type
-                        object_name = object_name ) ).
-    LOOP AT places REFERENCE INTO DATA(place) WHERE procedure_class IS NOT INITIAL.
-      INSERT VALUE #( object_type = class_type
-                      object_name = place->procedure_class ) INTO TABLE result.
-    ENDLOOP.
-  ENDMETHOD.
-
-ENDCLASS.
-
-
 CLASS lcl_alv IMPLEMENTATION.
 
   METHOD display.
@@ -971,9 +824,7 @@ CLASS lcl_alv IMPLEMENTATION.
     " the worklist: objects in use with the highest debt first, the ones to retire last
     SORT rows BY work_group debt_score DESCENDING level DESCENDING object_type object_name.
     reader = atc_reader.
-    procedure_runs = NEW #( atc_reader   = atc_reader
-                            usage_reader = usage_reader
-                            usage_id     = data_set-usage_id ).
+    me->flow = flow.
     level_rules = NEW zcl_ccr_level_rules( ).
     TRY.
         cl_salv_table=>factory( IMPORTING r_salv_table = DATA(alv)
@@ -1015,7 +866,7 @@ CLASS lcl_alv IMPLEMENTATION.
                                      ( name = 'PROPOSAL'    text = TEXT-c10 )
                                      ( name = 'PACKAGE'     text = TEXT-c23 )
                                      ( name = 'RELATED_BY'     text = TEXT-c24 )
-                                     ( name = 'RELATED_OBJECT' text = TEXT-c25 )
+                                     ( name = 'RELATED_OBJECT' text = TEXT-c25 short = TEXT-c56 )
                                      ( name = 'FINDINGS_UPGRADE' text = TEXT-c26 short = TEXT-c29 )
                                      ( name = 'DEBT_SCORE' text = TEXT-c28 )
                                      ( name = 'FINDINGS_SUCCESSOR' text = TEXT-c35 short = TEXT-c36 )
@@ -1185,12 +1036,11 @@ CLASS lcl_alv IMPLEMENTATION.
        AND assessment-usage_state <> zif_ccr_assessor=>usage_state-not_used.
       RETURN.
     ENDIF.
-    DATA(places) = VALUE lcl_procedure_runs=>places( FOR row IN findings
-                                                     ( include = row-sub_object
-                                                       line    = row-line ) ).
-    procedure_runs->resolve( EXPORTING object_type = assessment-object_type
-                                       object_name = assessment-object_name
-                             CHANGING  places      = places ).
+    DATA(places) = flow->procedures_of( object_type = assessment-object_type
+                                        object_name = assessment-object_name
+                                        places      = VALUE #( FOR row IN findings
+                                                               ( include = row-sub_object
+                                                                 line    = row-line ) ) ).
     LOOP AT findings REFERENCE INTO DATA(finding).
       DATA(place) = places[ sy-tabix ].
       finding->procedure_class = place-procedure_class.
@@ -1214,7 +1064,7 @@ CLASS lcl_alv IMPLEMENTATION.
     set_look( popup ).
     name_columns( columns = popup->get_columns( )
                   texts   = VALUE #( ( name = 'LEVEL'           text = TEXT-c03 )
-                                     ( name = 'CHECK_NAME'      text = TEXT-c20 )
+                                     ( name = 'CHECK_NAME'      text = TEXT-c20 short = TEXT-c57 )
                                      ( name = 'CHECK_TITLE'     text = TEXT-c13 )
                                      ( name = 'CODE'            text = TEXT-c14 )
                                      ( name = 'MESSAGE'         text = TEXT-c22 )
@@ -1222,9 +1072,9 @@ CLASS lcl_alv IMPLEMENTATION.
                                      ( name = 'SUB_OBJECT'      text = TEXT-c15 )
                                      ( name = 'LINE'            text = TEXT-c16 )
                                      ( name = 'REF_OBJECT_TYPE' text = TEXT-c17 )
-                                     ( name = 'REF_OBJECT_NAME' text = TEXT-c18 )
+                                     ( name = 'REF_OBJECT_NAME' text = TEXT-c18 short = TEXT-c58 )
                                      ( name = 'SUCCESSOR'       text = TEXT-c19 )
-                                     ( name = 'BREAKS_AT_UPGRADE' text = TEXT-c27 )
+                                     ( name = 'BREAKS_AT_UPGRADE' text = TEXT-c27 short = TEXT-c59 )
                                      ( name = 'PROCEDURE_CLASS' text = TEXT-c30 short = TEXT-c52 )
                                      ( name = 'PROCEDURE_NAME'  text = TEXT-c31 )
                                      ( name = 'RAN'             text = TEXT-c32 )
@@ -1441,7 +1291,7 @@ CLASS lcl_impact_alv IMPLEMENTATION.
   METHOD name_columns.
     " name, text, and a short text where the first 10 characters of the text do not say it
     DATA(texts) = VALUE string_table( ( |REF_OBJECT_TYPE;{ TEXT-c17 }| )
-                                      ( |REF_OBJECT_NAME;{ TEXT-c18 }| )
+                                      ( |REF_OBJECT_NAME;{ TEXT-c18 };{ TEXT-c58 }| )
                                       ( |SUCCESSOR;{ TEXT-c19 }| )
                                       ( |LEVEL;{ TEXT-c03 }| )
                                       ( |FINDINGS;{ TEXT-c42 }| )
@@ -1554,7 +1404,8 @@ CLASS lcl_application IMPLEMENTATION.
     me->selection = selection.
     atc_reader    = NEW zcl_ccr_atc_reader( ).
     usage_reader  = NEW zcl_ccr_usage_reader( ).
-    assessor      = NEW zcl_ccr_assessor( ).
+    flow          = NEW zcl_ccr_assessment( atc_reader   = atc_reader
+                                            usage_reader = usage_reader ).
   ENDMETHOD.
 
 
@@ -1575,8 +1426,10 @@ CLASS lcl_application IMPLEMENTATION.
       RETURN.
     ENDIF.
 
-    DATA(assessments) = assess( result_id = atc_run-result_id
-                                usage_id  = data_set-usage_id ).
+    DATA(assessments) = flow->assess( VALUE #( result_id    = atc_run-result_id
+                                               packages     = selection-packages
+                                               object_types = selection-object_types
+                                               usage_id     = data_set-usage_id ) ).
     IF assessments IS INITIAL.
       MESSAGE TEXT-e03 TYPE 'S' DISPLAY LIKE 'E'.
       RETURN.
@@ -1595,45 +1448,27 @@ CLASS lcl_application IMPLEMENTATION.
                      atc_run     = atc_run ).
       WHEN output-json.
         lcl_download=>save( content   = NEW zcl_ccr_export( )->zif_ccr_export~to_json(
-                                          export_report( assessments = assessments
-                                                         atc_run     = atc_run
-                                                         data_set    = data_set ) )
+                                          flow->export_data( run        = atc_run
+                                                             data_set   = data_set
+                                                             created_on = sy-datum ) )
                             file_name = |clean-core-{ atc_run-result_id }.json| ).
       WHEN output-html.
         lcl_download=>save( content   = NEW zcl_ccr_export( )->zif_ccr_export~to_html(
-                                          export_report( assessments = assessments
-                                                         atc_run     = atc_run
-                                                         data_set    = data_set ) )
+                                          flow->export_data( run        = atc_run
+                                                             data_set   = data_set
+                                                             created_on = sy-datum ) )
                             file_name = |clean-core-{ atc_run-result_id }.html| ).
       WHEN OTHERS.
-        NEW lcl_alv( )->display( assessments  = assessments
-                                 summary      = assessor->summarize( assessments )
-                                 run          = atc_run
-                                 data_set     = data_set
-                                 atc_reader   = atc_reader
-                                 usage_reader = usage_reader
-                                 objects      = objects
-                                 changelogs   = atc_reader->changelogs( )
-                                 comparison   = comparison_of( assessments ) ).
+        NEW lcl_alv( )->display( assessments = assessments
+                                 summary     = flow->summary( )
+                                 run         = atc_run
+                                 data_set    = data_set
+                                 atc_reader  = atc_reader
+                                 flow        = flow
+                                 objects     = flow->assessed_objects( )
+                                 changelogs  = atc_reader->changelogs( )
+                                 comparison  = comparison_of( ) ).
     ENDCASE.
-  ENDMETHOD.
-
-
-  METHOD export_report.
-    DATA(summary) = assessor->summarize( assessments ).
-    result = VALUE #( context     = VALUE #( tool_version      = tool_version
-                                             run_title         = atc_run-title
-                                             run_id            = |{ atc_run-result_id }|
-                                             checked_system    = atc_run-checked_system
-                                             usage_description = data_set-description
-                                             usage_system      = data_set-system_id
-                                             usage_from        = data_set-date_from
-                                             usage_to          = data_set-date_to
-                                             usage_days        = data_set-days_available
-                                             created_on        = sy-datum )
-                      summary     = summary
-                      share       = assessor->clean_core_share( summary )
-                      assessments = assessments ).
   ENDMETHOD.
 
 
@@ -1660,26 +1495,14 @@ CLASS lcl_application IMPLEMENTATION.
     ENDIF.
     " a reader of its own: the other one keeps the findings of the chosen run for the popup
     DATA(previous_reader) = CAST zif_ccr_atc_reader( NEW zcl_ccr_atc_reader( ) ).
-    DATA(previous_findings) = previous_reader->findings( previous_run-result_id ).
-    DATA(rules) = CAST zif_ccr_level_rules( NEW zcl_ccr_level_rules( ) ).
-    DATA(previous_levels) = CAST zif_ccr_classifier( NEW zcl_ccr_classifier( rules ) )->classify(
-                              findings = previous_findings
-                              objects  = objects ).
-    " an ATC result does not list the objects it checked: a run without any clean core finding
-    " for these objects most likely checked other packages, and every object would look worse
-    LOOP AT previous_levels TRANSPORTING NO FIELDS WHERE level <> zif_ccr_level_rules=>level-a.
-      EXIT.
-    ENDLOOP.
-    IF sy-subrc <> 0.
+    DATA(changes) = flow->changes_since( previous_reader->findings( previous_run-result_id ) ).
+    " a run without any clean core finding for these objects most likely checked other packages
+    IF changes IS INITIAL.
       MESSAGE TEXT-e13 TYPE 'S' DISPLAY LIKE 'W'.
       RETURN.
     ENDIF.
-    DATA(comparison) = CAST zif_ccr_comparison( NEW zcl_ccr_comparison( rules ) ).
     result = VALUE #( run     = previous_run
-                      changes = comparison->compare( current           = CORRESPONDING #( assessments )
-                                                     previous          = previous_levels
-                                                     current_findings  = run_findings
-                                                     previous_findings = previous_findings ) ).
+                      changes = changes ).
   ENDMETHOD.
 
 
@@ -1719,162 +1542,14 @@ CLASS lcl_application IMPLEMENTATION.
   ENDMETHOD.
 
 
-  METHOD assess.
-    " the packages and object types on the screen are the scope; the classifier leaves out
-    " findings of objects outside it, and without objects there is nothing to assess
-    objects = atc_reader->objects( packages     = selection-packages
-                                   object_types = selection-object_types ).
-    IF objects IS INITIAL.
-      RETURN.
-    ENDIF.
-    DATA(findings) = atc_reader->findings( result_id ).
-    run_findings = findings.
-
-    DATA(classifier) = CAST zif_ccr_classifier( NEW zcl_ccr_classifier( NEW zcl_ccr_level_rules( ) ) ).
-    DATA(object_levels) = classifier->classify( findings = findings
-                                                objects  = objects ).
-
-    " usage is read for every classified object: one missing here would count as not used
-    DATA(usages) = usage_reader->usages( usage_id = usage_id
-                                         objects  = CORRESPONDING #( object_levels ) ).
-    DATA(relations) = atc_reader->relations( objects ).
-    INSERT LINES OF service_usages( usage_id  = usage_id
-                                    relations = relations ) INTO TABLE usages.
-    INSERT LINES OF target_usages( usage_id  = usage_id
-                                   relations = relations
-                                   usages    = usages ) INTO TABLE usages.
-    result = assessor->assess( object_levels = object_levels
-                               usages        = usages
-                               relations     = relations ).
-
-    " where-used only for the objects not in use: only their state can change, and reading it
-    " for every object would take long
-    DATA(candidates) = VALUE zif_ccr_classifier=>object_keys(
-      FOR assessment IN result WHERE (     usage_state <> zif_ccr_assessor=>usage_state-used
-                                       AND usage_state <> zif_ccr_assessor=>usage_state-derived )
-      ( object_type = assessment-object_type
-        object_name = assessment-object_name ) ).
-    DATA(referrers) = atc_reader->referrers( candidates ).
-    INSERT LINES OF referrers INTO TABLE relations.
-    INSERT LINES OF target_usages( usage_id  = usage_id
-                                   relations = referrers
-                                   usages    = usages ) INTO TABLE usages.
-    result = assessor->assess( object_levels = object_levels
-                               usages        = usages
-                               relations     = relations ).
-    " the objects that ran stay so: their findings in procedures that never ran set the next step
-    result = assessor->assess( object_levels = object_levels
-                               usages        = usages
-                               relations     = relations
-                               never_ran     = never_ran_counts( assessments = result
-                                                                 usage_id    = usage_id ) ).
-  ENDMETHOD.
-
-
   METHOD show_impact.
-    DATA uses TYPE zif_ccr_impact=>sap_object_uses.
-
-    DATA(level_rules) = CAST zif_ccr_level_rules( NEW zcl_ccr_level_rules( ) ).
-    " the details unpack the attributes of each finding: only objects with findings
-    LOOP AT assessments REFERENCE INTO DATA(assessment) WHERE level <> zif_ccr_level_rules=>level-a.
-      DATA(details) = atc_reader->finding_details( object_type = assessment->object_type
-                                                   object_name = assessment->object_name ).
-      LOOP AT details REFERENCE INTO DATA(detail).
-        DATA(level) = level_rules->level_of( VALUE #( object_type = assessment->object_type
-                                                      object_name = assessment->object_name
-                                                      check_name  = detail->check_name
-                                                      code        = detail->code
-                                                      kind        = detail->kind ) ).
-        IF level <> zif_ccr_level_rules=>level-none.
-          INSERT VALUE #( object_type     = assessment->object_type
-                          object_name     = assessment->object_name
-                          level           = level
-                          ref_object_type = detail->ref_object_type
-                          ref_object_name = detail->ref_object_name
-                          successor       = detail->successor ) INTO TABLE uses.
-        ENDIF.
-      ENDLOOP.
-    ENDLOOP.
+    DATA(uses) = flow->sap_object_uses( ).
     NEW lcl_impact_alv( )->display( impacts     = NEW zcl_ccr_impact( )->zif_ccr_impact~impacts_of(
                                                     uses        = uses
                                                     assessments = assessments )
                                     uses        = uses
                                     assessments = assessments
                                     run         = atc_run ).
-  ENDMETHOD.
-
-
-  METHOD never_ran_counts.
-    DATA(level_rules) = CAST zif_ccr_level_rules( NEW zcl_ccr_level_rules( ) ).
-    DATA(procedure_runs) = NEW lcl_procedure_runs( atc_reader   = atc_reader
-                                                   usage_reader = usage_reader
-                                                   usage_id     = usage_id ).
-    DATA(places) = atc_reader->finding_places( ).
-    LOOP AT assessments REFERENCE INTO DATA(assessment)
-         WHERE usage_state = zif_ccr_assessor=>usage_state-used
-           AND level      <> zif_ccr_level_rules=>level-a.
-      DATA(object_places) = VALUE lcl_procedure_runs=>places( ).
-      LOOP AT places REFERENCE INTO DATA(place)
-           WHERE object_type = assessment->object_type AND object_name = assessment->object_name.
-        IF level_rules->level_of( CORRESPONDING #( place->* ) ) <> zif_ccr_level_rules=>level-none.
-          INSERT VALUE #( include = place->include
-                          line    = place->line ) INTO TABLE object_places.
-        ENDIF.
-      ENDLOOP.
-      procedure_runs->resolve( EXPORTING object_type = assessment->object_type
-                                         object_name = assessment->object_name
-                               CHANGING  places      = object_places ).
-      DATA(count) = REDUCE i( INIT sum = 0
-                              FOR object_place IN object_places
-                              WHERE ( ran = zif_ccr_procedures=>ran_state-no )
-                              NEXT sum = sum + 1 ).
-      IF count > 0.
-        INSERT VALUE #( object_type = assessment->object_type
-                        object_name = assessment->object_name
-                        findings    = count ) INTO TABLE result.
-      ENDIF.
-    ENDLOOP.
-  ENDMETHOD.
-
-
-  METHOD target_usages.
-    DATA targets TYPE zif_ccr_classifier=>object_keys.
-
-    " the usage of the checked objects is read already; an object without a row did not run
-    LOOP AT relations REFERENCE INTO DATA(relation)
-         WHERE    relation = zif_ccr_assessor=>relation-referrer
-               OR relation = zif_ccr_assessor=>relation-implementation.
-      IF     relation->target_type IS NOT INITIAL
-         AND NOT line_exists( objects[ object_type = relation->target_type
-                                       object_name = relation->target_name ] )
-         AND NOT line_exists( usages[ object_type = relation->target_type
-                                      object_name = relation->target_name ] ).
-        INSERT VALUE #( object_type = relation->target_type
-                        object_name = relation->target_name ) INTO TABLE targets.
-      ENDIF.
-    ENDLOOP.
-    IF targets IS INITIAL.
-      RETURN.
-    ENDIF.
-    result = usage_reader->usages( usage_id = usage_id
-                                   objects  = targets ).
-  ENDMETHOD.
-
-
-  METHOD service_usages.
-    DATA services TYPE zif_ccr_classifier=>object_keys.
-
-    LOOP AT relations REFERENCE INTO DATA(relation)
-         WHERE relation = zif_ccr_assessor=>relation-service.
-      INSERT VALUE #( object_type = relation->target_type
-                      object_name = relation->target_name ) INTO TABLE services.
-    ENDLOOP.
-    " the calls are read from many rows: only when a checked CDS view is exposed
-    IF services IS INITIAL.
-      RETURN.
-    ENDIF.
-    result = assessor->service_usages( services = services
-                                       calls    = usage_reader->service_calls( usage_id ) ).
   ENDMETHOD.
 
 ENDCLASS.
