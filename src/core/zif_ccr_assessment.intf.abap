@@ -5,13 +5,16 @@
 "! ran. The report shows the result; it holds no step of the assessment itself.
 INTERFACE zif_ccr_assessment PUBLIC.
 
+  TYPES usage_ids TYPE STANDARD TABLE OF zif_ccr_usage_reader=>data_set-usage_id WITH EMPTY KEY.
+
   "! What to assess: the ATC run, the packages it checked with the object types to take, and
-  "! the usage data set
+  "! the usage data sets - one per production system or snapshot. An object ran when it ran in
+  "! one of them: executions are added up, the last use is the newest.
   TYPES: BEGIN OF scope,
            result_id    TYPE zif_ccr_atc_reader=>run-result_id,
            packages     TYPE zif_ccr_atc_reader=>package_range,
            object_types TYPE zif_ccr_atc_reader=>object_type_range,
-           usage_id     TYPE zif_ccr_usage_reader=>data_set-usage_id,
+           usage_ids    TYPE usage_ids,
          END OF scope.
 
   "! A finding by its include and line, with its procedure and whether that ran
@@ -35,7 +38,7 @@ INTERFACE zif_ccr_assessment PUBLIC.
   "! not run may be kept by it, one whose usage cannot be measured may be used (derived). The
   "! other methods answer for the assessment that ran last.
   "!
-  "! @parameter scope  | The run, its packages and object types, and the usage data set
+  "! @parameter scope  | The run, its packages and object types, and the usage data sets
   "! @parameter result | One row per object; empty when the packages hold no object of the types
   METHODS assess
     IMPORTING scope         TYPE scope
@@ -82,11 +85,12 @@ INTERFACE zif_ccr_assessment PUBLIC.
   "! The result for the export: what it rests on, the summary and every object.
   "!
   "! @parameter run        | The assessed ATC run
-  "! @parameter data_set   | The usage data set
+  "! @parameter data_sets  | The usage data sets: the export names them all, with the period
+  "!                         from the earliest to the latest day and the days of the longest
   "! @parameter created_on | Date of the export
   METHODS export_data
     IMPORTING run           TYPE zif_ccr_atc_reader=>run
-              data_set      TYPE zif_ccr_usage_reader=>data_set
+              data_sets     TYPE zif_ccr_usage_reader=>data_set_list
               created_on    TYPE d
     RETURNING VALUE(result) TYPE zif_ccr_export=>report.
 

@@ -39,8 +39,8 @@ CLASS zcl_ccr_assessment DEFINITION
     DATA level_rules TYPE REF TO zif_ccr_level_rules.
     DATA assessor TYPE REF TO zif_ccr_assessor.
     DATA procedures TYPE REF TO zif_ccr_procedures.
-    "! The usage data set of the assessment
-    DATA usage_id TYPE zif_ccr_usage_reader=>data_set-usage_id.
+    "! The usage data sets of the assessment
+    DATA usage_ids TYPE zif_ccr_assessment=>usage_ids.
     "! The objects of the packages and object types, with their package
     DATA scope_objects TYPE zif_ccr_classifier=>object_keys.
     "! The findings of the assessed run, for the comparison with a previous run
@@ -68,6 +68,25 @@ CLASS zcl_ccr_assessment DEFINITION
                 user          TYPE scanned_source
                 contents      TYPE scanned_sources
       RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relation.
+
+    "! Usage of the objects in all data sets: executions added up, the newest last use.
+    METHODS usages_of
+      IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_usages.
+
+    "! Usage per procedure of the objects in all data sets, one row per procedure.
+    METHODS procedure_usages_of
+      IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
+      RETURNING VALUE(result) TYPE zif_ccr_procedures=>procedure_usages.
+
+    "! The calls of services in all data sets, one after the other.
+    METHODS service_calls_of
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>service_calls.
+
+    "! What the usage data sets cover, for the export.
+    METHODS usage_context_of
+      IMPORTING data_sets     TYPE zif_ccr_usage_reader=>data_set_list
+      RETURNING VALUE(result) TYPE zif_ccr_export=>report_context.
 
     "! Usage of the service bindings that expose CDS views, from the calls of their services.
     METHODS service_usages
@@ -136,7 +155,7 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
 
   METHOD zif_ccr_assessment~assess.
     CLEAR assessments.
-    usage_id = scope-usage_id.
+    usage_ids = scope-usage_ids.
     " the packages and object types are the scope; the classifier leaves out findings of
     " objects outside it, and without objects there is nothing to assess
     scope_objects = atc_reader->objects( packages     = scope-packages
@@ -150,8 +169,7 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
                                                 objects  = scope_objects ).
 
     " usage is read for every classified object: one missing here would count as not used
-    DATA(usages) = usage_reader->usages( usage_id = usage_id
-                                         objects  = CORRESPONDING #( object_levels ) ).
+    DATA(usages) = usages_of( CORRESPONDING #( object_levels ) ).
     DATA(relations) = scope_relations( ).
     INSERT LINES OF service_usages( relations ) INTO TABLE usages.
     INSERT LINES OF target_usages( relations = relations
@@ -239,8 +257,7 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
     DATA(owners) = owners_of( object_type = object_type
                               object_name = object_name
                               places      = result ).
-    DATA(usages) = usage_reader->procedure_usages( usage_id = usage_id
-                                                   objects  = owners ).
+    DATA(usages) = procedure_usages_of( owners ).
     LOOP AT result REFERENCE INTO place.
       DATA(procedure_run) = procedures->run_of( procedure = VALUE #( class_name = place->procedure_class
                                                                      name       = place->procedure_name )
@@ -253,19 +270,92 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
 
   METHOD zif_ccr_assessment~export_data.
     DATA(summary) = assessor->summarize( assessments ).
-    result = VALUE #( context     = VALUE #( tool_version      = zif_ccr_assessment=>tool_version
-                                             run_title         = run-title
-                                             run_id            = |{ run-result_id }|
-                                             checked_system    = run-checked_system
-                                             usage_description = data_set-description
-                                             usage_system      = data_set-system_id
-                                             usage_from        = data_set-date_from
-                                             usage_to          = data_set-date_to
-                                             usage_days        = data_set-days_available
-                                             created_on        = created_on )
+    result = VALUE #( context     = usage_context_of( data_sets )
                       summary     = summary
                       share       = assessor->clean_core_share( summary )
                       assessments = assessments ).
+    result-context-tool_version   = zif_ccr_assessment=>tool_version.
+    result-context-run_title      = run-title.
+    result-context-run_id         = |{ run-result_id }|.
+    result-context-checked_system = run-checked_system.
+    result-context-created_on     = created_on.
+  ENDMETHOD.
+
+
+  METHOD usage_context_of.
+    DATA descriptions TYPE string_table.
+    DATA systems TYPE string_table.
+
+    LOOP AT data_sets REFERENCE INTO DATA(data_set).
+      INSERT |{ data_set->description }| INTO TABLE descriptions.
+      IF NOT line_exists( systems[ table_line = |{ data_set->system_id }| ] ).
+        INSERT |{ data_set->system_id }| INTO TABLE systems.
+      ENDIF.
+      IF result-usage_from IS INITIAL OR data_set->date_from < result-usage_from.
+        result-usage_from = data_set->date_from.
+      ENDIF.
+      IF data_set->date_to > result-usage_to.
+        result-usage_to = data_set->date_to.
+      ENDIF.
+      " periods can overlap, so the days are not added up: the longest data set counts
+      IF data_set->days_available > result-usage_days.
+        result-usage_days = data_set->days_available.
+      ENDIF.
+    ENDLOOP.
+    result-usage_description = concat_lines_of( table = descriptions
+                                                sep   = ` + ` ).
+    result-usage_system      = concat_lines_of( table = systems
+                                                sep   = ` + ` ).
+  ENDMETHOD.
+
+
+  METHOD usages_of.
+    LOOP AT usage_ids REFERENCE INTO DATA(usage_id).
+      DATA(usages) = usage_reader->usages( usage_id = usage_id->*
+                                           objects  = objects ).
+      LOOP AT usages REFERENCE INTO DATA(usage).
+        IF NOT line_exists( result[ object_type = usage->object_type
+                                    object_name = usage->object_name ] ).
+          INSERT usage->* INTO TABLE result.
+          CONTINUE.
+        ENDIF.
+        DATA(total) = REF #( result[ object_type = usage->object_type
+                                     object_name = usage->object_name ] ).
+        total->executions += usage->executions.
+        total->last_used   = COND #( WHEN usage->last_used > total->last_used
+                                     THEN usage->last_used
+                                     ELSE total->last_used ).
+      ENDLOOP.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD procedure_usages_of.
+    LOOP AT usage_ids REFERENCE INTO DATA(usage_id).
+      DATA(usages) = usage_reader->procedure_usages( usage_id = usage_id->*
+                                                     objects  = objects ).
+      LOOP AT usages REFERENCE INTO DATA(usage).
+        IF NOT line_exists( result[ class_name = usage->class_name
+                                    name       = usage->name ] ).
+          INSERT usage->* INTO TABLE result.
+          CONTINUE.
+        ENDIF.
+        DATA(total) = REF #( result[ class_name = usage->class_name
+                                     name       = usage->name ] ).
+        total->executions += usage->executions.
+        total->last_used   = COND #( WHEN usage->last_used > total->last_used
+                                     THEN usage->last_used
+                                     ELSE total->last_used ).
+      ENDLOOP.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD service_calls_of.
+    LOOP AT usage_ids REFERENCE INTO DATA(usage_id).
+      DATA(calls) = usage_reader->service_calls( usage_id->* ).
+      INSERT LINES OF calls INTO TABLE result.
+    ENDLOOP.
   ENDMETHOD.
 
 
@@ -340,7 +430,7 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
       RETURN.
     ENDIF.
     result = assessor->service_usages( services = services
-                                       calls    = usage_reader->service_calls( usage_id ) ).
+                                       calls    = service_calls_of( ) ).
   ENDMETHOD.
 
 
@@ -363,8 +453,7 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
     IF targets IS INITIAL.
       RETURN.
     ENDIF.
-    result = usage_reader->usages( usage_id = usage_id
-                                   objects  = targets ).
+    result = usages_of( targets ).
   ENDMETHOD.
 
 
