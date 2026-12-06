@@ -21,7 +21,16 @@ CLASS zcl_ccr_assessment DEFINITION
              lines   TYPE zif_ccr_procedures=>source_lines,
            END OF include_source.
 
+    "! What the DDL source of a CDS object defines and uses
+    TYPES: BEGIN OF scanned_source,
+             entity   TYPE zif_ccr_level_rules=>object_name,
+             ddl_name TYPE zif_ccr_level_rules=>object_name,
+             uses     TYPE zif_ccr_ddl_scan=>named_uses,
+           END OF scanned_source.
+    TYPES scanned_sources TYPE SORTED TABLE OF scanned_source WITH NON-UNIQUE KEY entity.
+
     CONSTANTS class_type TYPE zif_ccr_level_rules=>object_type VALUE 'CLAS'.
+    CONSTANTS view_type TYPE zif_ccr_level_rules=>object_type VALUE 'DDLS'.
 
     DATA atc_reader TYPE REF TO zif_ccr_atc_reader.
     DATA usage_reader TYPE REF TO zif_ccr_usage_reader.
@@ -38,6 +47,25 @@ CLASS zcl_ccr_assessment DEFINITION
     DATA assessments TYPE zif_ccr_assessor=>assessments.
     "! Sources read so far, one per include
     DATA sources TYPE HASHED TABLE OF include_source WITH UNIQUE KEY include.
+
+    "! The relations of the objects from the reader, with those between the CDS objects.
+    METHODS scope_relations
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
+
+    "! Relations between the CDS objects, from their DDL sources: CDS for a view that another
+    "! view reads and for the class of a table function, ASSOCIATION for a view that another
+    "! view only points to. Only the sources of the assessed objects are read: a view of
+    "! another package is no consumer here.
+    METHODS view_relations
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
+
+    "! The relation that one use in a DDL source stands for; initial when the name is no
+    "! assessed CDS object or the view names itself.
+    METHODS relation_of
+      IMPORTING named_use     TYPE zif_ccr_ddl_scan=>named_use
+                user          TYPE scanned_source
+                contents      TYPE scanned_sources
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relation.
 
     "! Usage of the service bindings that expose CDS views, from the calls of their services.
     METHODS service_usages
@@ -116,7 +144,7 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
     " usage is read for every classified object: one missing here would count as not used
     DATA(usages) = usage_reader->usages( usage_id = usage_id
                                          objects  = CORRESPONDING #( object_levels ) ).
-    DATA(relations) = atc_reader->relations( scope_objects ).
+    DATA(relations) = scope_relations( ).
     INSERT LINES OF service_usages( relations ) INTO TABLE usages.
     INSERT LINES OF target_usages( relations = relations
                                    usages    = usages ) INTO TABLE usages.
@@ -230,6 +258,64 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
                       summary     = summary
                       share       = assessor->clean_core_share( summary )
                       assessments = assessments ).
+  ENDMETHOD.
+
+
+  METHOD scope_relations.
+    result = atc_reader->relations( scope_objects ).
+    INSERT LINES OF view_relations( ) INTO TABLE result.
+  ENDMETHOD.
+
+
+  METHOD view_relations.
+    DATA contents TYPE scanned_sources.
+
+    DATA(scanner) = CAST zif_ccr_ddl_scan( NEW zcl_ccr_ddl_scan( ) ).
+    DATA(sources) = atc_reader->ddl_sources( scope_objects ).
+    LOOP AT sources REFERENCE INTO DATA(source).
+      DATA(content) = scanner->content_of( source->source ).
+      INSERT VALUE #( entity   = content-entity
+                      ddl_name = source->name
+                      uses     = content-uses ) INTO TABLE contents.
+    ENDLOOP.
+    LOOP AT contents REFERENCE INTO DATA(user).
+      LOOP AT user->uses REFERENCE INTO DATA(named_use).
+        DATA(relation) = relation_of( named_use = named_use->*
+                                      user      = user->*
+                                      contents  = contents ).
+        IF relation IS NOT INITIAL.
+          INSERT relation INTO TABLE result.
+        ENDIF.
+      ENDLOOP.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD relation_of.
+    IF named_use-kind = zif_ccr_ddl_scan=>kind-method.
+      " the class of a table function: its database procedure runs when the function is read
+      result = VALUE #( object_type = class_type
+                        object_name = named_use-name
+                        relation    = zif_ccr_assessor=>relation-cds
+                        target_type = view_type
+                        target_name = user-ddl_name ).
+      RETURN.
+    ENDIF.
+    " the entity names the DDL source that defines it; a table or an alias names none
+    IF NOT line_exists( contents[ entity = named_use-name ] ).
+      RETURN.
+    ENDIF.
+    DATA(used_ddl) = contents[ entity = named_use-name ]-ddl_name.
+    IF used_ddl = user-ddl_name.
+      RETURN.
+    ENDIF.
+    result = VALUE #( object_type = view_type
+                      object_name = used_ddl
+                      relation    = COND #( WHEN named_use-kind = zif_ccr_ddl_scan=>kind-selection
+                                            THEN zif_ccr_assessor=>relation-cds
+                                            ELSE zif_ccr_assessor=>relation-association )
+                      target_type = view_type
+                      target_name = user-ddl_name ).
   ENDMETHOD.
 
 

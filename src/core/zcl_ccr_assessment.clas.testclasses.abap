@@ -20,6 +20,7 @@ CLASS ltd_atc_reader DEFINITION FINAL FOR TESTING.
     DATA given_places TYPE zif_ccr_atc_reader=>finding_place_list.
     DATA given_details TYPE STANDARD TABLE OF object_detail WITH EMPTY KEY.
     DATA given_sources TYPE STANDARD TABLE OF include_source WITH EMPTY KEY.
+    DATA given_ddl_sources TYPE zif_ccr_atc_reader=>ddl_source_list.
 
     DATA asked_packages TYPE zif_ccr_atc_reader=>package_range.
     DATA asked_result_id TYPE zif_ccr_atc_reader=>run-result_id.
@@ -67,6 +68,11 @@ CLASS ltd_atc_reader IMPLEMENTATION.
     LOOP AT given_details REFERENCE INTO DATA(given) WHERE object_name = object_name.
       INSERT given->detail INTO TABLE result.
     ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_atc_reader~ddl_sources.
+    result = given_ddl_sources.
   ENDMETHOD.
 
 
@@ -158,6 +164,11 @@ CLASS ltc_assessment DEFINITION FINAL FOR TESTING
     "! The finding of ZCL_RAN lies in method OLD_WAY; only method NEW_WAY ran
     METHODS given_finding_in_idle_method.
 
+    "! A called service exposes ZC_ORDER, a projection of ZI_ORDER. The DDL source of ZI_ORDER
+    "! is given by each test.
+    METHODS given_called_projection
+      IMPORTING interface_view TYPE string.
+
     METHODS assess
       RETURNING VALUE(result) TYPE zif_ccr_assessor=>assessments.
 
@@ -172,6 +183,13 @@ CLASS ltc_assessment DEFINITION FINAL FOR TESTING
     METHODS when_in_use_then_no_where_used FOR TESTING.
     METHODS when_referrer_then_usage_read FOR TESTING.
     METHODS when_class_ran_then_interface FOR TESTING.
+    METHODS when_view_stack_then_derived FOR TESTING.
+    METHODS when_pointed_to_then_reason FOR TESTING.
+    METHODS when_read_and_pointed_then_cds FOR TESTING.
+    METHODS when_other_ddl_name_then_found FOR TESTING.
+    METHODS when_table_function_then_class FOR TESTING.
+    METHODS when_unknown_name_no_consumer FOR TESTING.
+    METHODS when_view_names_itself_no_row FOR TESTING.
     METHODS when_never_ran_then_counted FOR TESTING.
     METHODS when_procedure_ran_then_none FOR TESTING.
     METHODS when_other_check_then_no_place FOR TESTING.
@@ -221,6 +239,35 @@ CLASS ltc_assessment IMPLEMENTATION.
     usage_reader->given_procedure_usages = VALUE #(
       ( object_name = 'ZCL_RAN'
         usage       = VALUE #( class_name = 'ZCL_RAN' name = 'NEW_WAY' executions = 401 last_used = '20261021' ) ) ).
+  ENDMETHOD.
+
+
+  METHOD given_called_projection.
+    atc_reader->given_objects = VALUE #( ( object_type = 'CLAS' object_name = 'ZCL_ORDER_AMDP' )
+                                         ( object_type = 'DDLS' object_name = 'ZC_ORDER' )
+                                         ( object_type = 'DDLS' object_name = 'ZDDL_CUSTOMER' )
+                                         ( object_type = 'DDLS' object_name = 'ZI_ORDER' )
+                                         ( object_type = 'DDLS' object_name = 'ZR_ORDER' )
+                                         ( object_type = 'DDLS' object_name = 'ZTF_ORDER' ) ).
+    atc_reader->given_relations = VALUE #(
+      ( object_type = 'DDLS' object_name = 'ZC_ORDER' relation = zif_ccr_assessor=>relation-service
+        target_type = 'SRVB' target_name = 'ZUI_ORDER_O4' )
+      ( object_type = 'CLAS' object_name = 'ZCL_ORDER_AMDP' relation = zif_ccr_assessor=>relation-amdp
+        target_type = 'INTF' target_name = 'IF_AMDP_MARKER_HDB' ) ).
+    usage_reader->given_calls = VALUE #(
+      ( root_type = '4' root_name = '/SAP/OPU/ODATA4/SAP/ZUI_ORDER_O4/SRVD' executions = 12 last_used = '20261125' ) ).
+    atc_reader->given_ddl_sources = VALUE #(
+      ( name   = 'ZC_ORDER'
+        source = `define root view entity ZC_Order as projection on ZI_Order { key Id }` )
+      ( name   = 'ZI_ORDER'
+        source = interface_view )
+      ( name   = 'ZR_ORDER'
+        source = `define view entity ZR_Order as select from zorder { key id as Id }` )
+      ( name   = 'ZDDL_CUSTOMER'
+        source = `define view ZI_Customer as select from zcustomer { key id as Id }` )
+      ( name   = 'ZTF_ORDER'
+        source = `define table function ZTF_Order returns { id : abap.char(10); } ` &&
+                 `implemented by method ZCL_ORDER_AMDP=>read;` ) ).
   ENDMETHOD.
 
 
@@ -462,6 +509,135 @@ CLASS ltc_assessment IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( act = assessments[ object_name = 'ZIF_PORT' ]-usage_state
                                         exp = zif_ccr_assessor=>usage_state-derived
                                         msg = `A class that ran implements the interface` ).
+  ENDMETHOD.
+
+
+  METHOD when_view_stack_then_derived.
+    " ARRANGE
+    given_called_projection( `define view entity ZI_Order as select from ZR_Order { key Id }` ).
+
+    " ACT
+    DATA(assessments) = assess( ).
+
+    " ASSERT
+    DATA(base_view) = assessments[ object_name = 'ZR_ORDER' ].
+    cl_abap_unit_assert=>assert_equals( act = assessments[ object_name = 'ZI_ORDER' ]-related_object
+                                        exp = 'ZC_ORDER'
+                                        msg = `The projection that the service exposes reads ZI_ORDER` ).
+    cl_abap_unit_assert=>assert_equals( act = base_view-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-derived
+                                        msg = `Down the stack, from the DDL sources: the base view is in use` ).
+    cl_abap_unit_assert=>assert_equals( act = base_view-related_by
+                                        exp = zif_ccr_assessor=>relation-cds
+                                        msg = `The reason is CDS` ).
+    cl_abap_unit_assert=>assert_equals( act = base_view-related_object
+                                        exp = 'ZI_ORDER'
+                                        msg = `The row names the view that reads it` ).
+  ENDMETHOD.
+
+
+  METHOD when_pointed_to_then_reason.
+    " ARRANGE ZI_ORDER only points to the customer view
+    given_called_projection( `define view entity ZI_Order as select from zorder ` &&
+                             `association [0..1] to ZI_Customer as _Customer on 1 = 1 { key id }` ).
+
+    " ACT
+    DATA(assessments) = assess( ).
+
+    " ASSERT
+    DATA(customer) = assessments[ object_name = 'ZDDL_CUSTOMER' ].
+    cl_abap_unit_assert=>assert_equals( act = customer-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-unknown
+                                        msg = `The target of an association stays usage unknown` ).
+    cl_abap_unit_assert=>assert_equals( act = customer-related_by
+                                        exp = zif_ccr_assessor=>relation-association
+                                        msg = `The row gives the reason` ).
+    cl_abap_unit_assert=>assert_equals( act = customer-related_object
+                                        exp = 'ZI_ORDER'
+                                        msg = `The row names the view in use` ).
+  ENDMETHOD.
+
+
+  METHOD when_read_and_pointed_then_cds.
+    " ARRANGE ZI_ORDER joins the customer view and points to it too
+    given_called_projection( `define view entity ZI_Order as select from zorder as o ` &&
+                             `inner join ZI_Customer as c on c.Id = o.customer ` &&
+                             `association [0..1] to ZI_Customer as _Customer on 1 = 1 { key o.id }` ).
+
+    " ACT
+    DATA(assessments) = assess( ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessments[ object_name = 'ZDDL_CUSTOMER' ]-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-derived
+                                        msg = `Read and pointed to: read counts` ).
+  ENDMETHOD.
+
+
+  METHOD when_other_ddl_name_then_found.
+    " ARRANGE the DDL source ZDDL_CUSTOMER defines the entity ZI_CUSTOMER
+    given_called_projection( `define view entity ZI_Order as select from ZI_Customer { key Id }` ).
+
+    " ACT
+    DATA(assessments) = assess( ).
+
+    " ASSERT
+    DATA(customer) = assessments[ object_type = 'DDLS' object_name = 'ZDDL_CUSTOMER' ].
+    cl_abap_unit_assert=>assert_equals( act = customer-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-derived
+                                        msg = `The entity leads to the CDS object, whatever its DDL source is called` ).
+  ENDMETHOD.
+
+
+  METHOD when_table_function_then_class.
+    " ARRANGE ZI_ORDER reads a table function whose AMDP class has no usage row
+    given_called_projection( `define view entity ZI_Order as select from ZTF_Order { key id }` ).
+
+    " ACT
+    DATA(assessments) = assess( ).
+
+    " ASSERT
+    DATA(amdp_class) = assessments[ object_type = 'CLAS' object_name = 'ZCL_ORDER_AMDP' ].
+    cl_abap_unit_assert=>assert_equals( act = amdp_class-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-derived
+                                        msg = `The table function is in use, so is the class of its method` ).
+    cl_abap_unit_assert=>assert_equals( act = amdp_class-related_object
+                                        exp = 'ZTF_ORDER'
+                                        msg = `The row names the table function` ).
+  ENDMETHOD.
+
+
+  METHOD when_unknown_name_no_consumer.
+    " ARRANGE ZI_ORDER reads a table and itself in a comment; nothing names ZR_ORDER or ZTF_ORDER
+    given_called_projection( `define view entity ZI_Order as select from zorder { key id } // from ZI_Order` ).
+
+    " ACT
+    DATA(assessments) = assess( ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessments[ object_name = 'ZR_ORDER' ]-related_by
+                                        exp = zif_ccr_assessor=>relation-no_consumer
+                                        msg = `No service, no view, no code names the view` ).
+    cl_abap_unit_assert=>assert_equals( act = assessments[ object_name = 'ZCL_ORDER_AMDP' ]-related_by
+                                        exp = zif_ccr_assessor=>relation-amdp
+                                        msg = `The AMDP class of a table function that nothing reads: as before` ).
+  ENDMETHOD.
+
+
+  METHOD when_view_names_itself_no_row.
+    " ARRANGE a view that points to itself, and nothing else names it
+    given_called_projection( `define view entity ZI_Order as select from zorder { key id }` ).
+    atc_reader->given_ddl_sources[ name = 'ZR_ORDER' ]-source =
+      `define view entity ZR_Order as select from zorder ` &&
+      `association [0..1] to ZR_Order as _Previous on 1 = 1 { key id }`.
+
+    " ACT
+    DATA(assessments) = assess( ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessments[ object_name = 'ZR_ORDER' ]-related_by
+                                        exp = zif_ccr_assessor=>relation-no_consumer
+                                        msg = `A view is no consumer of itself` ).
   ENDMETHOD.
 
 

@@ -25,7 +25,7 @@ INTERFACE zif_ccr_assessor PUBLIC.
   TYPES object_usages TYPE SORTED TABLE OF object_usage WITH UNIQUE KEY object_type object_name.
 
   "! How an object is tied to another one: one of the values of RELATION
-  TYPES relation_code TYPE c LENGTH 10.
+  TYPES relation_code TYPE c LENGTH 15.
   "! An object tied to another one: a behavior pool to its behavior definition, a class to its
   "! superclass, an AMDP class to the AMDP marker interface, an object to other code that refers
   "! to it. TARGET_TYPE is initial when the type of the other object is not known.
@@ -128,6 +128,10 @@ INTERFACE zif_ccr_assessor PUBLIC.
   "! why an object is used (derived): one of the pools of a behavior definition or one of the
   "! classes of an enhancement implementation ran, or the behavior definition or CDS view of
   "! the same name is used.
+  "! CDS ties a CDS view to a view that reads it (FROM, JOIN, projection), and the class of a
+  "! table function to that table function; ASSOCIATION ties a CDS view to a view that only
+  "! points to it with an association or composition. NO_CONSUMER is no relation: it marks an
+  "! object whose usage cannot be measured and that has no relation at all.
   CONSTANTS: BEGIN OF relation,
                behavior_definition TYPE relation_code VALUE 'BDEF',
                superclass          TYPE relation_code VALUE 'SUPERCLASS',
@@ -140,6 +144,9 @@ INTERFACE zif_ccr_assessor PUBLIC.
                behavior_pool       TYPE relation_code VALUE 'POOL',
                badi_class          TYPE relation_code VALUE 'BADI CLASS',
                entity              TYPE relation_code VALUE 'ENTITY',
+               cds                 TYPE relation_code VALUE 'CDS',
+               association         TYPE relation_code VALUE 'ASSOCIATION',
+               no_consumer         TYPE relation_code VALUE 'NO CONSUMER',
              END OF relation.
 
   "! Weight of one finding in the technical debt score: the worse the level, the more effort it
@@ -196,8 +203,14 @@ INTERFACE zif_ccr_assessor PUBLIC.
   "! definition is used, a behavior definition one of whose pools ran or whose CDS view is
   "! used, an enhancement implementation one of
   "! whose BAdI classes ran, an interface that a class which ran implements, and any of them
-  "! when code that refers to it is in use, measured or derived. The row names the relation and
-  "! the object, and LAST_USED is the last use of that object.
+  "! when code that refers to it is in use, measured or derived. A CDS view is also used
+  "! (derived) when a view in use reads it, down the whole view stack, and so is the class of a
+  "! table function in use, whose database procedure leaves no usage row. The row names the
+  "! relation and the object, and LAST_USED is the last use of that object.
+  "!
+  "! What stays usage unknown without a relation gets a reason where there is one: ASSOCIATION
+  "! and the view, when a view in use only points to it - an association is read only when a
+  "! consumer follows it; NO CONSUMER, when the relations name nothing that uses the object.
   "!
   "! @parameter object_levels | Custom objects with their clean core level
   "! @parameter usages        | Usage of the objects that ran, also of referrers and
@@ -206,8 +219,9 @@ INTERFACE zif_ccr_assessor PUBLIC.
   "! @parameter relations     | Behavior definition of each behavior pool, superclass of each
   "!                            class, AMDP classes, referrers, the table of a maintenance dialog,
   "!                            the enhancement of a BAdI class, the service bindings of a CDS
-  "!                            view, the classes of an interface - a behavior pool is a class
-  "!                            with a BEHAVIOR_DEFINITION relation
+  "!                            view, the classes of an interface, the views that read or
+  "!                            point to a CDS view - a behavior pool is a class with a
+  "!                            BEHAVIOR_DEFINITION relation
   "! @parameter never_ran     | For objects that ran: their findings in procedures that never
   "!                            ran (see ZIF_CCR_PROCEDURES)
   "! @parameter result        | The objects of OBJECT_LEVELS with usage, proposal and next step

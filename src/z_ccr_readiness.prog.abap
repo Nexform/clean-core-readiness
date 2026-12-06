@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.16 ()               \   #*
+*#      |       __)    /        Version: 1.17 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -116,6 +116,12 @@
 *&--------------------------------------------------------------------&*
 *& Description    : The assessment runs in ZCL_CCR_ASSESSMENT; the     *
 *&                  report keeps screen, value helps, lists, download  *
+*& Author         : George Drakos                                      *
+*& Date           : 06/12/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
+*& Description    : CDS view stack: Related by CDS, ASSOCIATION and    *
+*&                  NO CONSUMER (rules in the core, no change here)    *
 *& Author         : George Drakos                                      *
 *& Date           : 06/12/2026                                         *
 *& Change Request :                                                    *

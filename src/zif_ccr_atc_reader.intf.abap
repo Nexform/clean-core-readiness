@@ -50,6 +50,13 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
          END OF changelog.
   TYPES changelog_list TYPE STANDARD TABLE OF changelog WITH EMPTY KEY.
 
+  "! The DDL source of a CDS object as one text
+  TYPES: BEGIN OF ddl_source,
+           name   TYPE zif_ccr_level_rules=>object_name,
+           source TYPE string,
+         END OF ddl_source.
+  TYPES ddl_source_list TYPE STANDARD TABLE OF ddl_source WITH EMPTY KEY.
+
   "! The complete runs of a check variant, to choose the run to assess. A run without a system
   "! context has an empty CHECKED_SYSTEM.
   "!
@@ -140,5 +147,14 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
   METHODS source_of
     IMPORTING include       TYPE zif_ccr_procedures=>include_name
     RETURNING VALUE(result) TYPE zif_ccr_procedures=>source_lines.
+
+  "! The active DDL sources of the CDS objects (type DDLS) among the objects, to find the views
+  "! that read each other (ZIF_CCR_DDL_SCAN).
+  "!
+  "! @parameter objects | Objects of the assessment
+  "! @parameter result  | One row per CDS object with an active source
+  METHODS ddl_sources
+    IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
+    RETURNING VALUE(result) TYPE ddl_source_list.
 
 ENDINTERFACE.

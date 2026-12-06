@@ -1246,3 +1246,305 @@ CLASS ltc_next_step IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+
+"! A service binding ZUI_ORDER_O4 that was called exposes ZC_ORDER. ZC_ORDER reads ZI_ORDER,
+"! ZI_ORDER reads ZR_ORDER and points to ZI_CUSTOMER. ZI_LONELY has no relation.
+CLASS ltc_view_stack DEFINITION FINAL FOR TESTING
+  RISK LEVEL HARMLESS
+  DURATION SHORT.
+
+  PRIVATE SECTION.
+    DATA cut TYPE REF TO zif_ccr_assessor.
+    DATA object_levels TYPE zif_ccr_classifier=>object_levels.
+    DATA usages TYPE zif_ccr_assessor=>object_usages.
+    DATA relations TYPE zif_ccr_assessor=>object_relations.
+
+    METHODS setup.
+
+    METHODS relate
+      IMPORTING object   TYPE zif_ccr_level_rules=>object_name
+                relation TYPE zif_ccr_assessor=>relation_code
+                target   TYPE zif_ccr_level_rules=>object_name.
+
+    METHODS assessed
+      IMPORTING object_name   TYPE zif_ccr_level_rules=>object_name
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>assessment.
+
+    METHODS when_read_by_used_view_derived FOR TESTING.
+    METHODS when_stack_then_all_derived FOR TESTING.
+    METHODS when_reader_idle_then_unknown FOR TESTING.
+    METHODS when_service_and_view_service FOR TESTING.
+    METHODS when_only_association_unknown FOR TESTING.
+    METHODS when_assoc_idle_then_no_reason FOR TESTING.
+    METHODS when_no_relation_no_consumer FOR TESTING.
+    METHODS when_enho_has_class_then_named FOR TESTING.
+    METHODS when_class_idle_not_marked FOR TESTING.
+    METHODS when_function_used_amdp_used FOR TESTING.
+    METHODS when_function_idle_amdp_kept FOR TESTING.
+    METHODS when_amdp_referrer_ran_unknown FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltc_view_stack IMPLEMENTATION.
+
+  METHOD setup.
+    cut = NEW zcl_ccr_assessor( ).
+    object_levels = VALUE #( ( object_type = 'DDLS' object_name = 'ZC_ORDER' level = zif_ccr_level_rules=>level-a )
+                             ( object_type = 'DDLS' object_name = 'ZI_CUSTOMER' level = zif_ccr_level_rules=>level-a )
+                             ( object_type = 'DDLS' object_name = 'ZI_LONELY' level = zif_ccr_level_rules=>level-a )
+                             ( object_type = 'DDLS' object_name = 'ZI_ORDER' level = zif_ccr_level_rules=>level-c )
+                             ( object_type = 'DDLS' object_name = 'ZR_ORDER' level = zif_ccr_level_rules=>level-a ) ).
+    usages = VALUE #( ( object_type = 'SRVB' object_name = 'ZUI_ORDER_O4' executions = 12 last_used = '20261126' ) ).
+    INSERT VALUE #( object_type = 'DDLS' object_name = 'ZC_ORDER' relation = zif_ccr_assessor=>relation-service
+                    target_type = 'SRVB' target_name = 'ZUI_ORDER_O4' ) INTO TABLE relations.
+    relate( object = 'ZI_ORDER' relation = zif_ccr_assessor=>relation-cds target = 'ZC_ORDER' ).
+    relate( object = 'ZR_ORDER' relation = zif_ccr_assessor=>relation-cds target = 'ZI_ORDER' ).
+    relate( object = 'ZI_CUSTOMER' relation = zif_ccr_assessor=>relation-association target = 'ZI_ORDER' ).
+  ENDMETHOD.
+
+
+  METHOD relate.
+    INSERT VALUE #( object_type = 'DDLS'
+                    object_name = object
+                    relation    = relation
+                    target_type = 'DDLS'
+                    target_name = target ) INTO TABLE relations.
+  ENDMETHOD.
+
+
+  METHOD assessed.
+    DATA(assessments) = cut->assess( object_levels = object_levels
+                                     usages        = usages
+                                     relations     = relations ).
+    result = assessments[ object_name = object_name ].
+  ENDMETHOD.
+
+
+  METHOD when_read_by_used_view_derived.
+    " ACT
+    DATA(view) = assessed( 'ZI_ORDER' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = view-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-derived
+                                        msg = `A view in use reads the view` ).
+    cl_abap_unit_assert=>assert_equals( act = view-related_by
+                                        exp = zif_ccr_assessor=>relation-cds
+                                        msg = `The reason is CDS` ).
+    cl_abap_unit_assert=>assert_equals( act = view-related_object
+                                        exp = 'ZC_ORDER'
+                                        msg = `The row names the view that reads it` ).
+    cl_abap_unit_assert=>assert_equals( act = view-last_used
+                                        exp = '20261126'
+                                        msg = `Last use comes down the stack from the service` ).
+    cl_abap_unit_assert=>assert_equals( act = view-proposal
+                                        exp = zif_ccr_assessor=>proposal-remediate
+                                        msg = `In use at level C: remediate` ).
+  ENDMETHOD.
+
+
+  METHOD when_stack_then_all_derived.
+    " ACT
+    DATA(base_view) = assessed( 'ZR_ORDER' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = base_view-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-derived
+                                        msg = `Service, projection, interface view, base view: the whole stack` ).
+    cl_abap_unit_assert=>assert_equals( act = base_view-related_object
+                                        exp = 'ZI_ORDER'
+                                        msg = `Each view names the one above it` ).
+  ENDMETHOD.
+
+
+  METHOD when_reader_idle_then_unknown.
+    " ARRANGE the service was never called
+    CLEAR usages.
+
+    " ACT
+    DATA(view) = assessed( 'ZI_ORDER' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = view-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-unknown
+                                        msg = `Read by a view that is not in use: still unknown` ).
+    cl_abap_unit_assert=>assert_initial( act = view-related_by
+                                         msg = `It has a consumer, so no marker` ).
+  ENDMETHOD.
+
+
+  METHOD when_service_and_view_service.
+    " ARRANGE ZI_ORDER is exposed itself too
+    INSERT VALUE #( object_type = 'DDLS' object_name = 'ZI_ORDER' relation = zif_ccr_assessor=>relation-service
+                    target_type = 'SRVB' target_name = 'ZUI_ORDER_O4' ) INTO TABLE relations.
+
+    " ACT
+    DATA(view) = assessed( 'ZI_ORDER' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = view-related_by
+                                        exp = zif_ccr_assessor=>relation-service
+                                        msg = `A called service is the stronger reason` ).
+  ENDMETHOD.
+
+
+  METHOD when_only_association_unknown.
+    " ACT
+    DATA(target) = assessed( 'ZI_CUSTOMER' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = target-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-unknown
+                                        msg = `An association is read only when a consumer follows it` ).
+    cl_abap_unit_assert=>assert_equals( act = target-related_by
+                                        exp = zif_ccr_assessor=>relation-association
+                                        msg = `The row gives the reason` ).
+    cl_abap_unit_assert=>assert_equals( act = target-related_object
+                                        exp = 'ZI_ORDER'
+                                        msg = `The row names the view in use that points to it` ).
+    cl_abap_unit_assert=>assert_equals( act = target-proposal
+                                        exp = zif_ccr_assessor=>proposal-keep
+                                        msg = `Unknown is never Retire` ).
+  ENDMETHOD.
+
+
+  METHOD when_assoc_idle_then_no_reason.
+    " ARRANGE the service was never called, so the view that points to ZI_CUSTOMER is not in use
+    CLEAR usages.
+
+    " ACT
+    DATA(target) = assessed( 'ZI_CUSTOMER' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_initial( act = target-related_by
+                                         msg = `Named by a view that is not in use: neither reason nor marker` ).
+  ENDMETHOD.
+
+
+  METHOD when_no_relation_no_consumer.
+    " ACT
+    DATA(lonely) = assessed( 'ZI_LONELY' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = lonely-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-unknown
+                                        msg = `Not measured, so not Retire` ).
+    cl_abap_unit_assert=>assert_equals( act = lonely-related_by
+                                        exp = zif_ccr_assessor=>relation-no_consumer
+                                        msg = `Nothing names the view: the first to review` ).
+    cl_abap_unit_assert=>assert_initial( act = lonely-related_object
+                                         msg = `No object to name` ).
+  ENDMETHOD.
+
+
+  METHOD when_enho_has_class_then_named.
+    " ARRANGE an enhancement implementation whose BAdI class did not run
+    object_levels = VALUE #( ( object_type = 'CLAS' object_name = 'ZCL_BADI' level = zif_ccr_level_rules=>level-a )
+                             ( object_type = 'ENHO' object_name = 'ZEI_ORDER' level = zif_ccr_level_rules=>level-a ) ).
+    relations = VALUE #( ( object_type = 'CLAS' object_name = 'ZCL_BADI'
+                           relation = zif_ccr_assessor=>relation-enhancement
+                           target_type = 'ENHO' target_name = 'ZEI_ORDER' ) ).
+
+    " ACT
+    DATA(enhancement) = assessed( 'ZEI_ORDER' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_initial( act = enhancement-related_by
+                                         msg = `Its BAdI class names the enhancement implementation: no marker` ).
+  ENDMETHOD.
+
+
+  METHOD when_class_idle_not_marked.
+    " ARRANGE a class without usage row and without relation
+    object_levels = VALUE #( ( object_type = 'CLAS' object_name = 'ZCL_IDLE' level = zif_ccr_level_rules=>level-a ) ).
+
+    " ACT
+    DATA(idle) = assessed( 'ZCL_IDLE' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = idle-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-not_used
+                                        msg = `Measured and did not run` ).
+    cl_abap_unit_assert=>assert_initial( act = idle-related_by
+                                         msg = `The marker is for objects whose usage cannot be measured` ).
+  ENDMETHOD.
+
+
+  METHOD when_function_used_amdp_used.
+    " ARRANGE ZI_ORDER reads a table function, implemented in an AMDP class without usage row
+    INSERT VALUE #( object_type = 'DDLS' object_name = 'ZTF_ORDER' level = zif_ccr_level_rules=>level-a )
+           INTO TABLE object_levels.
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_ORDER_AMDP' level = zif_ccr_level_rules=>level-c )
+           INTO TABLE object_levels.
+    relate( object = 'ZTF_ORDER' relation = zif_ccr_assessor=>relation-cds target = 'ZI_ORDER' ).
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_ORDER_AMDP' relation = zif_ccr_assessor=>relation-amdp
+                    target_type = 'INTF' target_name = 'IF_AMDP_MARKER_HDB' ) INTO TABLE relations.
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_ORDER_AMDP' relation = zif_ccr_assessor=>relation-cds
+                    target_type = 'DDLS' target_name = 'ZTF_ORDER' ) INTO TABLE relations.
+
+    " ACT
+    DATA(amdp_class) = assessed( 'ZCL_ORDER_AMDP' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = amdp_class-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-derived
+                                        msg = `The table function is in use, so its database procedure runs` ).
+    cl_abap_unit_assert=>assert_equals( act = amdp_class-related_by
+                                        exp = zif_ccr_assessor=>relation-cds
+                                        msg = `The reason is CDS` ).
+    cl_abap_unit_assert=>assert_equals( act = amdp_class-related_object
+                                        exp = 'ZTF_ORDER'
+                                        msg = `The row names the table function` ).
+    cl_abap_unit_assert=>assert_equals( act = amdp_class-proposal
+                                        exp = zif_ccr_assessor=>proposal-remediate
+                                        msg = `In use at level C: remediate` ).
+  ENDMETHOD.
+
+
+  METHOD when_function_idle_amdp_kept.
+    " ARRANGE no view reads the table function
+    INSERT VALUE #( object_type = 'DDLS' object_name = 'ZTF_ORDER' level = zif_ccr_level_rules=>level-a )
+           INTO TABLE object_levels.
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_ORDER_AMDP' level = zif_ccr_level_rules=>level-c )
+           INTO TABLE object_levels.
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_ORDER_AMDP' relation = zif_ccr_assessor=>relation-amdp
+                    target_type = 'INTF' target_name = 'IF_AMDP_MARKER_HDB' ) INTO TABLE relations.
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_ORDER_AMDP' relation = zif_ccr_assessor=>relation-cds
+                    target_type = 'DDLS' target_name = 'ZTF_ORDER' ) INTO TABLE relations.
+
+    " ACT
+    DATA(amdp_class) = assessed( 'ZCL_ORDER_AMDP' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = amdp_class-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-unknown
+                                        msg = `The table function is not in use: as before` ).
+    cl_abap_unit_assert=>assert_equals( act = amdp_class-related_by
+                                        exp = zif_ccr_assessor=>relation-amdp
+                                        msg = `Related by AMDP, as before` ).
+  ENDMETHOD.
+
+
+  METHOD when_amdp_referrer_ran_unknown.
+    " ARRANGE an AMDP class without table function, referred to by a class that ran
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_ORDER_AMDP' level = zif_ccr_level_rules=>level-c )
+           INTO TABLE object_levels.
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_ORDER_AMDP' relation = zif_ccr_assessor=>relation-amdp
+                    target_type = 'INTF' target_name = 'IF_AMDP_MARKER_HDB' ) INTO TABLE relations.
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_ORDER_AMDP' relation = zif_ccr_assessor=>relation-referrer
+                    target_type = 'CLAS' target_name = 'ZCL_CALLER' ) INTO TABLE relations.
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_CALLER' executions = 3 last_used = '20261110' )
+           INTO TABLE usages.
+
+    " ACT
+    DATA(amdp_class) = assessed( 'ZCL_ORDER_AMDP' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = amdp_class-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-unknown
+                                        msg = `Only its table function makes an AMDP class used (derived)` ).
+  ENDMETHOD.
+
+ENDCLASS.

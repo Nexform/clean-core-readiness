@@ -87,8 +87,15 @@ Their usage can be derived from objects that use them ("used (derived)", `DERIVE
 - A CDS view is used when a service binding that exposes it was called. The service definition lists its entities (`SRVD_RT_ENTITIES`), the binding names its service definition (`SRVB_SERVICES`), and SUSG keeps the calls per entry point (`SUSG_I_ODATA`): OData V4 as `/SAP/OPU/ODATA4/<namespace>/<binding>/<repository>`, OData V2 as `/<namespace>/<binding>/<version>`, the namespace `SAP` for a binding without one. Related by `SERVICE`.
 - A behavior definition is used when one of its pools ran (`POOL`), an enhancement implementation when one of its BAdI classes ran (`BADI CLASS`), an interface when a class that implements it ran (`IMPL CLASS`, `SEOMETAREL`). A behavior definition and its root CDS view have the same name; when one is used, so is the other (`ENTITY`).
 - Any of them is used when code that refers to it is in use, measured or derived (`REFERRER`, where-used index `WBCROSSGT`). The projection behavior definition refers to its base behavior, so a called service carries the whole stack.
+- A CDS view is used when a CDS view in use reads it (`CDS`). The where-used index does not hold what one CDS view reads from another, so the tool reads the active DDL sources of the assessed CDS objects (`DDDDLSRC`) and takes the names after `FROM`, `JOIN`, `PROJECTION ON` and, in a hierarchy, `SOURCE`. This goes down the whole view stack: service, projection view, interface view, base view.
+- An AMDP class is used when the table function that one of its methods implements is in use (`CDS`; the DDL source says `implemented by method`). Its database procedure leaves no usage row.
 
-What is not derived: a CDS view read only by other CDS views (those dependencies are not in the where-used index), a service called only through a URL whose name SUSG cut at the front, and code called dynamically. Such objects stay unknown, which never leads to Retire.
+What stays unknown gets a reason where there is one:
+
+- `ASSOCIATION` and the view: a view in use points to the object with an association or composition (also a redirection in a projection), but does not read it. Whether the association is ever followed depends on the consumer.
+- `NO CONSUMER`: nothing names the object: no service, no DDL source of the assessed packages, no code, no behavior definition of the same name. It is not proposed for retirement, because its usage is not measured, but it is the first to review. Check before you delete: a view of a package outside the assessment, a metadata extension or an access control may still name it.
+
+What is not derived: a CDS view read only by views outside the assessed packages, a service called only through a URL whose name SUSG cut at the front, and code called dynamically. Such objects stay unknown, which never leads to Retire.
 
 Join usage and level per object, then apply one rule:
 

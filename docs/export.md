@@ -47,7 +47,7 @@ Both files are UTF-8. The name proposed is `clean-core-<ATC run ID>.json` or `.h
 | `objects[].lastUsed` | Last use, or `null`; for derived usage the last use of the related object |
 | `objects[].proposal` | `KEEP`, `REMEDIATE`, `REMEDIATE FIRST`, `RETIRE`, `RETIRE WITH BDEF`, `RETIRE WITH ENHO` |
 | `objects[].nextStep` | `RETIRE`, `DELETE PROCEDURE`, `USE SUCCESSOR`, `REMEDIATE`, `NONE` |
-| `objects[].relatedBy`, `relatedObject` | Why the usage is unknown or derived (`BDEF`, `SUPERCLASS`, `AMDP`, `REFERRER`, `MAINTAINS`, `ENHO`, `SERVICE`, `POOL`, `BADI CLASS`, `ENTITY`, `IMPL CLASS`), or the idle code that goes with an object to retire |
+| `objects[].relatedBy`, `relatedObject` | Why the usage is unknown or derived (`BDEF`, `SUPERCLASS`, `AMDP`, `REFERRER`, `MAINTAINS`, `ENHO`, `SERVICE`, `POOL`, `BADI CLASS`, `ENTITY`, `IMPL CLASS`, `CDS`, `ASSOCIATION`), or the idle code that goes with an object to retire. `NO CONSUMER` without an object: nothing names an object whose usage is not measured |
 
 The JSON holds no source code and no findings text: only object names and figures.
 

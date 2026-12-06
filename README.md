@@ -49,10 +49,17 @@ SUSG measures classes, function groups and programs. Every other object (CDS vie
 | Behavior definition | one of its behavior pools ran | `POOL` |
 | Enhancement implementation | one of its BAdI implementation classes ran | `BADI CLASS` |
 | CDS view and behavior definition of the same name | the other one is used | `ENTITY` |
+| CDS view | a CDS view in use reads it (`FROM`, `JOIN`, projection), down the whole view stack | `CDS` |
+| AMDP class | the table function that its method implements is in use | `CDS` |
 | Interface | a class that implements it ran | `IMPL CLASS` |
 | Any of them | code that refers to it is in use (where-used index) | `REFERRER` |
 
-The chain is followed: a service exposes a projection view, so its behavior definition is used, so the base behavior it projects, so the base view. Dependencies between CDS views are not in the where-used index: a view used only by other views stays unknown. The summary counts derived objects as used and names how many.
+The chain is followed: a service exposes a projection view, so its behavior definition is used, so the base behavior it projects, so the base view. Dependencies between CDS views are not in the where-used index, so they are read from the DDL sources of the assessed packages. The summary counts derived objects as used and names how many.
+
+Two values of *Related by* explain an object that stays usage unknown:
+
+- `ASSOCIATION` and a view: a view in use points to the object with an association or composition, but does not read it. An association is read only when a consumer follows it, which the DDL source does not show.
+- `NO CONSUMER`: no service, no view of the assessed packages and no code names the object. It is still not proposed for retirement, but it is the first to review.
 
 A behavior pool (the class of a RAP behavior definition) that did not run is proposed **Retire with BDEF**: it can only go together with its behavior definition.
 
@@ -111,7 +118,7 @@ How to run ATC with the clean core variant and how to read the result by hand: [
 - An ATC result does not list the objects it checked. The report takes the objects of the packages and object types you enter; they are the scope, and findings of objects outside them are left out. Enter the packages of the ATC run, or a part of them to assess that part.
 - The objects are read in the system where the report runs, so the ATC run must have checked this system. A run of a central ATC system on a remote system (another system ID, or an object provider) stops with a message.
 - *Retire* is proposed per object, and only when nothing keeps the object: a class whose superclass ran, a behavior pool whose behavior definition another pool serves, an AMDP class (database procedures leave no usage data), the function group of a table maintenance dialog, and an object that other code refers to (where-used: `WBCROSSGT`, `CROSS`, `D010INC`) is usage unknown when that code ran or cannot be judged. Other dynamic calls and references from configuration (BOPF, workflow) are not in the where-used index. Behavior pools are marked *Retire with BDEF*, BAdI implementation classes *Retire with ENHO*.
-- *Used (derived)* covers OData V4 and V2 calls of service bindings, behavior pools, BAdI classes, implementing classes and the where-used index. A CDS view used only by other CDS views stays unknown (CDS dependencies are not in the where-used index); so does a service whose entry point SUSG cut at the front.
+- *Used (derived)* covers OData V4 and V2 calls of service bindings, behavior pools, BAdI classes, implementing classes, the where-used index and the CDS views that a view in use reads. Only the DDL sources of the assessed packages are read: a view that only a view of another package reads stays unknown, and can be marked `NO CONSUMER`. Metadata extensions and access controls are not read. A service whose entry point SUSG cut at the front stays unknown too.
 - The procedure of a finding is read from the source (`METHOD`, `FORM`, `FUNCTION`); findings in dialog modules and declarations have none. Usage per procedure counts only for objects whose usage is measured.
 - The downloads (JSON, HTML) need SAP GUI: they do not run in the background.
 - Local usage data of a development system says little about production. Use usage data imported from production, covering a full business year.
