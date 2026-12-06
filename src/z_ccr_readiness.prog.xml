@@ -797,6 +797,12 @@
     </item>
     <item>
      <ID>S</ID>
+     <KEY>S_MORE</KEY>
+     <ENTRY>        More usage data (F4)</ENTRY>
+     <LENGTH>36</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
      <KEY>S_PACK</KEY>
      <ENTRY>        Packages of the run</ENTRY>
      <LENGTH>35</LENGTH>

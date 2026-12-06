@@ -97,10 +97,15 @@ CLASS ltd_usage_reader DEFINITION FINAL FOR TESTING.
              object_name TYPE zif_ccr_level_rules=>object_name,
              usage       TYPE zif_ccr_procedures=>procedure_usage,
            END OF owner_usage.
+    TYPES owner_usages TYPE STANDARD TABLE OF owner_usage WITH EMPTY KEY.
 
     DATA given_usages TYPE zif_ccr_assessor=>object_usages.
     DATA given_calls TYPE zif_ccr_assessor=>service_calls.
-    DATA given_procedure_usages TYPE STANDARD TABLE OF owner_usage WITH EMPTY KEY.
+    DATA given_procedure_usages TYPE owner_usages.
+    "! A second data set: asked for this ID, the reader answers with the SECOND tables
+    DATA second_id TYPE zif_ccr_usage_reader=>data_set-usage_id.
+    DATA second_usages TYPE zif_ccr_assessor=>object_usages.
+    DATA second_procedure_usages TYPE owner_usages.
 
     DATA asked_usage_id TYPE zif_ccr_usage_reader=>data_set-usage_id.
     "! The object names of every call of USAGES, in the order of the calls
@@ -114,10 +119,13 @@ CLASS ltd_usage_reader IMPLEMENTATION.
 
   METHOD zif_ccr_usage_reader~usages.
     asked_usage_id = usage_id.
+    DATA(rows) = COND zif_ccr_assessor=>object_usages( WHEN second_id IS NOT INITIAL AND usage_id = second_id
+                                                       THEN second_usages
+                                                       ELSE given_usages ).
     DATA(names) = ``.
     LOOP AT objects REFERENCE INTO DATA(object).
       names = |{ names } { object->object_name }|.
-      LOOP AT given_usages REFERENCE INTO DATA(given)
+      LOOP AT rows REFERENCE INTO DATA(given)
            WHERE object_type = object->object_type AND object_name = object->object_name.
         INSERT given->* INTO TABLE result.
       ENDLOOP.
@@ -133,8 +141,11 @@ CLASS ltd_usage_reader IMPLEMENTATION.
 
 
   METHOD zif_ccr_usage_reader~procedure_usages.
+    DATA(rows) = COND owner_usages( WHEN second_id IS NOT INITIAL AND usage_id = second_id
+                                    THEN second_procedure_usages
+                                    ELSE given_procedure_usages ).
     LOOP AT objects REFERENCE INTO DATA(object).
-      LOOP AT given_procedure_usages REFERENCE INTO DATA(given) WHERE object_name = object->object_name.
+      LOOP AT rows REFERENCE INTO DATA(given) WHERE object_name = object->object_name.
         INSERT given->usage INTO TABLE result.
       ENDLOOP.
     ENDLOOP.
@@ -149,12 +160,17 @@ CLASS ltc_assessment DEFINITION FINAL FOR TESTING
 
   PRIVATE SECTION.
     CONSTANTS api_usage TYPE zif_ccr_level_rules=>check_name VALUE 'CL_YCM_CC_CHECK_API_USAGE'.
+    CONSTANTS local_data TYPE zif_ccr_usage_reader=>data_set-usage_id VALUE '48DF375A63481EDAB9CD441C782E0445'.
+    CONSTANTS production_data TYPE zif_ccr_usage_reader=>data_set-usage_id
+                              VALUE '0A1B2C3D4E5F1EDAB9CD441C782E0999'.
     "! Include of the first method of class ZCL_RAN
     CONSTANTS method_include TYPE zif_ccr_procedures=>include_name VALUE 'ZCL_RAN=======================CM001'.
 
     DATA atc_reader TYPE REF TO ltd_atc_reader.
     DATA usage_reader TYPE REF TO ltd_usage_reader.
     DATA cut TYPE REF TO zif_ccr_assessment.
+    "! The usage data sets of the assessment: the local data, unless a test adds one
+    DATA usage_ids TYPE zif_ccr_assessment=>usage_ids.
 
     METHODS setup.
 
@@ -204,6 +220,11 @@ CLASS ltc_assessment DEFINITION FINAL FOR TESTING
     METHODS when_export_then_context FOR TESTING.
     METHODS when_export_then_result FOR TESTING.
     METHODS when_again_then_new_result FOR TESTING.
+    METHODS when_two_sets_then_added_up FOR TESTING.
+    METHODS when_ran_elsewhere_then_used FOR TESTING.
+    METHODS when_two_sets_then_all_calls FOR TESTING.
+    METHODS when_procedure_ran_elsewhere FOR TESTING.
+    METHODS when_two_sets_then_both_named FOR TESTING.
 
 ENDCLASS.
 
@@ -215,6 +236,7 @@ CLASS ltc_assessment IMPLEMENTATION.
     usage_reader = NEW #( ).
     cut = NEW zcl_ccr_assessment( atc_reader   = atc_reader
                                   usage_reader = usage_reader ).
+    usage_ids = VALUE #( ( local_data ) ).
   ENDMETHOD.
 
 
@@ -276,7 +298,7 @@ CLASS ltc_assessment IMPLEMENTATION.
   METHOD assess.
     result = cut->assess( VALUE #( result_id = '6B3F0747197D1FD1BAB31227F2D7833D'
                                    packages  = VALUE #( ( sign = 'I' option = 'CP' low = 'ZSALES*' ) )
-                                   usage_id  = '48DF375A63481EDAB9CD441C782E0445' ) ).
+                                   usage_ids = usage_ids ) ).
   ENDMETHOD.
 
 
@@ -917,8 +939,8 @@ CLASS ltc_assessment IMPLEMENTATION.
     DATA(report) = cut->export_data(
       run        = VALUE #( result_id = '6B3F0747197D1FD1BAB31227F2D7833D' title = 'ISD: Thursday, CW48 2026'
                             checked_system = 'ISD' )
-      data_set   = VALUE #( description = 'Local data' system_id = 'ISD' date_from = '20200824'
-                            date_to = '20261205' days_available = 1246 )
+      data_sets  = VALUE #( ( description = 'Local data' system_id = 'ISD' date_from = '20200824'
+                              date_to = '20261205' days_available = 1246 ) )
       created_on = '20261206' ).
 
     " ASSERT
@@ -945,7 +967,7 @@ CLASS ltc_assessment IMPLEMENTATION.
 
     " ACT
     DATA(report) = cut->export_data( run        = VALUE #( )
-                                     data_set   = VALUE #( )
+                                     data_sets  = VALUE #( )
                                      created_on = '20261206' ).
 
     " ASSERT
@@ -972,10 +994,134 @@ CLASS ltc_assessment IMPLEMENTATION.
 
     " ASSERT
     DATA(report) = cut->export_data( run        = VALUE #( )
-                                     data_set   = VALUE #( )
+                                     data_sets  = VALUE #( )
                                      created_on = '20261206' ).
     cl_abap_unit_assert=>assert_initial( act = report-assessments
                                          msg = `Nothing is left of the assessment before` ).
+  ENDMETHOD.
+
+
+  METHOD when_two_sets_then_added_up.
+    " ARRANGE ZCL_RAN ran in the local data and in the data of production
+    given_two_classes( ).
+    INSERT production_data INTO TABLE usage_ids.
+    usage_reader->second_id = production_data.
+    usage_reader->second_usages = VALUE #(
+      ( object_type = 'CLAS' object_name = 'ZCL_RAN' executions = 1000 last_used = '20261203' ) ).
+
+    " ACT
+    DATA(assessments) = assess( ).
+
+    " ASSERT
+    DATA(ran) = assessments[ object_type = 'CLAS' object_name = 'ZCL_RAN' ].
+    cl_abap_unit_assert=>assert_equals( act = ran-executions
+                                        exp = 1401
+                                        msg = `Executions of both data sets` ).
+    cl_abap_unit_assert=>assert_equals( act = ran-last_used
+                                        exp = '20261203'
+                                        msg = `The newest last use` ).
+  ENDMETHOD.
+
+
+  METHOD when_ran_elsewhere_then_used.
+    " ARRANGE ZCL_IDLE did not run locally, but in production
+    given_two_classes( ).
+    INSERT production_data INTO TABLE usage_ids.
+    usage_reader->second_id = production_data.
+    usage_reader->second_usages = VALUE #(
+      ( object_type = 'CLAS' object_name = 'ZCL_IDLE' executions = 2 last_used = '20260115' ) ).
+
+    " ACT
+    DATA(assessments) = assess( ).
+
+    " ASSERT
+    DATA(idle) = assessments[ object_type = 'CLAS' object_name = 'ZCL_IDLE' ].
+    cl_abap_unit_assert=>assert_equals( act = idle-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-used
+                                        msg = `An object ran when it ran in one of the data sets` ).
+    cl_abap_unit_assert=>assert_equals( act = idle-proposal
+                                        exp = zif_ccr_assessor=>proposal-remediate_first
+                                        msg = `In use at level D: no Retire` ).
+  ENDMETHOD.
+
+
+  METHOD when_two_sets_then_all_calls.
+    " ARRANGE a called service, two data sets
+    given_called_projection( `define view entity ZI_Order as select from zorder { key id }` ).
+    INSERT production_data INTO TABLE usage_ids.
+
+    " ACT
+    DATA(assessments) = assess( ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = usage_reader->call_reads
+                                        exp = 2
+                                        msg = `The calls of each data set are read` ).
+    cl_abap_unit_assert=>assert_equals( act = assessments[ object_name = 'ZC_ORDER' ]-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-derived
+                                        msg = `The same call in both data sets does no harm` ).
+  ENDMETHOD.
+
+
+  METHOD when_procedure_ran_elsewhere.
+    " ARRANGE the method of the finding never ran locally, but in production
+    given_finding_in_idle_method( ).
+    INSERT production_data INTO TABLE usage_ids.
+    usage_reader->second_id = production_data.
+    usage_reader->second_procedure_usages = VALUE #(
+      ( object_name = 'ZCL_RAN'
+        usage       = VALUE #( class_name = 'ZCL_RAN' name = 'OLD_WAY' executions = 5 last_used = '20261203' ) )
+      ( object_name = 'ZCL_RAN'
+        usage       = VALUE #( class_name = 'ZCL_RAN' name = 'NEW_WAY' executions = 9 last_used = '20261203' ) ) ).
+
+    " ACT
+    DATA(assessments) = assess( ).
+    DATA(places) = cut->procedures_of( object_type = 'CLAS'
+                                       object_name = 'ZCL_RAN'
+                                       places      = VALUE #( ( include = method_include line = 2 ) ) ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessments[ object_name = 'ZCL_RAN' ]-findings_never_ran
+                                        exp = 0
+                                        msg = `A procedure ran when it ran in one of the data sets` ).
+    cl_abap_unit_assert=>assert_equals( act = places[ 1 ]-executions
+                                        exp = 5
+                                        msg = `Executions of the procedure` ).
+  ENDMETHOD.
+
+
+  METHOD when_two_sets_then_both_named.
+    " ARRANGE
+    given_two_classes( ).
+    assess( ).
+
+    " ACT
+    DATA(report) = cut->export_data(
+      run        = VALUE #( )
+      data_sets  = VALUE #( ( description = 'Local data' system_id = 'ISD' date_from = '20200824'
+                              date_to = '20261205' days_available = 1246 )
+                            ( description = 'Snapshot PRD' system_id = 'PRD' date_from = '20251201'
+                              date_to = '20261206' days_available = 370 )
+                            ( description = 'Older snapshot' system_id = 'PRD' date_from = '20190101'
+                              date_to = '20191231' days_available = 365 ) )
+      created_on = '20261206' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = report-context-usage_description
+                                        exp = `Local data + Snapshot PRD + Older snapshot`
+                                        msg = `Every data set by its description` ).
+    cl_abap_unit_assert=>assert_equals( act = report-context-usage_system
+                                        exp = `ISD + PRD`
+                                        msg = `Each system once` ).
+    cl_abap_unit_assert=>assert_equals( act = report-context-usage_from
+                                        exp = '20190101'
+                                        msg = `From the earliest day` ).
+    cl_abap_unit_assert=>assert_equals( act = report-context-usage_to
+                                        exp = '20261206'
+                                        msg = `To the latest day` ).
+    cl_abap_unit_assert=>assert_equals( act = report-context-usage_days
+                                        exp = 1246
+                                        msg = `Days of the longest data set: periods can overlap` ).
   ENDMETHOD.
 
 ENDCLASS.

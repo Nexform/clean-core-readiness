@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.19 ()               \   #*
+*#      |       __)    /        Version: 1.20 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -138,12 +138,19 @@
 *& Date           : 06/12/2026                                         *
 *& Change Request :                                                    *
 *&--------------------------------------------------------------------&*
+*& Description    : Further usage data sets (S_MORE); the header       *
+*&                  lists every data set                               *
+*& Author         : George Drakos                                      *
+*& Date           : 06/12/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
 REPORT z_ccr_readiness.
 *&---------------------------------------------------------------------*
 *& GLOBAL DATA DECLARATION
 *&---------------------------------------------------------------------*
 DATA package_name TYPE devclass.
 DATA object_type TYPE trobjtype.
+DATA usage_key TYPE sysuuid_c32.
 
 *&----------------------------------------------------------------------*
 *&CLASS lcl_value_help DEFINITION
@@ -160,6 +167,9 @@ CLASS lcl_value_help DEFINITION FINAL CREATE PUBLIC.
 
     "! Offers the usage data sets and puts the chosen one on the screen.
     CLASS-METHODS choose_data_set.
+
+    "! The same for the first of the further usage data sets.
+    CLASS-METHODS choose_further_data_set.
 
   PRIVATE SECTION.
     "! The value help reads its columns from the dictionary, so the ID column has a dictionary type
@@ -188,6 +198,7 @@ CLASS lcl_value_help DEFINITION FINAL CREATE PUBLIC.
                  run           TYPE dynpread-fieldname VALUE 'P_RUN',
                  previous_run  TYPE dynpread-fieldname VALUE 'P_PREV',
                  data_set      TYPE dynpread-fieldname VALUE 'P_USAGE',
+                 further_set   TYPE dynpread-fieldname VALUE 'S_MORE-LOW',
                END OF screen_field.
     CONSTANTS: BEGIN OF value_column,
                  run      TYPE dfies-fieldname VALUE 'RESULT_ID',
@@ -201,6 +212,10 @@ CLASS lcl_value_help DEFINITION FINAL CREATE PUBLIC.
 
     "! Offers the complete runs of the check variant on the screen for a screen field.
     CLASS-METHODS offer_runs
+      IMPORTING screen_field TYPE dynpread-fieldname.
+
+    "! Offers the usage data sets for a screen field.
+    CLASS-METHODS offer_data_sets
       IMPORTING screen_field TYPE dynpread-fieldname.
 
     CLASS-METHODS offer
@@ -265,7 +280,7 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
       IMPORTING assessments TYPE zif_ccr_assessor=>assessments
                 summary     TYPE zif_ccr_assessor=>summary
                 run         TYPE zif_ccr_atc_reader=>run
-                data_set    TYPE zif_ccr_usage_reader=>data_set
+                data_sets   TYPE zif_ccr_usage_reader=>data_set_list
                 atc_reader  TYPE REF TO zif_ccr_atc_reader
                 flow        TYPE REF TO zif_ccr_assessment
                 objects     TYPE zif_ccr_classifier=>object_keys
@@ -414,7 +429,7 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
 
     METHODS list_header
       IMPORTING run           TYPE zif_ccr_atc_reader=>run
-                data_set      TYPE zif_ccr_usage_reader=>data_set
+                data_sets     TYPE zif_ccr_usage_reader=>data_set_list
                 summary       TYPE zif_ccr_assessor=>summary
                 changelogs    TYPE zif_ccr_atc_reader=>changelog_list
                 comparison    TYPE string
@@ -423,8 +438,14 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
     "! Writes the notes on the usage data below a row: both weaken a proposal to retire.
     "!
     "! @parameter result | The number of lines written
+    "! One line per usage data set, from row 2 on; returns the number of lines.
+    METHODS usage_lines
+      IMPORTING data_sets     TYPE zif_ccr_usage_reader=>data_set_list
+                grid          TYPE REF TO cl_salv_form_layout_grid
+      RETURNING VALUE(result) TYPE i.
+
     METHODS note_lines
-      IMPORTING data_set      TYPE zif_ccr_usage_reader=>data_set
+      IMPORTING data_sets     TYPE zif_ccr_usage_reader=>data_set_list
                 grid          TYPE REF TO cl_salv_form_layout_grid
                 after_row     TYPE i
       RETURNING VALUE(result) TYPE i.
@@ -522,6 +543,7 @@ ENDCLASS.
 CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
 
   PUBLIC SECTION.
+    TYPES usage_range TYPE RANGE OF sysuuid_c32.
     TYPES: BEGIN OF screen_selection,
              check_variant TYPE zif_ccr_atc_reader=>check_variant,
              run_id        TYPE sysuuid_c32,
@@ -530,6 +552,8 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
              packages      TYPE zif_ccr_atc_reader=>package_range,
              object_types  TYPE zif_ccr_atc_reader=>object_type_range,
              usage_id      TYPE sysuuid_c32,
+             "! Further usage data sets as single values; optional
+             further_usage TYPE usage_range,
              output        TYPE c LENGTH 1,
            END OF screen_selection.
 
@@ -558,8 +582,8 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
       RETURNING VALUE(result) TYPE zif_ccr_atc_reader=>run.
 
     "! The chosen usage data set; initial if it does not exist.
-    METHODS chosen_data_set
-      RETURNING VALUE(result) TYPE zif_ccr_usage_reader=>data_set.
+    METHODS chosen_data_sets
+      RETURNING VALUE(result) TYPE zif_ccr_usage_reader=>data_set_list.
 
     "! The chosen run, if it is a complete run of the check variant and checked this system;
     "! initial after a message otherwise.
@@ -589,7 +613,7 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
     METHODS show
       IMPORTING assessments TYPE zif_ccr_assessor=>assessments
                 atc_run     TYPE zif_ccr_atc_reader=>run
-                data_set    TYPE zif_ccr_usage_reader=>data_set.
+                data_sets   TYPE zif_ccr_usage_reader=>data_set_list.
 
     "! The impact view: the clean core findings of the objects, grouped by the SAP object they use.
     METHODS show_impact
@@ -618,6 +642,8 @@ SELECTION-SCREEN END OF BLOCK b01.
 
 SELECTION-SCREEN BEGIN OF BLOCK b02 WITH FRAME TITLE TEXT-b02.
 PARAMETERS p_usage TYPE sysuuid_c32.
+" further data sets, e.g. of other production systems: single values only
+SELECT-OPTIONS s_more FOR usage_key NO INTERVALS.
 SELECTION-SCREEN END OF BLOCK b02.
 
 SELECTION-SCREEN BEGIN OF BLOCK b04 WITH FRAME TITLE TEXT-b04.
@@ -662,6 +688,9 @@ AT SELECTION-SCREEN ON VALUE-REQUEST FOR p_prev.
 AT SELECTION-SCREEN ON VALUE-REQUEST FOR p_usage.
   lcl_value_help=>choose_data_set( ).
 
+AT SELECTION-SCREEN ON VALUE-REQUEST FOR s_more-low.
+  lcl_value_help=>choose_further_data_set( ).
+
 *&---------------------------------------------------------------------*
 *& EXECUTABLE CODE
 *&---------------------------------------------------------------------*
@@ -672,6 +701,7 @@ START-OF-SELECTION.
                                 packages      = s_pack[]
                                 object_types  = s_type[]
                                 usage_id      = p_usage
+                                further_usage = s_more[]
                                 output        = COND #( WHEN p_impact = abap_true
                                                         THEN lcl_application=>output-impact
                                                         WHEN p_json = abap_true
@@ -717,6 +747,16 @@ CLASS lcl_value_help IMPLEMENTATION.
 
 
   METHOD choose_data_set.
+    offer_data_sets( screen_field-data_set ).
+  ENDMETHOD.
+
+
+  METHOD choose_further_data_set.
+    offer_data_sets( screen_field-further_set ).
+  ENDMETHOD.
+
+
+  METHOD offer_data_sets.
     DATA(usage_reader) = CAST zif_ccr_usage_reader( NEW zcl_ccr_usage_reader( ) ).
     DATA(values) = VALUE data_set_values( FOR data_set IN usage_reader->data_sets( )
                                           ( usage_id    = |{ data_set-usage_id }|
@@ -726,7 +766,7 @@ CLASS lcl_value_help IMPLEMENTATION.
                                             date_to     = data_set-date_to
                                             description = data_set-description ) ).
     offer( EXPORTING value_column = value_column-data_set
-                     screen_field = screen_field-data_set
+                     screen_field = screen_field
            CHANGING  values       = values ).
   ENDMETHOD.
 
@@ -856,7 +896,7 @@ CLASS lcl_alv IMPLEMENTATION.
                       compared = xsdbool( comparison-run IS NOT INITIAL ) ).
         SET HANDLER on_double_click on_object_click FOR alv->get_event( ).
         alv->set_top_of_list( list_header( run        = run
-                                           data_set   = data_set
+                                           data_sets  = data_sets
                                            summary    = summary
                                            changelogs = changelogs
                                            comparison = comparison_text( comparison ) ) ).
@@ -1149,23 +1189,16 @@ CLASS lcl_alv IMPLEMENTATION.
                          column = 2
                          text   = |{ run-title } ({ run-run_series } { run-result_id }), | &&
                                   |{ TEXT-h13 } { checked_system }| ).
-    result->create_label( row    = 2
-                          column = 1
-                          text   = TEXT-h02 ).
-    result->create_text( row    = 2
-                         column = 2
-                         text   = |{ data_set-description } ({ data_set-system_id }): |
-                               && |{ data_set-date_from DATE = USER } - { data_set-date_to DATE = USER }, |
-                               && |{ data_set-days_available } days| ).
-    result->create_label( row    = 3
+    DATA(last_row) = 2 + usage_lines( data_sets = data_sets
+                                      grid      = result ).
+    result->create_label( row    = last_row
                           column = 1
                           text   = TEXT-h15 ).
-    result->create_text( row    = 3
+    result->create_text( row    = last_row
                          column = 2
                          text   = changelog_text( changelogs ) ).
-    DATA(last_row) = 3.
     IF comparison IS NOT INITIAL.
-      last_row = 4.
+      last_row += 1.
       result->create_label( row    = last_row
                             column = 1
                             text   = TEXT-h22 ).
@@ -1174,7 +1207,7 @@ CLASS lcl_alv IMPLEMENTATION.
                            text   = comparison ).
     ENDIF.
 
-    last_row += note_lines( data_set  = data_set
+    last_row += note_lines( data_sets = data_sets
                             grid      = result
                             after_row = last_row ).
     summary_lines( summary   = summary
@@ -1196,10 +1229,40 @@ CLASS lcl_alv IMPLEMENTATION.
   ENDMETHOD.
 
 
+  METHOD usage_lines.
+    LOOP AT data_sets REFERENCE INTO DATA(data_set).
+      DATA(row) = 1 + sy-tabix.
+      IF sy-tabix = 1.
+        grid->create_label( row    = row
+                            column = 1
+                            text   = TEXT-h02 ).
+      ENDIF.
+      grid->create_text( row    = row
+                         column = 2
+                         text   = |{ data_set->description } ({ data_set->system_id }): |
+                                && |{ data_set->date_from DATE = USER } - { data_set->date_to DATE = USER }, |
+                                && |{ data_set->days_available } days| ).
+    ENDLOOP.
+    result = lines( data_sets ).
+  ENDMETHOD.
+
+
   METHOD note_lines.
-    DATA(notes) = VALUE string_table( ( COND #( WHEN data_set-days_available < days_of_a_year
+    " several data sets: the longest one decides whether a year is covered, and the note on
+    " local data holds only when no data of another system is among them
+    DATA(longest) = 0.
+    DATA(only_local) = abap_true.
+    LOOP AT data_sets REFERENCE INTO DATA(data_set).
+      IF data_set->days_available > longest.
+        longest = data_set->days_available.
+      ENDIF.
+      IF data_set->kind <> local_data.
+        only_local = abap_false.
+      ENDIF.
+    ENDLOOP.
+    DATA(notes) = VALUE string_table( ( COND #( WHEN longest < days_of_a_year
                                                 THEN CONV #( TEXT-h04 ) ) )
-                                      ( COND #( WHEN data_set-kind = local_data
+                                      ( COND #( WHEN only_local = abap_true
                                                 THEN CONV #( TEXT-h05 ) ) ) ).
     DELETE notes WHERE table_line IS INITIAL.
     LOOP AT notes REFERENCE INTO DATA(note).
@@ -1446,8 +1509,8 @@ CLASS lcl_application IMPLEMENTATION.
       RETURN.
     ENDIF.
 
-    DATA(data_set) = chosen_data_set( ).
-    IF data_set IS INITIAL.
+    DATA(data_sets) = chosen_data_sets( ).
+    IF data_sets IS INITIAL.
       MESSAGE TEXT-e02 TYPE 'S' DISPLAY LIKE 'E'.
       RETURN.
     ENDIF.
@@ -1455,7 +1518,8 @@ CLASS lcl_application IMPLEMENTATION.
     DATA(assessments) = flow->assess( VALUE #( result_id    = atc_run-result_id
                                                packages     = selection-packages
                                                object_types = selection-object_types
-                                               usage_id     = data_set-usage_id ) ).
+                                               usage_ids    = VALUE #( FOR chosen_set IN data_sets
+                                                                       ( chosen_set-usage_id ) ) ) ).
     IF assessments IS INITIAL.
       MESSAGE TEXT-e03 TYPE 'S' DISPLAY LIKE 'E'.
       RETURN.
@@ -1463,7 +1527,7 @@ CLASS lcl_application IMPLEMENTATION.
 
     show( assessments = assessments
           atc_run     = atc_run
-          data_set    = data_set ).
+          data_sets   = data_sets ).
   ENDMETHOD.
 
 
@@ -1475,20 +1539,20 @@ CLASS lcl_application IMPLEMENTATION.
       WHEN output-json.
         lcl_download=>save( content   = NEW zcl_ccr_export( )->zif_ccr_export~to_json(
                                           flow->export_data( run        = atc_run
-                                                             data_set   = data_set
+                                                             data_sets  = data_sets
                                                              created_on = sy-datum ) )
                             file_name = |clean-core-{ atc_run-result_id }.json| ).
       WHEN output-html.
         lcl_download=>save( content   = NEW zcl_ccr_export( )->zif_ccr_export~to_html(
                                           flow->export_data( run        = atc_run
-                                                             data_set   = data_set
+                                                             data_sets  = data_sets
                                                              created_on = sy-datum ) )
                             file_name = |clean-core-{ atc_run-result_id }.html| ).
       WHEN OTHERS.
         NEW lcl_alv( )->display( assessments = assessments
                                  summary     = flow->summary( )
                                  run         = atc_run
-                                 data_set    = data_set
+                                 data_sets   = data_sets
                                  atc_reader  = atc_reader
                                  flow        = flow
                                  objects     = flow->assessed_objects( )
@@ -1559,12 +1623,26 @@ CLASS lcl_application IMPLEMENTATION.
   ENDMETHOD.
 
 
-  METHOD chosen_data_set.
+  METHOD chosen_data_sets.
     DATA usage_id TYPE susg_admin-usgid.
+    DATA chosen TYPE STANDARD TABLE OF sysuuid_c32 WITH EMPTY KEY.
 
-    usage_id = selection-usage_id.
-    DATA(data_sets) = usage_reader->data_sets( ).
-    result = VALUE #( data_sets[ usage_id = usage_id ] OPTIONAL ).
+    INSERT selection-usage_id INTO TABLE chosen.
+    LOOP AT selection-further_usage REFERENCE INTO DATA(further) WHERE low IS NOT INITIAL.
+      INSERT further->low INTO TABLE chosen.
+    ENDLOOP.
+    DATA(available) = usage_reader->data_sets( ).
+    LOOP AT chosen REFERENCE INTO DATA(chosen_key).
+      usage_id = chosen_key->*.
+      " one ID that is no data set: none at all, so that the message appears
+      IF NOT line_exists( available[ usage_id = usage_id ] ).
+        CLEAR result.
+        RETURN.
+      ENDIF.
+      IF NOT line_exists( result[ usage_id = usage_id ] ).
+        INSERT available[ usage_id = usage_id ] INTO TABLE result.
+      ENDIF.
+    ENDLOOP.
   ENDMETHOD.
 
 

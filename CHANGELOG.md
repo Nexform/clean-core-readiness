@@ -13,6 +13,9 @@ All notable changes to this project are listed here. The format follows
   finds the names in them.
 - An AMDP class is *used (derived)*, Related by `CDS`, when the table function that its method
   implements is in use.
+- Several usage data sets. The new field *More usage data* takes further data sets, e.g. of
+  other production systems. An object ran when it ran in one of them; executions are added
+  up, the last use is the newest. The header lists every data set, the export names them all.
 - Retire clusters. Objects that did not run and refer to each other get the same number in
   the new column *Cluster*: they go together or not at all. The list shows the objects that
   can go alone first, then the clusters; the JSON has `retireCluster` per object and the HTML
