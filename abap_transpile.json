@@ -1,9 +1,13 @@
 {
-  "input_folder": "src",
+  "input_folder": [
+    "src",
+    "test/sample"
+  ],
   "input_filter": [
     "src/core/",
     "zif_ccr_atc_reader\\.intf",
-    "zif_ccr_usage_reader\\.intf"
+    "zif_ccr_usage_reader\\.intf",
+    "test/sample/"
   ],
   "output_folder": "output",
   "libs": [

@@ -15,7 +15,8 @@
     "lint": "abaplint abaplint.json && node scripts/check-names.mjs src",
     "transpile": "rimraf output && abap_transpile abap_transpile.json",
     "unit": "node output/index.mjs",
-    "test": "npm run transpile && npm run unit"
+    "test": "npm run transpile && npm run unit",
+    "sample": "npm run transpile && node scripts/build-sample.mjs"
   },
   "devDependencies": {
     "@abaplint/cli": "^2.120.107",
