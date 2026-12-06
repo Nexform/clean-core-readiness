@@ -13,6 +13,9 @@ All notable changes to this project are listed here. The format follows
   finds the names in them.
 - An AMDP class is *used (derived)*, Related by `CDS`, when the table function that its method
   implements is in use.
+- Previous run by itself. Without a *Compare with run*, the worklist compares with the run
+  before the chosen one in its ATC run series (same system). A run without a run series is
+  not compared.
 - Hand-off. The JSON file has `schemaVersion` 2 and per object the package, the author, the
   clean core findings (check, code, level, include, line, message, SAP object, successor) and
   the procedures that never ran. New class `ZCL_CCR_CONSOLE` prints the summary and the top

@@ -229,6 +229,22 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
   ENDMETHOD.
 
 
+  METHOD zif_ccr_assessment~earlier_run.
+    IF run-run_series IS INITIAL.
+      RETURN.
+    ENDIF.
+    LOOP AT runs REFERENCE INTO DATA(candidate)
+         WHERE     run_series      = run-run_series
+               AND checked_system  = run-checked_system
+               AND object_provider = run-object_provider
+               AND scheduled_on    < run-scheduled_on.
+      IF candidate->scheduled_on > result-scheduled_on.
+        result = candidate->*.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+
   METHOD zif_ccr_assessment~changes_since.
     DATA(classifier) = CAST zif_ccr_classifier( NEW zcl_ccr_classifier( level_rules ) ).
     DATA(previous_levels) = classifier->classify( findings = previous_findings

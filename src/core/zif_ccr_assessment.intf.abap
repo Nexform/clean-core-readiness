@@ -56,6 +56,18 @@ INTERFACE zif_ccr_assessment PUBLIC.
   METHODS packages_summary
     RETURNING VALUE(result) TYPE zif_ccr_assessor=>package_summaries.
 
+  "! The run to compare with when the user names none: the newest earlier run of the same run
+  "! series that checked the same system. A run series repeats the same check, so its runs
+  "! cover the same packages.
+  "!
+  "! @parameter run    | The assessed run
+  "! @parameter runs   | The complete runs of the check variant
+  "! @parameter result | Initial when the run belongs to no run series or is its first run
+  METHODS earlier_run
+    IMPORTING run           TYPE zif_ccr_atc_reader=>run
+              runs          TYPE zif_ccr_atc_reader=>run_list
+    RETURNING VALUE(result) TYPE zif_ccr_atc_reader=>run.
+
   "! The changes since a previous run of the same objects.
   "!
   "! @parameter previous_findings | All findings of the previous run

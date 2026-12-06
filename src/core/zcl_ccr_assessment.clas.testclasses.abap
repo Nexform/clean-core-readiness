@@ -227,6 +227,14 @@ CLASS ltc_assessment DEFINITION FINAL FOR TESTING
     METHODS when_two_sets_then_both_named FOR TESTING.
     METHODS when_packages_then_in_export FOR TESTING.
     METHODS when_export_then_details FOR TESTING.
+    METHODS when_series_then_run_before FOR TESTING.
+    METHODS when_no_series_then_no_run FOR TESTING.
+    METHODS when_first_of_series_no_run FOR TESTING.
+
+    "! Runs of the series WEEKLY on 1, 8 and 15 November for system ISD, one of 9 November for
+    "! another system, one of 10 November of another series, one of 12 November without series
+    METHODS weekly_runs
+      RETURNING VALUE(result) TYPE zif_ccr_atc_reader=>run_list.
     METHODS when_findings_asked_then_read FOR TESTING.
 
 ENDCLASS.
@@ -1202,6 +1210,48 @@ CLASS ltc_assessment IMPLEMENTATION.
                                               message = `Usage of table BSEG` sap_object_type = `TABL`
                                               sap_object_name = `BSEG` successor = `I_JOURNALENTRY` ) )
       msg = `The findings that stand for a level, with where they are and what they use` ).
+  ENDMETHOD.
+
+
+  METHOD weekly_runs.
+    result = VALUE #(
+      ( title = 'Week 46' run_series = 'WEEKLY' scheduled_on = '20261115060000' checked_system = 'ISD' )
+      ( title = 'Week 44' run_series = 'WEEKLY' scheduled_on = '20261101060000' checked_system = 'ISD' )
+      ( title = 'Week 45' run_series = 'WEEKLY' scheduled_on = '20261108060000' checked_system = 'ISD' )
+      ( title = 'Other system' run_series = 'WEEKLY' scheduled_on = '20261109060000' checked_system = 'QAS' )
+      ( title = 'Other series' run_series = 'NIGHTLY' scheduled_on = '20261110060000' checked_system = 'ISD' )
+      ( title = 'By hand' scheduled_on = '20261112060000' checked_system = 'ISD' ) ).
+  ENDMETHOD.
+
+
+  METHOD when_series_then_run_before.
+    " ACT the run of 15 November
+    DATA(runs) = weekly_runs( ).
+    DATA(earlier) = cut->earlier_run( run  = runs[ title = 'Week 46' ]
+                                      runs = runs ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = earlier-title
+                                        exp = 'Week 45'
+                                        msg = `The newest earlier run of the same series and system` ).
+  ENDMETHOD.
+
+
+  METHOD when_no_series_then_no_run.
+    DATA(runs) = weekly_runs( ).
+
+    cl_abap_unit_assert=>assert_initial( act = cut->earlier_run( run  = runs[ title = 'By hand' ]
+                                                                 runs = runs )
+                                         msg = `A run without run series has no run to compare with` ).
+  ENDMETHOD.
+
+
+  METHOD when_first_of_series_no_run.
+    DATA(runs) = weekly_runs( ).
+
+    cl_abap_unit_assert=>assert_initial( act = cut->earlier_run( run  = runs[ title = 'Week 44' ]
+                                                                 runs = runs )
+                                         msg = `The first run of a series has none before it` ).
   ENDMETHOD.
 
 ENDCLASS.
