@@ -95,6 +95,8 @@ CLASS zcl_ccr_atc_reader DEFINITION
     DATA texts TYPE message_texts.
 
     CONSTANTS whole_object TYPE tadir-pgmid VALUE 'R3TR'.
+    "! Names of the local packages: $TMP and every other package that starts with $
+    CONSTANTS local_packages TYPE c LENGTH 2 VALUE '$%'.
     "! Generation flag of an object that was not generated (domain GENFLAG). X (generated,
     "! preserved in the upgrade) and T (generated, can be deleted in the upgrade) are not
     "! custom code, e.g. the /1BCDWB/* and CLR_* classes in $TMP, so they are not assessed
@@ -258,6 +260,12 @@ CLASS zcl_ccr_atc_reader DEFINITION
                 owners        TYPE include_owner_list
                 families      TYPE pool_definition_list
       RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
+
+    "! Turns the relations whose referring object lies in a local package into LOCAL REFERRER
+    "! relations. The package tells local code apart, names do not (probe 1.9: 27 referrers
+    "! in $TMP, with names like ZTEST*, YTEST*, ZTC_* and others).
+    METHODS mark_local_referrers
+      CHANGING relations TYPE zif_ccr_assessor=>object_relations.
 
     METHODS is_referrer
       IMPORTING reference     TYPE reference
@@ -586,6 +594,34 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
     result = referrer_relations( references = references
                                  owners     = owners_of( references )
                                  families   = families_of( pools ) ).
+    mark_local_referrers( CHANGING relations = result ).
+  ENDMETHOD.
+
+
+  METHOD mark_local_referrers.
+    DATA referring TYPE zif_ccr_classifier=>object_keys.
+
+    LOOP AT relations REFERENCE INTO DATA(relation) WHERE target_type IS NOT INITIAL.
+      INSERT VALUE #( object_type = relation->target_type
+                      object_name = relation->target_name ) INTO TABLE referring.
+    ENDLOOP.
+    IF referring IS INITIAL.
+      RETURN.
+    ENDIF.
+    SELECT FROM @referring AS referrer INNER JOIN tadir AS entry
+        ON  entry~object   = referrer~object_type
+        AND entry~obj_name = referrer~object_name
+      FIELDS referrer~object_type, referrer~object_name
+      WHERE entry~pgmid     = @whole_object
+        AND entry~devclass LIKE @local_packages
+      ORDER BY referrer~object_type, referrer~object_name
+      INTO TABLE @DATA(local_objects).
+    LOOP AT relations REFERENCE INTO relation.
+      IF line_exists( local_objects[ object_type = relation->target_type
+                                     object_name = relation->target_name ] ).
+        relation->relation = zif_ccr_assessor=>relation-local_referrer.
+      ENDIF.
+    ENDLOOP.
   ENDMETHOD.
 
 

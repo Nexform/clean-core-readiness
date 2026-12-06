@@ -183,6 +183,8 @@ CLASS ltc_assessment DEFINITION FINAL FOR TESTING
     METHODS when_in_use_then_no_where_used FOR TESTING.
     METHODS when_referrer_then_usage_read FOR TESTING.
     METHODS when_class_ran_then_interface FOR TESTING.
+    METHODS when_local_referrer_retire FOR TESTING.
+    METHODS when_local_object_then_kept FOR TESTING.
     METHODS when_view_stack_then_derived FOR TESTING.
     METHODS when_pointed_to_then_reason FOR TESTING.
     METHODS when_read_and_pointed_then_cds FOR TESTING.
@@ -487,6 +489,56 @@ CLASS ltc_assessment IMPLEMENTATION.
       act = usage_reader->usage_requests
       exp = VALUE string_table( ( `ZCL_IDLE ZCL_RAN ZCL_SLEEPER` ) ( `ZCL_CALLER` ) )
       msg = `Usage of the referrer outside; not again for assessed objects, not for an unknown type` ).
+  ENDMETHOD.
+
+
+  METHOD when_local_referrer_retire.
+    " ARRANGE a program in $TMP that ran refers to ZCL_IDLE of package ZSALES
+    given_two_classes( ).
+    atc_reader->given_referrers = VALUE #(
+      ( object_type = 'CLAS' object_name = 'ZCL_IDLE' relation = zif_ccr_assessor=>relation-local_referrer
+        target_type = 'PROG' target_name = 'ZTEST_CALLER' ) ).
+    INSERT VALUE #( object_type = 'PROG' object_name = 'ZTEST_CALLER' executions = 8 last_used = '20261130' )
+           INTO TABLE usage_reader->given_usages.
+
+    " ACT
+    DATA(assessments) = assess( ).
+
+    " ASSERT
+    DATA(idle) = assessments[ object_type = 'CLAS' object_name = 'ZCL_IDLE' ].
+    cl_abap_unit_assert=>assert_equals( act = idle-next_step
+                                        exp = zif_ccr_assessor=>next_step-retire
+                                        msg = `Local code does not keep an object that can be transported` ).
+    cl_abap_unit_assert=>assert_equals( act = idle-related_by
+                                        exp = zif_ccr_assessor=>relation-local_referrer
+                                        msg = `The row shows the local referrer` ).
+    cl_abap_unit_assert=>assert_equals( act = usage_reader->usage_requests
+                                        exp = VALUE string_table( ( `ZCL_IDLE ZCL_RAN` ) )
+                                        msg = `The usage of local code is not read` ).
+  ENDMETHOD.
+
+
+  METHOD when_local_object_then_kept.
+    " ARRANGE the assessed class is local itself
+    given_two_classes( ).
+    atc_reader->given_objects[ object_name = 'ZCL_IDLE' ]-package = '$TMP'.
+    atc_reader->given_referrers = VALUE #(
+      ( object_type = 'CLAS' object_name = 'ZCL_IDLE' relation = zif_ccr_assessor=>relation-local_referrer
+        target_type = 'PROG' target_name = 'ZTEST_CALLER' ) ).
+    INSERT VALUE #( object_type = 'PROG' object_name = 'ZTEST_CALLER' executions = 8 last_used = '20261130' )
+           INTO TABLE usage_reader->given_usages.
+
+    " ACT
+    DATA(assessments) = assess( ).
+
+    " ASSERT
+    DATA(idle) = assessments[ object_type = 'CLAS' object_name = 'ZCL_IDLE' ].
+    cl_abap_unit_assert=>assert_equals( act = idle-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-unknown
+                                        msg = `Local code refers to local code like any other: it ran, so it keeps` ).
+    cl_abap_unit_assert=>assert_equals( act = idle-related_by
+                                        exp = zif_ccr_assessor=>relation-referrer
+                                        msg = `An ordinary referrer` ).
   ENDMETHOD.
 
 

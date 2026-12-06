@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.17 ()               \   #*
+*#      |       __)    /        Version: 1.18 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -122,6 +122,12 @@
 *&--------------------------------------------------------------------&*
 *& Description    : CDS view stack: Related by CDS, ASSOCIATION and    *
 *&                  NO CONSUMER (rules in the core, no change here)    *
+*& Author         : George Drakos                                      *
+*& Date           : 06/12/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
+*& Description    : Referrers in local packages: LOCAL REFERRER        *
+*&                  (rules in the core and the reader, no change here) *
 *& Author         : George Drakos                                      *
 *& Date           : 06/12/2026                                         *
 *& Change Request :                                                    *

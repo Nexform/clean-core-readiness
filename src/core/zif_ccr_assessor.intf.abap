@@ -131,7 +131,9 @@ INTERFACE zif_ccr_assessor PUBLIC.
   "! CDS ties a CDS view to a view that reads it (FROM, JOIN, projection), and the class of a
   "! table function to that table function; ASSOCIATION ties a CDS view to a view that only
   "! points to it with an association or composition. NO_CONSUMER is no relation: it marks an
-  "! object whose usage cannot be measured and that has no relation at all.
+  "! object whose usage cannot be measured and that has no relation at all. LOCAL_REFERRER ties
+  "! an object to code in a local package that refers to it: such code cannot exist in
+  "! production, so it neither keeps the object nor makes it used; the row only shows it.
   CONSTANTS: BEGIN OF relation,
                behavior_definition TYPE relation_code VALUE 'BDEF',
                superclass          TYPE relation_code VALUE 'SUPERCLASS',
@@ -147,6 +149,7 @@ INTERFACE zif_ccr_assessor PUBLIC.
                cds                 TYPE relation_code VALUE 'CDS',
                association         TYPE relation_code VALUE 'ASSOCIATION',
                no_consumer         TYPE relation_code VALUE 'NO CONSUMER',
+               local_referrer      TYPE relation_code VALUE 'LOCAL REFERRER',
              END OF relation.
 
   "! Weight of one finding in the technical debt score: the worse the level, the more effort it

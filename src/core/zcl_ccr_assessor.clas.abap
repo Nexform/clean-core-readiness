@@ -74,11 +74,18 @@ CLASS zcl_ccr_assessor DEFINITION
       RETURNING VALUE(result) TYPE derivation_rules.
 
     "! Gives the objects that stay usage unknown without a relation their reason: ASSOCIATION
-    "! when a view in use points to them, NO CONSUMER when no relation names them at all.
+    "! when a view in use points to them, LOCAL REFERRER when only local code refers to them,
+    "! NO CONSUMER when no relation names them at all.
     METHODS explain_unknown
       IMPORTING relations   TYPE zif_ccr_assessor=>object_relations
                 usages      TYPE zif_ccr_assessor=>object_usages
       CHANGING  assessments TYPE zif_ccr_assessor=>assessments.
+
+    "! Code in a local package that refers to the object, if any.
+    METHODS local_referrer_of
+      IMPORTING assessment    TYPE zif_ccr_assessor=>assessment
+                relations     TYPE zif_ccr_assessor=>object_relations
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relation.
 
     "! The first view in use that points to the object with an association.
     METHODS associating_view
@@ -369,11 +376,25 @@ CLASS zcl_ccr_assessor IMPLEMENTATION.
       IF pointing_view IS NOT INITIAL.
         assessment->related_by     = zif_ccr_assessor=>relation-association.
         assessment->related_object = pointing_view.
+        CONTINUE.
+      ENDIF.
+      DATA(local) = local_referrer_of( assessment = assessment->*
+                                       relations  = relations ).
+      IF local IS NOT INITIAL.
+        assessment->related_by     = local-relation.
+        assessment->related_object = local-target_name.
       ELSEIF has_relation( assessment = assessment->*
                            relations  = relations ) = abap_false.
         assessment->related_by = zif_ccr_assessor=>relation-no_consumer.
       ENDIF.
     ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD local_referrer_of.
+    result = VALUE #( relations[ object_type = assessment-object_type
+                                 object_name = assessment-object_name
+                                 relation    = zif_ccr_assessor=>relation-local_referrer ] OPTIONAL ).
   ENDMETHOD.
 
 
@@ -578,10 +599,15 @@ CLASS zcl_ccr_assessor IMPLEMENTATION.
   METHOD propose.
     LOOP AT assessments REFERENCE INTO DATA(assessment).
       IF assessment->usage_state = zif_ccr_assessor=>usage_state-not_used.
+        " idle code that goes with the object; else local code, which does not keep it
         DATA(referrer) = VALUE zif_ccr_assessor=>object_relation(
           relations[ object_type = assessment->object_type
                      object_name = assessment->object_name
                      relation    = zif_ccr_assessor=>relation-referrer ] OPTIONAL ).
+        IF referrer IS INITIAL.
+          referrer = local_referrer_of( assessment = assessment->*
+                                        relations  = relations ).
+        ENDIF.
         assessment->related_by     = referrer-relation.
         assessment->related_object = referrer-target_name.
       ENDIF.

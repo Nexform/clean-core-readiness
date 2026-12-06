@@ -60,6 +60,9 @@ Two values of *Related by* explain an object that stays usage unknown:
 
 - `ASSOCIATION` and a view: a view in use points to the object with an association or composition, but does not read it. An association is read only when a consumer follows it, which the DDL source does not show.
 - `NO CONSUMER`: no service, no view of the assessed packages and no code names the object. It is still not proposed for retirement, but it is the first to review.
+- `LOCAL REFERRER` and an object: only code in a local package (`$TMP` and other `$` packages) refers to the object.
+
+Code in a local package cannot be transported to production, so it is no evidence of use: it does not keep a class, program or function group from *Retire*, and it does not make a CDS view or interface *used (derived)*. A *Retire* row shows it as `LOCAL REFERRER` for information. Objects that are local themselves are the exception: for them a local referrer counts like any other.
 
 A behavior pool (the class of a RAP behavior definition) that did not run is proposed **Retire with BDEF**: it can only go together with its behavior definition.
 

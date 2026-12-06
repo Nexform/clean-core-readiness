@@ -1548,3 +1548,153 @@ CLASS ltc_view_stack IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+
+"! ZCL_IDLE and the CDS view ZI_IDLE can be transported; the program ZTEST_CALLER in $TMP
+"! refers to both and ran.
+CLASS ltc_local_referrer DEFINITION FINAL FOR TESTING
+  RISK LEVEL HARMLESS
+  DURATION SHORT.
+
+  PRIVATE SECTION.
+    DATA cut TYPE REF TO zif_ccr_assessor.
+    DATA object_levels TYPE zif_ccr_classifier=>object_levels.
+    DATA usages TYPE zif_ccr_assessor=>object_usages.
+    DATA relations TYPE zif_ccr_assessor=>object_relations.
+
+    METHODS setup.
+
+    METHODS assessed
+      IMPORTING object_name   TYPE zif_ccr_level_rules=>object_name
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>assessment.
+
+    METHODS when_local_ran_then_retire FOR TESTING.
+    METHODS when_idle_referrer_then_named FOR TESTING.
+    METHODS when_referrer_ran_then_kept FOR TESTING.
+    METHODS when_view_then_not_derived FOR TESTING.
+    METHODS when_view_read_then_derived FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltc_local_referrer IMPLEMENTATION.
+
+  METHOD setup.
+    cut = NEW zcl_ccr_assessor( ).
+    object_levels = VALUE #( ( object_type = 'CLAS' object_name = 'ZCL_IDLE' level = zif_ccr_level_rules=>level-c )
+                             ( object_type = 'DDLS' object_name = 'ZI_IDLE' level = zif_ccr_level_rules=>level-a ) ).
+    usages = VALUE #( ( object_type = 'PROG' object_name = 'ZTEST_CALLER' executions = 8 last_used = '20261130' ) ).
+    relations = VALUE #( ( object_type = 'CLAS' object_name = 'ZCL_IDLE'
+                           relation = zif_ccr_assessor=>relation-local_referrer
+                           target_type = 'PROG' target_name = 'ZTEST_CALLER' )
+                         ( object_type = 'DDLS' object_name = 'ZI_IDLE'
+                           relation = zif_ccr_assessor=>relation-local_referrer
+                           target_type = 'PROG' target_name = 'ZTEST_CALLER' ) ).
+  ENDMETHOD.
+
+
+  METHOD assessed.
+    DATA(assessments) = cut->assess( object_levels = object_levels
+                                     usages        = usages
+                                     relations     = relations ).
+    result = assessments[ object_name = object_name ].
+  ENDMETHOD.
+
+
+  METHOD when_local_ran_then_retire.
+    " ACT
+    DATA(idle) = assessed( 'ZCL_IDLE' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = idle-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-not_used
+                                        msg = `Local code cannot exist in production: it does not keep the class` ).
+    cl_abap_unit_assert=>assert_equals( act = idle-proposal
+                                        exp = zif_ccr_assessor=>proposal-retire
+                                        msg = `Retire` ).
+    cl_abap_unit_assert=>assert_equals( act = idle-related_by
+                                        exp = zif_ccr_assessor=>relation-local_referrer
+                                        msg = `The row shows the local referrer` ).
+    cl_abap_unit_assert=>assert_equals( act = idle-related_object
+                                        exp = 'ZTEST_CALLER'
+                                        msg = `And names it` ).
+  ENDMETHOD.
+
+
+  METHOD when_idle_referrer_then_named.
+    " ARRANGE a class that did not run either refers to ZCL_IDLE
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_PARTNER' level = zif_ccr_level_rules=>level-a )
+           INTO TABLE object_levels.
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_IDLE' relation = zif_ccr_assessor=>relation-referrer
+                    target_type = 'CLAS' target_name = 'ZCL_PARTNER' ) INTO TABLE relations.
+
+    " ACT
+    DATA(idle) = assessed( 'ZCL_IDLE' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = idle-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-not_used
+                                        msg = `Still Retire` ).
+    cl_abap_unit_assert=>assert_equals( act = idle-related_object
+                                        exp = 'ZCL_PARTNER'
+                                        msg = `Idle code that goes with the class comes before the local referrer` ).
+  ENDMETHOD.
+
+
+  METHOD when_referrer_ran_then_kept.
+    " ARRANGE a class that can be transported refers to ZCL_IDLE and ran
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_IDLE' relation = zif_ccr_assessor=>relation-referrer
+                    target_type = 'CLAS' target_name = 'ZCL_CALLER' ) INTO TABLE relations.
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_CALLER' executions = 3 last_used = '20261110' )
+           INTO TABLE usages.
+
+    " ACT
+    DATA(idle) = assessed( 'ZCL_IDLE' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = idle-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-unknown
+                                        msg = `Other code that ran keeps the class, as before` ).
+    cl_abap_unit_assert=>assert_equals( act = idle-related_by
+                                        exp = zif_ccr_assessor=>relation-referrer
+                                        msg = `Related by the referrer that counts` ).
+  ENDMETHOD.
+
+
+  METHOD when_view_then_not_derived.
+    " ACT
+    DATA(view) = assessed( 'ZI_IDLE' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = view-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-unknown
+                                        msg = `Local code that ran does not make a view used (derived)` ).
+    cl_abap_unit_assert=>assert_equals( act = view-related_by
+                                        exp = zif_ccr_assessor=>relation-local_referrer
+                                        msg = `The row shows the local referrer, not NO CONSUMER` ).
+    cl_abap_unit_assert=>assert_equals( act = view-related_object
+                                        exp = 'ZTEST_CALLER'
+                                        msg = `And names it` ).
+  ENDMETHOD.
+
+
+  METHOD when_view_read_then_derived.
+    " ARRANGE a class that ran refers to the view too
+    INSERT VALUE #( object_type = 'DDLS' object_name = 'ZI_IDLE' relation = zif_ccr_assessor=>relation-referrer
+                    target_type = 'CLAS' target_name = 'ZCL_CALLER' ) INTO TABLE relations.
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_CALLER' executions = 3 last_used = '20261110' )
+           INTO TABLE usages.
+
+    " ACT
+    DATA(view) = assessed( 'ZI_IDLE' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = view-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-derived
+                                        msg = `Other evidence still counts` ).
+    cl_abap_unit_assert=>assert_equals( act = view-related_object
+                                        exp = 'ZCL_CALLER'
+                                        msg = `The row names the referrer that counts` ).
+  ENDMETHOD.
+
+ENDCLASS.
