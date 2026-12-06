@@ -52,6 +52,10 @@ INTERFACE zif_ccr_assessment PUBLIC.
   METHODS summary
     RETURNING VALUE(result) TYPE zif_ccr_assessor=>summary.
 
+  "! Objects, clean core share, debt and usage per package.
+  METHODS packages_summary
+    RETURNING VALUE(result) TYPE zif_ccr_assessor=>package_summaries.
+
   "! The changes since a previous run of the same objects.
   "!
   "! @parameter previous_findings | All findings of the previous run

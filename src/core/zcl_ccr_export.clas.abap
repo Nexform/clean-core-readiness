@@ -19,6 +19,9 @@ CLASS zcl_ccr_export DEFINITION
     TYPES step_counts TYPE SORTED TABLE OF step_count WITH UNIQUE KEY next_step.
     "! Objects in the order of the worklist: a sorted table would put them back in name order
     TYPES worklist_rows TYPE STANDARD TABLE OF zif_ccr_assessor=>assessment WITH EMPTY KEY.
+    TYPES package_list TYPE STANDARD TABLE OF zif_ccr_assessor=>package_summary WITH EMPTY KEY.
+    "! Number of packages in the HTML summary
+    CONSTANTS top_packages TYPE i VALUE 10.
 
     CONSTANTS tool_name TYPE string VALUE `clean-core-readiness`.
 
@@ -103,6 +106,15 @@ CLASS zcl_ccr_export DEFINITION
                 top_objects   TYPE i
       RETURNING VALUE(result) TYPE string.
 
+    METHODS package_json
+      IMPORTING package       TYPE zif_ccr_assessor=>package_summary
+      RETURNING VALUE(result) TYPE string.
+
+    "! The packages with the highest debt; empty when the assessment has one package only.
+    METHODS html_packages
+      IMPORTING packages      TYPE zif_ccr_assessor=>package_summaries
+      RETURNING VALUE(result) TYPE string.
+
     "! The objects to retire that refer to each other, one row per cluster; empty without one.
     METHODS html_clusters
       IMPORTING assessments   TYPE zif_ccr_assessor=>assessments
@@ -139,6 +151,9 @@ CLASS zcl_ccr_export IMPLEMENTATION.
                                              value = usage_json( report-context ) ) )
                                    ( member( key   = `summary`
                                              value = summary_json( report ) ) )
+                                   ( member( key   = `packages`
+                                             value = json_array( VALUE #( FOR package IN report-packages
+                                                                          ( package_json( package ) ) ) ) ) )
                                    ( member( key   = `objects`
                                              value = json_array( VALUE #( FOR assessment IN report-assessments
                                                                           ( object_json( assessment ) ) ) ) ) ) ) ).
@@ -283,6 +298,7 @@ CLASS zcl_ccr_export IMPLEMENTATION.
           && html_worklist( assessments = report-assessments
                             top_objects = top_objects )
           && html_clusters( report-assessments )
+          && html_packages( report-packages )
           && |<p class="meta">Created on { iso_date( context-created_on ) } with { tool_name } |
           && |{ html_text( context-tool_version ) }. Debt score: findings weighted B 1, C 3, D 10. |
           && `Potential score: the debt of findings whose SAP object has a successor.</p>`
@@ -354,6 +370,44 @@ CLASS zcl_ccr_export IMPLEMENTATION.
                                             ( |{ assessment-debt_score }| ) ( |{ assessment-potential_score }| )
                                             ( html_text( assessment-usage_state ) )
                                             ( html_text( assessment-next_step ) ) ) ).
+    ENDLOOP.
+    result = result && `</table>`.
+  ENDMETHOD.
+
+
+  METHOD package_json.
+    result = json_object( VALUE #( ( member( key = `package`        value = json_text( package-package ) ) )
+                                   ( member( key = `objects`        value = json_number( package-objects ) ) )
+                                   ( member( key = `cleanCoreShare` value = json_number( package-share ) ) )
+                                   ( member( key = `debtScore`      value = json_number( package-debt_score ) ) )
+                                   ( member( key = `potentialScore` value = json_number( package-potential_score ) ) )
+                                   ( member( key = `used`           value = json_number( package-used ) ) )
+                                   ( member( key = `unknown`        value = json_number( package-unknown ) ) )
+                                   ( member( key = `notUsed`        value = json_number( package-not_used ) ) ) ) ).
+  ENDMETHOD.
+
+
+  METHOD html_packages.
+    IF lines( packages ) < 2.
+      RETURN.
+    ENDIF.
+    DATA(by_debt) = VALUE package_list( FOR listed IN packages ( listed ) ).
+    SORT by_debt BY debt_score DESCENDING objects DESCENDING package.
+    result = |<h2>Packages with the highest debt{ COND #( WHEN lines( packages ) > top_packages
+                                                          THEN | (top { top_packages } of { lines( packages ) })| ) }|
+          && `</h2><table>`
+          && html_row( cells  = VALUE #( ( `Package` ) ( `Objects` ) ( `Clean core share` ) ( `Debt` )
+                                         ( `Potential` ) ( `Used` ) ( `Unknown` ) ( `Not used` ) )
+                       header = abap_true ).
+    LOOP AT by_debt REFERENCE INTO DATA(package) TO top_packages.
+      result = result && html_row( VALUE #( ( html_text( package->package ) )
+                                            ( |{ package->objects }| )
+                                            ( |{ package->share } %| )
+                                            ( |{ package->debt_score }| )
+                                            ( |{ package->potential_score }| )
+                                            ( |{ package->used }| )
+                                            ( |{ package->unknown }| )
+                                            ( |{ package->not_used }| ) ) ).
     ENDLOOP.
     result = result && `</table>`.
   ENDMETHOD.

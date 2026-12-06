@@ -20,6 +20,8 @@ CLASS ltc_export DEFINITION FINAL FOR TESTING
     METHODS when_top_one_then_one_row FOR TESTING.
     METHODS when_worklist_then_debt_order FOR TESTING.
     METHODS when_cluster_then_listed FOR TESTING.
+    METHODS when_packages_then_by_debt FOR TESTING.
+    METHODS when_one_package_no_table FOR TESTING.
     METHODS when_no_cluster_no_section FOR TESTING.
 
 ENDCLASS.
@@ -51,6 +53,46 @@ CLASS ltc_export IMPLEMENTATION.
                                usage_state = zif_ccr_assessor=>usage_state-used executions = 4581
                                last_used = '20261126' proposal = zif_ccr_assessor=>proposal-remediate
                                next_step = zif_ccr_assessor=>next_step-use_successor ) ) ).
+  ENDMETHOD.
+
+
+  METHOD when_packages_then_by_debt.
+    " ARRANGE
+    DATA(report) = sample_report( ).
+    report-packages = VALUE #( ( package = 'ZSALES' objects = 4 clean = 2 share = '50.0' debt_score = 17
+                                 potential_score = 3 used = 2 unknown = 1 not_used = 1 )
+                               ( package = 'ZSTOCK' objects = 9 clean = 3 share = '33.3' debt_score = 40
+                                 used = 9 ) ).
+
+    " ACT
+    DATA(html) = cut->to_html( report ).
+    DATA(json) = cut->to_json( report ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_char_cp(
+      act = html
+      exp = `*<td>ZSTOCK</td><td>9</td><td>33.3 %</td><td>40</td>*<td>ZSALES</td><td>4</td><td>50.0 %</td>*`
+      msg = `The package with the highest debt first` ).
+    cl_abap_unit_assert=>assert_char_cp(
+      act = json
+      exp = `*"packages":[{"package":"ZSALES","objects":4,"cleanCoreShare":50.0,"debtScore":17,` &&
+            `"potentialScore":3,"used":2,"unknown":1,"notUsed":1},{"package":"ZSTOCK",*`
+      msg = `Every package with its figures` ).
+  ENDMETHOD.
+
+
+  METHOD when_one_package_no_table.
+    " ARRANGE
+    DATA(report) = sample_report( ).
+    report-packages = VALUE #( ( package = 'ZSALES' objects = 4 ) ).
+
+    " ACT
+    DATA(html) = cut->to_html( report ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_char_np( act = html
+                                         exp = `*Packages with the highest debt*`
+                                         msg = `One package is the whole summary already` ).
   ENDMETHOD.
 
 

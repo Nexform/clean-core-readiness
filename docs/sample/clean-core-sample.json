@@ -59,6 +59,28 @@
       }
     ]
   },
+  "packages": [
+    {
+      "package": "ZSALES",
+      "objects": 14,
+      "cleanCoreShare": 57.1,
+      "debtScore": 33,
+      "potentialScore": 9,
+      "used": 11,
+      "unknown": 2,
+      "notUsed": 1
+    },
+    {
+      "package": "ZSALES_LEGACY",
+      "objects": 4,
+      "cleanCoreShare": 25,
+      "debtScore": 16,
+      "potentialScore": 0,
+      "used": 1,
+      "unknown": 0,
+      "notUsed": 3
+    }
+  ],
   "objects": [
     {
       "type": "BDEF",

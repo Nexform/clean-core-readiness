@@ -1820,3 +1820,68 @@ CLASS ltc_retire_clusters IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+
+CLASS ltc_packages DEFINITION FINAL FOR TESTING
+  RISK LEVEL HARMLESS
+  DURATION SHORT.
+
+  PRIVATE SECTION.
+    METHODS when_two_packages_then_rows FOR TESTING.
+    METHODS when_object_unknown_no_package FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltc_packages IMPLEMENTATION.
+
+  METHOD when_two_packages_then_rows.
+    " ARRANGE four objects of ZSALES, one of ZSTOCK
+    DATA(objects) = VALUE zif_ccr_classifier=>object_keys(
+      ( object_type = 'CLAS' object_name = 'ZCL_A' package = 'ZSALES' )
+      ( object_type = 'CLAS' object_name = 'ZCL_B' package = 'ZSALES' )
+      ( object_type = 'CLAS' object_name = 'ZCL_C' package = 'ZSALES' )
+      ( object_type = 'DDLS' object_name = 'ZI_D' package = 'ZSALES' )
+      ( object_type = 'PROG' object_name = 'ZSTOCK_E' package = 'ZSTOCK' ) ).
+    DATA(assessments) = VALUE zif_ccr_assessor=>assessments(
+      ( object_type = 'CLAS' object_name = 'ZCL_A' level = 'A' usage_state = zif_ccr_assessor=>usage_state-used )
+      ( object_type = 'CLAS' object_name = 'ZCL_B' level = 'C' usage_state = zif_ccr_assessor=>usage_state-derived
+        debt_score = 6 potential_score = 3 )
+      ( object_type = 'CLAS' object_name = 'ZCL_C' level = 'D' usage_state = zif_ccr_assessor=>usage_state-not_used
+        debt_score = 10 )
+      ( object_type = 'DDLS' object_name = 'ZI_D' level = 'B' usage_state = zif_ccr_assessor=>usage_state-unknown
+        debt_score = 1 )
+      ( object_type = 'PROG' object_name = 'ZSTOCK_E' level = 'A' usage_state = zif_ccr_assessor=>usage_state-used ) ).
+
+    " ACT
+    DATA(packages) = CAST zif_ccr_assessor( NEW zcl_ccr_assessor( ) )->summarize_packages( assessments = assessments
+                                                                                           objects     = objects ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals(
+      act = packages
+      exp = VALUE zif_ccr_assessor=>package_summaries(
+              ( package = 'ZSALES' objects = 4 clean = 2 share = '50.0' debt_score = 17 potential_score = 3
+                used = 2 unknown = 1 not_used = 1 )
+              ( package = 'ZSTOCK' objects = 1 clean = 1 share = '100.0' used = 1 ) )
+      msg = `Per package: objects, share of level A and B, debt, potential, and who uses them` ).
+  ENDMETHOD.
+
+
+  METHOD when_object_unknown_no_package.
+    " ARRANGE an assessment without an entry in the object list
+    DATA(assessments) = VALUE zif_ccr_assessor=>assessments(
+      ( object_type = 'CLAS' object_name = 'ZCL_A' level = 'A' usage_state = zif_ccr_assessor=>usage_state-used ) ).
+
+    " ACT
+    DATA(packages) = CAST zif_ccr_assessor( NEW zcl_ccr_assessor( ) )->summarize_packages(
+                       assessments = assessments
+                       objects     = VALUE #( ) ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = packages[ 1 ]-objects
+                                        exp = 1
+                                        msg = `It counts for the package without a name` ).
+  ENDMETHOD.
+
+ENDCLASS.

@@ -206,6 +206,12 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
   ENDMETHOD.
 
 
+  METHOD zif_ccr_assessment~packages_summary.
+    result = assessor->summarize_packages( assessments = assessments
+                                           objects     = scope_objects ).
+  ENDMETHOD.
+
+
   METHOD zif_ccr_assessment~changes_since.
     DATA(classifier) = CAST zif_ccr_classifier( NEW zcl_ccr_classifier( level_rules ) ).
     DATA(previous_levels) = classifier->classify( findings = previous_findings
@@ -273,6 +279,7 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
     result = VALUE #( context     = usage_context_of( data_sets )
                       summary     = summary
                       share       = assessor->clean_core_share( summary )
+                      packages    = zif_ccr_assessment~packages_summary( )
                       assessments = assessments ).
     result-context-tool_version   = zif_ccr_assessment=>tool_version.
     result-context-run_title      = run-title.

@@ -396,6 +396,42 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>C61</KEY>
+     <ENTRY>Author</ENTRY>
+     <LENGTH>6</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C62</KEY>
+     <ENTRY>Level A/B</ENTRY>
+     <LENGTH>9</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C63</KEY>
+     <ENTRY>Share %</ENTRY>
+     <LENGTH>7</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C64</KEY>
+     <ENTRY>Used</ENTRY>
+     <LENGTH>4</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C65</KEY>
+     <ENTRY>Unknown</ENTRY>
+     <LENGTH>7</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C66</KEY>
+     <ENTRY>Not used</ENTRY>
+     <LENGTH>8</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>E01</KEY>
      <ENTRY>The ATC run is not a complete run of this check variant</ENTRY>
      <LENGTH>55</LENGTH>
@@ -743,6 +779,12 @@
      <LENGTH>23</LENGTH>
     </item>
     <item>
+     <ID>I</ID>
+     <KEY>T05</KEY>
+     <ENTRY>Clean core by package, ATC run</ENTRY>
+     <LENGTH>30</LENGTH>
+    </item>
+    <item>
      <ID>R</ID>
      <ENTRY>Clean Core Readiness</ENTRY>
      <LENGTH>20</LENGTH>
@@ -776,6 +818,12 @@
      <KEY>P_LIST</KEY>
      <ENTRY>        Worklist</ENTRY>
      <LENGTH>24</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_PKG</KEY>
+     <ENTRY>        By package</ENTRY>
+     <LENGTH>26</LENGTH>
     </item>
     <item>
      <ID>S</ID>

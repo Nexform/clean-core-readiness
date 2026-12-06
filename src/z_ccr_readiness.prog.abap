@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.20 ()               \   #*
+*#      |       __)    /        Version: 1.21 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -142,6 +142,11 @@
 *&                  lists every data set                               *
 *& Author         : George Drakos                                      *
 *& Date           : 06/12/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
+*& Description    : Output "By package"; column Author in the list     *
+*& Author         : George Drakos                                      *
+*& Date           : 07/12/2026                                         *
 *& Change Request :                                                    *
 *&--------------------------------------------------------------------&*
 REPORT z_ccr_readiness.
@@ -301,6 +306,7 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
     TYPES change TYPE zif_ccr_comparison=>change_code.
     "! Number of the cluster of objects to retire; empty for an object that can go alone
     TYPES cluster TYPE c LENGTH 6.
+    TYPES author TYPE zif_ccr_classifier=>author_name.
     TYPES colors TYPE lvc_t_scol.
     TYPES END OF output_row.
     TYPES output_rows TYPE STANDARD TABLE OF output_row WITH EMPTY KEY.
@@ -536,6 +542,28 @@ CLASS lcl_download DEFINITION FINAL CREATE PUBLIC.
 ENDCLASS.
 
 *&----------------------------------------------------------------------*
+*&CLASS lcl_package_alv DEFINITION
+*&----------------------------------------------------------------------*
+"! The assessment per package: objects, clean core share, debt and usage, the highest debt first.
+CLASS lcl_package_alv DEFINITION FINAL CREATE PUBLIC.
+
+  PUBLIC SECTION.
+    METHODS display
+      IMPORTING packages TYPE zif_ccr_assessor=>package_summaries
+                run      TYPE zif_ccr_atc_reader=>run.
+
+  PRIVATE SECTION.
+    TYPES package_rows TYPE STANDARD TABLE OF zif_ccr_assessor=>package_summary WITH EMPTY KEY.
+
+    DATA rows TYPE package_rows.
+
+    METHODS name_columns
+      IMPORTING columns TYPE REF TO cl_salv_columns_table
+      RAISING   cx_salv_not_found.
+
+ENDCLASS.
+
+*&----------------------------------------------------------------------*
 *&CLASS lcl_application DEFINITION
 *&----------------------------------------------------------------------*
 "! Composition root: checks the selection, lets ZCL_CCR_ASSESSMENT assess the run with the two
@@ -561,6 +589,7 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
     CONSTANTS: BEGIN OF output,
                  worklist TYPE c LENGTH 1 VALUE 'L',
                  impact   TYPE c LENGTH 1 VALUE 'I',
+                 packages TYPE c LENGTH 1 VALUE 'P',
                  json     TYPE c LENGTH 1 VALUE 'J',
                  html     TYPE c LENGTH 1 VALUE 'H',
                END OF output.
@@ -649,6 +678,7 @@ SELECTION-SCREEN END OF BLOCK b02.
 SELECTION-SCREEN BEGIN OF BLOCK b04 WITH FRAME TITLE TEXT-b04.
 PARAMETERS p_list RADIOBUTTON GROUP out DEFAULT 'X' ##NEEDED.
 PARAMETERS p_impact RADIOBUTTON GROUP out.
+PARAMETERS p_pkg RADIOBUTTON GROUP out.
 PARAMETERS p_json RADIOBUTTON GROUP out.
 PARAMETERS p_html RADIOBUTTON GROUP out.
 SELECTION-SCREEN END OF BLOCK b04.
@@ -704,6 +734,8 @@ START-OF-SELECTION.
                                 further_usage = s_more[]
                                 output        = COND #( WHEN p_impact = abap_true
                                                         THEN lcl_application=>output-impact
+                                                        WHEN p_pkg = abap_true
+                                                        THEN lcl_application=>output-packages
                                                         WHEN p_json = abap_true
                                                         THEN lcl_application=>output-json
                                                         WHEN p_html = abap_true
@@ -878,6 +910,8 @@ CLASS lcl_alv IMPLEMENTATION.
                     ( VALUE #( BASE CORRESPONDING output_row( assessment )
                                package    = VALUE #( objects[ object_type = assessment-object_type
                                                               object_name = assessment-object_name ]-package OPTIONAL )
+                               author     = VALUE #( objects[ object_type = assessment-object_type
+                                                              object_name = assessment-object_name ]-author OPTIONAL )
                                colors     = colors_of( assessment-level )
                                cluster    = COND #( WHEN assessment-retire_cluster > 0
                                                     THEN |{ assessment-retire_cluster }| )
@@ -940,7 +974,8 @@ CLASS lcl_alv IMPLEMENTATION.
                                      ( name = 'FINDINGS_NEW'       text = TEXT-c47 short = TEXT-c48 )
                                      ( name = 'FINDINGS_FIXED'     text = TEXT-c49 short = TEXT-c50 )
                                      ( name = 'CHANGE'             text = TEXT-c51 )
-                                     ( name = 'CLUSTER'            text = TEXT-c60 ) ) ).
+                                     ( name = 'CLUSTER'            text = TEXT-c60 )
+                                     ( name = 'AUTHOR'             text = TEXT-c61 ) ) ).
     TRY.
         alv->get_columns( )->set_column_position( columnname = 'PACKAGE'
                                                   position   = 3 ).
@@ -1352,6 +1387,49 @@ CLASS lcl_alv IMPLEMENTATION.
 
 ENDCLASS.
 
+CLASS lcl_package_alv IMPLEMENTATION.
+
+  METHOD display.
+    rows = VALUE #( FOR listed IN packages
+                    ( listed ) ).
+    SORT rows BY debt_score DESCENDING objects DESCENDING package.
+    TRY.
+        cl_salv_table=>factory( IMPORTING r_salv_table = DATA(alv)
+                                CHANGING  t_table      = rows ).
+        alv->get_functions( )->set_all( ).
+        alv->get_display_settings( )->set_striped_pattern( abap_true ).
+        alv->get_display_settings( )->set_list_header( |{ TEXT-t05 } { run-title }| ).
+        alv->get_columns( )->set_optimize( ).
+        name_columns( alv->get_columns( ) ).
+        alv->display( ).
+      CATCH cx_salv_msg cx_salv_not_found INTO DATA(failure).
+        MESSAGE failure TYPE 'S' DISPLAY LIKE 'E'.
+    ENDTRY.
+  ENDMETHOD.
+
+
+  METHOD name_columns.
+    DATA(texts) = VALUE string_table( ( |PACKAGE;{ TEXT-c23 }| )
+                                      ( |OBJECTS;{ TEXT-c54 }| )
+                                      ( |CLEAN;{ TEXT-c62 }| )
+                                      ( |SHARE;{ TEXT-c63 }| )
+                                      ( |DEBT_SCORE;{ TEXT-c28 }| )
+                                      ( |POTENTIAL_SCORE;{ TEXT-c37 };{ TEXT-c38 }| )
+                                      ( |USED;{ TEXT-c64 }| )
+                                      ( |UNKNOWN;{ TEXT-c65 }| )
+                                      ( |NOT_USED;{ TEXT-c66 }| ) ).
+    LOOP AT texts INTO DATA(text_line).
+      SPLIT text_line AT `;` INTO DATA(name) DATA(text) DATA(short_text).
+      DATA(column) = columns->get_column( CONV #( name ) ).
+      column->set_short_text( CONV #( COND #( WHEN short_text IS NOT INITIAL THEN short_text ELSE text ) ) ).
+      column->set_medium_text( CONV #( text ) ).
+      column->set_long_text( CONV #( text ) ).
+    ENDLOOP.
+  ENDMETHOD.
+
+ENDCLASS.
+
+
 *&----------------------------------------------------------------------*
 *&CLASS lcl_application IMPLEMENTATION
 *&----------------------------------------------------------------------*
@@ -1536,6 +1614,9 @@ CLASS lcl_application IMPLEMENTATION.
       WHEN output-impact.
         show_impact( assessments = assessments
                      atc_run     = atc_run ).
+      WHEN output-packages.
+        NEW lcl_package_alv( )->display( packages = flow->packages_summary( )
+                                         run      = atc_run ).
       WHEN output-json.
         lcl_download=>save( content   = NEW zcl_ccr_export( )->zif_ccr_export~to_json(
                                           flow->export_data( run        = atc_run
