@@ -778,6 +778,33 @@ CLASS zcl_ccr_assessor IMPLEMENTATION.
   ENDMETHOD.
 
 
+  METHOD zif_ccr_assessor~summarize_packages.
+    LOOP AT assessments REFERENCE INTO DATA(assessment).
+      DATA(package) = VALUE zif_ccr_classifier=>package_name(
+        objects[ object_type = assessment->object_type
+                 object_name = assessment->object_name ]-package OPTIONAL ).
+      IF NOT line_exists( result[ package = package ] ).
+        INSERT VALUE #( package = package ) INTO TABLE result.
+      ENDIF.
+      DATA(line) = REF #( result[ package = package ] ).
+      line->objects         += 1.
+      line->debt_score      += assessment->debt_score.
+      line->potential_score += assessment->potential_score.
+      line->clean    += COND i( WHEN    assessment->level = zif_ccr_level_rules=>level-a
+                                     OR assessment->level = zif_ccr_level_rules=>level-b
+                                THEN 1 ).
+      line->unknown  += COND i( WHEN assessment->usage_state = zif_ccr_assessor=>usage_state-unknown THEN 1 ).
+      line->not_used += COND i( WHEN assessment->usage_state = zif_ccr_assessor=>usage_state-not_used THEN 1 ).
+      line->used     += COND i( WHEN    assessment->usage_state = zif_ccr_assessor=>usage_state-used
+                                     OR assessment->usage_state = zif_ccr_assessor=>usage_state-derived
+                                THEN 1 ).
+    ENDLOOP.
+    LOOP AT result REFERENCE INTO line.
+      line->share = line->clean * 100 / line->objects.
+    ENDLOOP.
+  ENDMETHOD.
+
+
   METHOD zif_ccr_assessor~clean_core_share.
     DATA(total) = REDUCE i( INIT sum = 0
                             FOR line IN summary

@@ -265,6 +265,34 @@ INTERFACE zif_ccr_assessor PUBLIC.
               calls         TYPE service_calls
     RETURNING VALUE(result) TYPE object_usages.
 
+  "! The objects of one package: how many, how clean, how much debt and who still uses them
+  TYPES: BEGIN OF package_summary,
+           package         TYPE zif_ccr_classifier=>package_name,
+           objects         TYPE i,
+           "! Objects at level A or B
+           clean           TYPE i,
+           "! CLEAN in percent of OBJECTS
+           share           TYPE share_percent,
+           debt_score      TYPE i,
+           potential_score TYPE i,
+           "! Used, measured or derived
+           used            TYPE i,
+           unknown         TYPE i,
+           not_used        TYPE i,
+         END OF package_summary.
+  TYPES package_summaries TYPE SORTED TABLE OF package_summary WITH UNIQUE KEY package.
+
+  "! The assessments per package.
+  "!
+  "! @parameter assessments | Result of ASSESS
+  "! @parameter objects     | The objects with their package; an object that is missing counts
+  "!                          for the package without a name
+  "! @parameter result      | One row per package
+  METHODS summarize_packages
+    IMPORTING assessments   TYPE assessments
+              objects       TYPE zif_ccr_classifier=>object_keys
+    RETURNING VALUE(result) TYPE package_summaries.
+
   "! Clean core share: the objects at level A or B, in percent of all objects - the KPI SAP
   "! Cloud ALM reports for the extensibility of a system.
   "!

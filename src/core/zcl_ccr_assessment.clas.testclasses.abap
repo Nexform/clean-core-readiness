@@ -225,6 +225,7 @@ CLASS ltc_assessment DEFINITION FINAL FOR TESTING
     METHODS when_two_sets_then_all_calls FOR TESTING.
     METHODS when_procedure_ran_elsewhere FOR TESTING.
     METHODS when_two_sets_then_both_named FOR TESTING.
+    METHODS when_packages_then_in_export FOR TESTING.
 
 ENDCLASS.
 
@@ -1122,6 +1123,29 @@ CLASS ltc_assessment IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( act = report-context-usage_days
                                         exp = 1246
                                         msg = `Days of the longest data set: periods can overlap` ).
+  ENDMETHOD.
+
+
+  METHOD when_packages_then_in_export.
+    " ARRANGE both classes lie in ZSALES
+    given_two_classes( ).
+    assess( ).
+
+    " ACT
+    DATA(packages) = cut->packages_summary( ).
+    DATA(report) = cut->export_data( run        = VALUE #( )
+                                     data_sets  = VALUE #( )
+                                     created_on = '20261206' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals(
+      act = packages
+      exp = VALUE zif_ccr_assessor=>package_summaries( ( package = 'ZSALES' objects = 2 debt_score = 13
+                                                         used = 1 not_used = 1 ) )
+      msg = `The objects of the assessment by their package` ).
+    cl_abap_unit_assert=>assert_equals( act = report-packages
+                                        exp = packages
+                                        msg = `The export carries the packages` ).
   ENDMETHOD.
 
 ENDCLASS.

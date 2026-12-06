@@ -24,6 +24,7 @@ INTERFACE zif_ccr_export PUBLIC.
            context     TYPE report_context,
            summary     TYPE zif_ccr_assessor=>summary,
            share       TYPE zif_ccr_assessor=>share_percent,
+           packages    TYPE zif_ccr_assessor=>package_summaries,
            assessments TYPE zif_ccr_assessor=>assessments,
          END OF report.
 

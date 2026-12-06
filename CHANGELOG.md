@@ -13,6 +13,9 @@ All notable changes to this project are listed here. The format follows
   finds the names in them.
 - An AMDP class is *used (derived)*, Related by `CDS`, when the table function that its method
   implements is in use.
+- By package. New output *By package*: objects, clean core share, debt, potential and usage
+  per package, the highest debt first. The JSON has `packages`, the HTML the ten packages with
+  the highest debt (when there is more than one). The worklist has the column *Author*.
 - Sample output without a system: `docs/sample` holds the JSON and the HTML summary for a
   made-up package, built in CI from the real assessment and export classes.
 - Several usage data sets. The new field *More usage data* takes further data sets, e.g. of

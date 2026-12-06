@@ -73,25 +73,25 @@ CLASS zcl_ccr_sample IMPLEMENTATION.
 
 
   METHOD zif_ccr_atc_reader~objects.
-    result = VALUE #( package = 'ZSALES'
-                      ( object_type = 'BDEF' object_name = 'ZC_SALESORDER' )
-                      ( object_type = 'CLAS' object_name = 'ZBP_C_SALESORDER' )
-                      ( object_type = 'CLAS' object_name = 'ZCL_SALES_LEGACY_API' )
-                      ( object_type = 'CLAS' object_name = 'ZCL_SALES_OLD_EXPORT' )
-                      ( object_type = 'CLAS' object_name = 'ZCL_SALES_ORDER' )
-                      ( object_type = 'CLAS' object_name = 'ZCL_SALES_PRICING' )
-                      ( object_type = 'CLAS' object_name = 'ZCL_SALES_TEST_HELPER' )
-                      ( object_type = 'CLAS' object_name = 'ZCL_SALES_TOTALS_AMDP' )
-                      ( object_type = 'DDLS' object_name = 'ZC_SALESORDER' )
-                      ( object_type = 'DDLS' object_name = 'ZI_SALESARCHIVE' )
-                      ( object_type = 'DDLS' object_name = 'ZI_SALESCUSTOMER' )
-                      ( object_type = 'DDLS' object_name = 'ZI_SALESORDER' )
-                      ( object_type = 'DDLS' object_name = 'ZR_SALESORDER' )
-                      ( object_type = 'DDLS' object_name = 'ZTF_SALESTOTALS' )
-                      ( object_type = 'FUGR' object_name = 'ZSALES_RFC' )
-                      ( object_type = 'INTF' object_name = 'ZIF_SALES_PRICING' )
-                      ( object_type = 'PROG' object_name = 'ZSALES_CLEANUP_2019' )
-                      ( object_type = 'PROG' object_name = 'ZSALES_OLD_EXPORT' ) ).
+    result = VALUE #(
+      ( object_type = 'BDEF' object_name = 'ZC_SALESORDER' package = 'ZSALES' author = 'DEV_ANNA' )
+      ( object_type = 'CLAS' object_name = 'ZBP_C_SALESORDER' package = 'ZSALES' author = 'DEV_ANNA' )
+      ( object_type = 'CLAS' object_name = 'ZCL_SALES_LEGACY_API' package = 'ZSALES_LEGACY' author = 'DEV_BEN' )
+      ( object_type = 'CLAS' object_name = 'ZCL_SALES_OLD_EXPORT' package = 'ZSALES_LEGACY' author = 'DEV_BEN' )
+      ( object_type = 'CLAS' object_name = 'ZCL_SALES_ORDER' package = 'ZSALES' author = 'DEV_ANNA' )
+      ( object_type = 'CLAS' object_name = 'ZCL_SALES_PRICING' package = 'ZSALES' author = 'DEV_ANNA' )
+      ( object_type = 'CLAS' object_name = 'ZCL_SALES_TEST_HELPER' package = 'ZSALES' author = 'DEV_ANNA' )
+      ( object_type = 'CLAS' object_name = 'ZCL_SALES_TOTALS_AMDP' package = 'ZSALES' author = 'DEV_ANNA' )
+      ( object_type = 'DDLS' object_name = 'ZC_SALESORDER' package = 'ZSALES' author = 'DEV_ANNA' )
+      ( object_type = 'DDLS' object_name = 'ZI_SALESARCHIVE' package = 'ZSALES' author = 'DEV_ANNA' )
+      ( object_type = 'DDLS' object_name = 'ZI_SALESCUSTOMER' package = 'ZSALES' author = 'DEV_ANNA' )
+      ( object_type = 'DDLS' object_name = 'ZI_SALESORDER' package = 'ZSALES' author = 'DEV_ANNA' )
+      ( object_type = 'DDLS' object_name = 'ZR_SALESORDER' package = 'ZSALES' author = 'DEV_ANNA' )
+      ( object_type = 'DDLS' object_name = 'ZTF_SALESTOTALS' package = 'ZSALES' author = 'DEV_ANNA' )
+      ( object_type = 'FUGR' object_name = 'ZSALES_RFC' package = 'ZSALES' author = 'DEV_ANNA' )
+      ( object_type = 'INTF' object_name = 'ZIF_SALES_PRICING' package = 'ZSALES' author = 'DEV_ANNA' )
+      ( object_type = 'PROG' object_name = 'ZSALES_CLEANUP_2019' package = 'ZSALES_LEGACY' author = 'DEV_BEN' )
+      ( object_type = 'PROG' object_name = 'ZSALES_OLD_EXPORT' package = 'ZSALES_LEGACY' author = 'DEV_BEN' ) ).
   ENDMETHOD.
 
 
