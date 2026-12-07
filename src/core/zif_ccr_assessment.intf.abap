@@ -139,6 +139,18 @@ INTERFACE zif_ccr_assessment PUBLIC.
     IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
     RETURNING VALUE(result) TYPE zif_ccr_assessor=>entry_point_list.
 
+  "! One object of the assessment as a result of its own, for its brief
+  "! (ZIF_CCR_EXPORT~TO_BRIEF): its assessment with package, author, findings, procedures that
+  "! never ran and entry points. Reads the findings and the entry points of this object only.
+  "!
+  "! @parameter object_type | Type of the object
+  "! @parameter object_name | Its name
+  "! @parameter result      | Empty when the object is not assessed
+  METHODS object_report
+    IMPORTING object_type   TYPE zif_ccr_level_rules=>object_type
+              object_name   TYPE zif_ccr_level_rules=>object_name
+    RETURNING VALUE(result) TYPE zif_ccr_export=>report.
+
   "! The result for the export: what it rests on, the summary and every object.
   "!
   "! @parameter run        | The assessed ATC run

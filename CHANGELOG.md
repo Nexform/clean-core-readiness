@@ -26,6 +26,8 @@ All notable changes to this project are listed here. The format follows
   the highest debt (when there is more than one). The worklist has the column *Author*.
 - Sample output without a system: `docs/sample` holds the JSON and the HTML summary for a
   made-up package, built in CI from the real assessment and export classes.
+- Copy brief. A double click on *Proposal* or *Next step* copies the brief of the object to
+  the clipboard, as plain text for a ticket or an AI chat.
 - Entry points. A double click on *Usage*, *Executions* or *Last used* of an object shows how
   it is reached in the usage data: transaction, report, batch job, remote function call, OData
   service or URL, with executions and last use. The JSON file has the ten most used per object
