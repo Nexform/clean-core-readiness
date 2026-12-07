@@ -24,6 +24,7 @@ CLASS ltc_export DEFINITION FINAL FOR TESTING
     METHODS when_brief_then_what_to_do FOR TESTING.
     METHODS when_brief_stranger_then_empty FOR TESTING.
     METHODS when_text_then_top_objects FOR TESTING.
+    METHODS when_same_object_then_one_line FOR TESTING.
 
     "! The sample report with package, author, a finding and an idle procedure for ZCL_USED
     METHODS detailed_report
@@ -163,6 +164,36 @@ CLASS ltc_export IMPLEMENTATION.
                                                               object_type = 'CLAS'
                                                               object_name = 'ZCL_ELSEWHERE' )
                                          msg = `No brief for an object that is not assessed` ).
+  ENDMETHOD.
+
+
+  METHOD when_same_object_then_one_line.
+    " ARRANGE three findings on the same SAP object in one include, one in another include, and
+    " one of a CDS view, which has no include
+    DATA(report) = detailed_report( ).
+    report-details[ object_name = 'ZCL_USED' ]-findings = VALUE #(
+      ( level = 'C' include = `ZCL_USED======================CM001` line = 12
+        sap_object_type = `CLAS` sap_object_name = `CL_OLD` )
+      ( level = 'C' include = `ZCL_USED======================CM001` line = 15
+        sap_object_type = `CLAS` sap_object_name = `CL_OLD` )
+      ( level = 'C' include = `ZCL_USED======================CM002` line = 3
+        sap_object_type = `CLAS` sap_object_name = `CL_OLD` )
+      ( level = 'C' include = `ZCL_USED======================CM001` line = 40
+        sap_object_type = `CLAS` sap_object_name = `CL_OLD` )
+      ( level = 'C' line = 7 sap_object_type = `TABL` sap_object_name = `BSEG` ) ).
+
+    " ACT
+    DATA(brief) = cut->to_brief( report      = report
+                                 object_type = 'CLAS'
+                                 object_name = 'ZCL_USED' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_char_cp(
+      act = brief
+      exp = `*  - Level C, ZCL_USED======================CM001 lines 12, 15, 40: uses CLAS CL_OLD*` &&
+            `  - Level C, ZCL_USED======================CM002 line 3: uses CLAS CL_OLD*` &&
+            `  - Level C, line 7: uses TABL BSEG*`
+      msg = `One line per include and SAP object with all its lines; no include, no name` ).
   ENDMETHOD.
 
 

@@ -18,6 +18,7 @@ CLASS zcl_ccr_console DEFINITION
     CONSTANTS report_name TYPE rsvar-report VALUE 'Z_CCR_READINESS'.
     CONSTANTS variant_name TYPE rsvar-variant VALUE 'CONSOLE'.
     CONSTANTS: BEGIN OF selection_field,
+                 check_variant TYPE rsparams-selname VALUE 'P_CHKV',
                  run          TYPE rsparams-selname VALUE 'P_RUN',
                  packages     TYPE rsparams-selname VALUE 'S_PACK',
                  object_types TYPE rsparams-selname VALUE 'S_TYPE',
@@ -33,6 +34,14 @@ CLASS zcl_ccr_console DEFINITION
     METHODS scope_of
       IMPORTING selection     TYPE variant_values
       RETURNING VALUE(result) TYPE zif_ccr_assessment=>scope.
+
+    "! The run of the scope with its title and checked system, from the runs of the check
+    "! variant of the selection; only the ID when it is not among them.
+    METHODS run_of
+      IMPORTING selection     TYPE variant_values
+                result_id     TYPE zif_ccr_atc_reader=>run-result_id
+                atc_reader    TYPE REF TO zif_ccr_atc_reader
+      RETURNING VALUE(result) TYPE zif_ccr_atc_reader=>run.
 
     "! The usage data sets among the available ones that the scope names.
     METHODS data_sets_of
@@ -61,7 +70,9 @@ CLASS zcl_ccr_console IMPLEMENTATION.
       out->write( `The packages of the variant hold no object of the object types.` ).
       RETURN.
     ENDIF.
-    DATA(report) = flow->export_data( run           = VALUE #( result_id = scope-result_id )
+    DATA(report) = flow->export_data( run           = run_of( selection  = selection
+                                                              result_id  = scope-result_id
+                                                              atc_reader = atc_reader )
                                       data_sets     = data_sets_of( usage_ids    = scope-usage_ids
                                                                     usage_reader = usage_reader )
                                       created_on    = sy-datum
@@ -102,6 +113,16 @@ CLASS zcl_ccr_console IMPLEMENTATION.
           INSERT usage_id INTO TABLE result-usage_ids.
       ENDCASE.
     ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD run_of.
+    DATA check_variant TYPE zif_ccr_atc_reader=>check_variant.
+
+    DATA(variant_value) = VALUE rsparams-low( selection[ selname = selection_field-check_variant ]-low OPTIONAL ).
+    check_variant = variant_value.
+    DATA(runs) = atc_reader->runs( check_variant ).
+    result = VALUE #( runs[ result_id = result_id ] DEFAULT VALUE #( result_id = result_id ) ).
   ENDMETHOD.
 
 

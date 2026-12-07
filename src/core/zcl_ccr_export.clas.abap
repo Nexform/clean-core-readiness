@@ -20,6 +20,17 @@ CLASS zcl_ccr_export DEFINITION
     "! Objects in the order of the worklist: a sorted table would put them back in name order
     TYPES worklist_rows TYPE STANDARD TABLE OF zif_ccr_assessor=>assessment WITH EMPTY KEY.
     TYPES package_list TYPE STANDARD TABLE OF zif_ccr_assessor=>package_summary WITH EMPTY KEY.
+    "! The findings of one include that use the same SAP object, with all their lines
+    TYPES: BEGIN OF finding_group,
+             level           TYPE zif_ccr_level_rules=>clean_core_level,
+             include         TYPE string,
+             sap_object_type TYPE string,
+             sap_object_name TYPE string,
+             successor       TYPE string,
+             line_numbers    TYPE string,
+             findings        TYPE i,
+           END OF finding_group.
+    TYPES finding_groups TYPE STANDARD TABLE OF finding_group WITH EMPTY KEY.
     "! Number of packages in the HTML summary
     CONSTANTS top_packages TYPE i VALUE 10.
 
@@ -94,7 +105,14 @@ CLASS zcl_ccr_export DEFINITION
                 detail        TYPE zif_ccr_export=>object_detail
       RETURNING VALUE(result) TYPE string.
 
-    "! The findings of an object as lines of the brief, and its procedures that never ran.
+    "! The findings in groups: one per level, include and SAP object, in the order of the
+    "! findings.
+    METHODS grouped
+      IMPORTING findings      TYPE zif_ccr_export=>findings
+      RETURNING VALUE(result) TYPE finding_groups.
+
+    "! The findings of an object as lines of the brief, one per include and SAP object, and its
+    "! procedures that never ran.
     METHODS brief_findings
       IMPORTING detail        TYPE zif_ccr_export=>object_detail
       RETURNING VALUE(result) TYPE string.
@@ -327,12 +345,43 @@ CLASS zcl_ccr_export IMPLEMENTATION.
   ENDMETHOD.
 
 
+  METHOD grouped.
+    LOOP AT findings REFERENCE INTO DATA(finding).
+      IF NOT line_exists( result[ level           = finding->level
+                                  include         = finding->include
+                                  sap_object_type = finding->sap_object_type
+                                  sap_object_name = finding->sap_object_name
+                                  successor       = finding->successor ] ).
+        INSERT VALUE #( level           = finding->level
+                        include         = finding->include
+                        sap_object_type = finding->sap_object_type
+                        sap_object_name = finding->sap_object_name
+                        successor       = finding->successor
+                        line_numbers    = |{ finding->line }|
+                        findings        = 1 ) INTO TABLE result.
+        CONTINUE.
+      ENDIF.
+      DATA(group) = REF #( result[ level           = finding->level
+                                   include         = finding->include
+                                   sap_object_type = finding->sap_object_type
+                                   sap_object_name = finding->sap_object_name
+                                   successor       = finding->successor ] ).
+      group->line_numbers = |{ group->line_numbers }, { finding->line }|.
+      group->findings    += 1.
+    ENDLOOP.
+  ENDMETHOD.
+
+
   METHOD brief_findings.
-    LOOP AT detail-findings REFERENCE INTO DATA(finding).
-      result = result && |  - Level { finding->level }, { finding->include } line { finding->line }: |
-                      && |uses { finding->sap_object_type } { finding->sap_object_name }|
-                      && COND string( WHEN finding->successor IS NOT INITIAL
-                                      THEN |, successor { finding->successor }| )
+    DATA(groups) = grouped( detail-findings ).
+    LOOP AT groups REFERENCE INTO DATA(group).
+      DATA(place) = COND string( WHEN group->include IS NOT INITIAL THEN |{ group->include } | )
+                 && COND string( WHEN group->findings = 1 THEN `line ` ELSE `lines ` )
+                 && group->line_numbers.
+      result = result && |  - Level { group->level }, { place }: |
+                      && |uses { group->sap_object_type } { group->sap_object_name }|
+                      && COND string( WHEN group->successor IS NOT INITIAL
+                                      THEN |, successor { group->successor }| )
                       && |\n|.
     ENDLOOP.
     IF detail-idle_procedures IS NOT INITIAL.

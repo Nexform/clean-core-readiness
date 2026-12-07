@@ -55,7 +55,7 @@ Both files are UTF-8. The name proposed is `clean-core-<ATC run ID>.json` or `.h
 | `schemaVersion` | `2`. Version 1 (0.7) had no `schemaVersion`, no `packages`, and per object none of the members below |
 | `objects[].package`, `objects[].author` | The package of the object and the user who created it (`TADIR`) |
 | `objects[].idleProcedures[]` | For an object in use: the procedures with clean core findings that never ran, as `CLASS=>METHOD` or by name (form, function module) |
-| `objects[].findings[]` | The clean core findings of the object: `check`, `code`, `level`, `include`, `line`, `message`, `sapObjectType`, `sapObject` (the SAP object the code uses) and `successor`. Message texts come from ATC; there is still no source code in the file |
+| `objects[].findings[]` | The clean core findings of the object: `check`, `code`, `level`, `include`, `line`, `message`, `sapObjectType`, `sapObject` (the SAP object the code uses) and `successor` (the names ATC gives, separated by a comma, each once). The findings are in the order of include and line. Message texts come from ATC; there is still no source code in the file |
 | `usage` | With several usage data sets: `description` and `system` joined with ` + ` (each system once), `from` the earliest and `to` the latest day, `days` those of the longest data set |
 
 The JSON holds no source code: object names, figures and, per finding, the message text of ATC and the name of the SAP object.

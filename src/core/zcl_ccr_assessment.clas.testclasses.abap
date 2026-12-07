@@ -236,6 +236,7 @@ CLASS ltc_assessment DEFINITION FINAL FOR TESTING
     METHODS weekly_runs
       RETURNING VALUE(result) TYPE zif_ccr_atc_reader=>run_list.
     METHODS when_findings_asked_then_read FOR TESTING.
+    METHODS when_successors_then_names FOR TESTING.
 
 ENDCLASS.
 
@@ -1252,6 +1253,41 @@ CLASS ltc_assessment IMPLEMENTATION.
     cl_abap_unit_assert=>assert_initial( act = cut->earlier_run( run  = runs[ title = 'Week 44' ]
                                                                  runs = runs )
                                          msg = `The first run of a series has none before it` ).
+  ENDMETHOD.
+
+
+  METHOD when_successors_then_names.
+    " ARRANGE ATC labels the successors and names one twice; the findings come in no order
+    given_two_classes( ).
+    atc_reader->given_details = VALUE #(
+      ( object_name = 'ZCL_RAN'
+        detail      = VALUE #( check_name = api_usage code = 'INTRNL' kind = 'W' sub_object = `ZCL_RAN====CM002`
+                               line = 4 successor = `Successors: CL_NEW_UTILS, CL_NEW_UTILS` ) )
+      ( object_name = 'ZCL_RAN'
+        detail      = VALUE #( check_name = api_usage code = 'INTRNL' kind = 'W' sub_object = `ZCL_RAN====CM001`
+                               line = 30 successor = `Successors: CL_LOG, CL_MESSAGE_SETTER` ) )
+      ( object_name = 'ZCL_RAN'
+        detail      = VALUE #( check_name = api_usage code = 'INTRNL' kind = 'W' sub_object = `ZCL_RAN====CM001`
+                               line = 9 successor = `I_LANGUAGE` ) ) ).
+    assess( ).
+
+    " ACT
+    DATA(report) = cut->export_data( run           = VALUE #( )
+                                     data_sets     = VALUE #( )
+                                     created_on    = '20261206'
+                                     with_findings = abap_true ).
+
+    " ASSERT
+    DATA(findings) = report-details[ object_name = 'ZCL_RAN' ]-findings.
+    cl_abap_unit_assert=>assert_equals( act = findings[ 1 ]-successor
+                                        exp = `I_LANGUAGE`
+                                        msg = `In the order of include and line; a plain name stays` ).
+    cl_abap_unit_assert=>assert_equals( act = findings[ 2 ]-successor
+                                        exp = `CL_LOG, CL_MESSAGE_SETTER`
+                                        msg = `Without the label of ATC` ).
+    cl_abap_unit_assert=>assert_equals( act = findings[ 3 ]-successor
+                                        exp = `CL_NEW_UTILS`
+                                        msg = `Each successor once` ).
   ENDMETHOD.
 
 ENDCLASS.
