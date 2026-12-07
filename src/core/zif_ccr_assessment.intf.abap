@@ -33,6 +33,26 @@ INTERFACE zif_ccr_assessment PUBLIC.
          END OF place.
   TYPES places TYPE STANDARD TABLE OF place WITH EMPTY KEY.
 
+  "! A function module of a function group of the assessment as an object of its own: the
+  "! clean core findings in its include and its own executions. A row without FUNCTION_MODULE
+  "! holds the findings of the group that lie in none of its function modules.
+  TYPES: BEGIN OF function_module_row,
+           function_group  TYPE zif_ccr_level_rules=>object_name,
+           function_module TYPE zif_ccr_level_rules=>object_name,
+           package         TYPE zif_ccr_classifier=>package_name,
+           level           TYPE zif_ccr_level_rules=>clean_core_level,
+           findings_b      TYPE i,
+           findings_c      TYPE i,
+           findings_d      TYPE i,
+           debt_score      TYPE i,
+           potential_score TYPE i,
+           usage_state     TYPE zif_ccr_assessor=>usage_state_code,
+           executions      TYPE zif_ccr_assessor=>execution_count,
+           last_used       TYPE d,
+         END OF function_module_row.
+  "! The row with the highest debt first
+  TYPES function_module_rows TYPE STANDARD TABLE OF function_module_row WITH EMPTY KEY.
+
   "! The most runs of a run series a trend covers, the assessed run included: every earlier
   "! run costs one read of all its findings
   CONSTANTS trend_runs TYPE i VALUE 12.
@@ -128,6 +148,25 @@ INTERFACE zif_ccr_assessment PUBLIC.
               object_name   TYPE zif_ccr_level_rules=>object_name
               places        TYPE places
     RETURNING VALUE(result) TYPE places.
+
+  "! The function modules of the assessed function groups, each with its own level and usage.
+  "! ATC reports a finding for the function group and names the include; the usage data has the
+  "! executions per function module.
+  "!
+  "! A function module that ran is in use. One that did not run takes the usage of its group
+  "! when that is unknown, and is not used otherwise - also inside a group that is in use:
+  "! nothing reached it in the period of the usage data.
+  "!
+  "! @parameter result | One row per function module, and one per group for findings outside
+  "!                     its function modules
+  METHODS function_modules
+    RETURNING VALUE(result) TYPE function_module_rows.
+
+  "! The names in the successor text of a finding: ATC gives "Successors: A, A, B", this
+  "! gives "A, B".
+  METHODS successor_names
+    IMPORTING text          TYPE string
+    RETURNING VALUE(result) TYPE string.
 
   "! How objects of the assessment were reached in the usage data sets: their entry points,
   "! with the kind in words. Executions of the same entry point in several data sets are added

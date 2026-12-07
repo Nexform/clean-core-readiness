@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.30 ()               \   #*
+*#      |       __)    /        Version: 1.31 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -199,6 +199,12 @@
 *&--------------------------------------------------------------------&*
 *& Description    : Brief of an object to the clipboard: double click  *
 *&                  on Proposal or Next step                           *
+*& Author         : George Drakos                                      *
+*& Date           : 07/12/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
+*& Description    : Output By function module; successor names in the  *
+*&                  findings popup without the label of ATC            *
 *& Author         : George Drakos                                      *
 *& Date           : 07/12/2026                                         *
 *& Change Request :                                                    *
@@ -673,6 +679,27 @@ CLASS lcl_package_alv DEFINITION FINAL CREATE PUBLIC.
 ENDCLASS.
 
 *&----------------------------------------------------------------------*
+*&CLASS lcl_function_alv DEFINITION
+*&----------------------------------------------------------------------*
+"! The function modules of the assessed function groups, each with its own level and usage, the
+"! highest debt first.
+CLASS lcl_function_alv DEFINITION FINAL CREATE PUBLIC.
+
+  PUBLIC SECTION.
+    METHODS display
+      IMPORTING function_modules TYPE zif_ccr_assessment=>function_module_rows
+                run              TYPE zif_ccr_atc_reader=>run.
+
+  PRIVATE SECTION.
+    DATA rows TYPE zif_ccr_assessment=>function_module_rows.
+
+    METHODS name_columns
+      IMPORTING columns TYPE REF TO cl_salv_columns_table
+      RAISING   cx_salv_not_found.
+
+ENDCLASS.
+
+*&----------------------------------------------------------------------*
 *&CLASS lcl_application DEFINITION
 *&----------------------------------------------------------------------*
 "! Composition root: checks the selection, lets ZCL_CCR_ASSESSMENT assess the run with the two
@@ -701,6 +728,7 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
                  worklist TYPE c LENGTH 1 VALUE 'L',
                  impact   TYPE c LENGTH 1 VALUE 'I',
                  packages TYPE c LENGTH 1 VALUE 'P',
+                 modules  TYPE c LENGTH 1 VALUE 'F',
                  json     TYPE c LENGTH 1 VALUE 'J',
                  html     TYPE c LENGTH 1 VALUE 'H',
                END OF output.
@@ -810,6 +838,7 @@ SELECTION-SCREEN BEGIN OF BLOCK b04 WITH FRAME TITLE TEXT-b04.
 PARAMETERS p_list RADIOBUTTON GROUP out DEFAULT 'X' ##NEEDED.
 PARAMETERS p_impact RADIOBUTTON GROUP out.
 PARAMETERS p_pkg RADIOBUTTON GROUP out.
+PARAMETERS p_fm RADIOBUTTON GROUP out.
 PARAMETERS p_json RADIOBUTTON GROUP out.
 PARAMETERS p_html RADIOBUTTON GROUP out.
 " By package, JSON and HTML: packages deeper in the package tree count in the one above them
@@ -873,6 +902,8 @@ START-OF-SELECTION.
                                                         THEN lcl_application=>output-impact
                                                         WHEN p_pkg = abap_true
                                                         THEN lcl_application=>output-packages
+                                                        WHEN p_fm = abap_true
+                                                        THEN lcl_application=>output-modules
                                                         WHEN p_json = abap_true
                                                         THEN lcl_application=>output-json
                                                         WHEN p_html = abap_true
@@ -1319,6 +1350,7 @@ CLASS lcl_alv IMPLEMENTATION.
         CONTINUE.
       ENDIF.
       DATA(finding) = CORRESPONDING finding_row( detail->* ).
+      finding-successor = flow->successor_names( detail->successor ).
       finding-level = level.
       finding-colors = colors_of( level ).
       finding-breaks_at_upgrade = level_rules->breaks_at_upgrade(
@@ -1669,6 +1701,61 @@ ENDCLASS.
 
 
 *&----------------------------------------------------------------------*
+*&CLASS lcl_function_alv IMPLEMENTATION
+*&----------------------------------------------------------------------*
+CLASS lcl_function_alv IMPLEMENTATION.
+
+  METHOD display.
+    IF function_modules IS INITIAL.
+      MESSAGE TEXT-e17 TYPE 'S'.
+      RETURN.
+    ENDIF.
+    rows = function_modules.
+    LOOP AT rows REFERENCE INTO DATA(row) WHERE function_module IS INITIAL.
+      " the findings of a group that lie in none of its function modules
+      row->function_module = TEXT-r01.
+    ENDLOOP.
+    TRY.
+        cl_salv_table=>factory( IMPORTING r_salv_table = DATA(alv)
+                                CHANGING  t_table      = rows ).
+        alv->get_functions( )->set_all( ).
+        alv->get_display_settings( )->set_striped_pattern( abap_true ).
+        alv->get_display_settings( )->set_list_header( |{ TEXT-t08 } { run-title }| ).
+        alv->get_columns( )->set_optimize( ).
+        name_columns( alv->get_columns( ) ).
+        alv->display( ).
+      CATCH cx_salv_msg cx_salv_not_found INTO DATA(failure).
+        MESSAGE failure TYPE 'S' DISPLAY LIKE 'E'.
+    ENDTRY.
+  ENDMETHOD.
+
+
+  METHOD name_columns.
+    DATA(texts) = VALUE string_table( ( |FUNCTION_GROUP;{ TEXT-c69 };{ TEXT-c70 }| )
+                                      ( |FUNCTION_MODULE;{ TEXT-c71 };{ TEXT-c72 }| )
+                                      ( |PACKAGE;{ TEXT-c23 }| )
+                                      ( |LEVEL;{ TEXT-c03 }| )
+                                      ( |FINDINGS_B;{ TEXT-c04 }| )
+                                      ( |FINDINGS_C;{ TEXT-c05 }| )
+                                      ( |FINDINGS_D;{ TEXT-c06 }| )
+                                      ( |DEBT_SCORE;{ TEXT-c28 }| )
+                                      ( |POTENTIAL_SCORE;{ TEXT-c37 };{ TEXT-c38 }| )
+                                      ( |USAGE_STATE;{ TEXT-c07 }| )
+                                      ( |EXECUTIONS;{ TEXT-c08 }| )
+                                      ( |LAST_USED;{ TEXT-c09 }| ) ).
+    LOOP AT texts INTO DATA(text_line).
+      SPLIT text_line AT `;` INTO DATA(name) DATA(text) DATA(short_text).
+      DATA(column) = columns->get_column( CONV #( name ) ).
+      column->set_short_text( CONV #( COND #( WHEN short_text IS NOT INITIAL THEN short_text ELSE text ) ) ).
+      column->set_medium_text( CONV #( text ) ).
+      column->set_long_text( CONV #( text ) ).
+    ENDLOOP.
+  ENDMETHOD.
+
+ENDCLASS.
+
+
+*&----------------------------------------------------------------------*
 *&CLASS lcl_application IMPLEMENTATION
 *&----------------------------------------------------------------------*
 CLASS lcl_impact_alv IMPLEMENTATION.
@@ -1885,6 +1972,9 @@ CLASS lcl_application IMPLEMENTATION.
         NEW lcl_package_alv( )->display( packages = flow->packages_summary( )
                                          run      = atc_run
                                          depth    = selection-package_depth ).
+      WHEN output-modules.
+        NEW lcl_function_alv( )->display( function_modules = flow->function_modules( )
+                                          run              = atc_run ).
       WHEN output-json.
         lcl_download=>save( content   = NEW zcl_ccr_export( )->zif_ccr_export~to_json(
                                           flow->export_data( run           = atc_run

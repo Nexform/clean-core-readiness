@@ -239,6 +239,10 @@ CLASS zcl_ccr_sample IMPLEMENTATION.
   ENDMETHOD.
 
 
+  METHOD zif_ccr_atc_reader~function_modules ##NEEDED.
+  ENDMETHOD.
+
+
   METHOD zif_ccr_usage_reader~data_sets ##NEEDED.
   ENDMETHOD.
 

@@ -450,6 +450,30 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>C69</KEY>
+     <ENTRY>Function group</ENTRY>
+     <LENGTH>14</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C70</KEY>
+     <ENTRY>Group</ENTRY>
+     <LENGTH>5</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C71</KEY>
+     <ENTRY>Function module</ENTRY>
+     <LENGTH>15</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C72</KEY>
+     <ENTRY>Module</ENTRY>
+     <LENGTH>6</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>E01</KEY>
      <ENTRY>The ATC run is not a complete run of this check variant</ENTRY>
      <LENGTH>55</LENGTH>
@@ -543,6 +567,12 @@
      <KEY>E16</KEY>
      <ENTRY>The brief could not be copied to the clipboard</ENTRY>
      <LENGTH>46</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>E17</KEY>
+     <ENTRY>No function module: no function group among the objects of the selection</ENTRY>
+     <LENGTH>72</LENGTH>
     </item>
     <item>
      <ID>I</ID>
@@ -774,6 +804,12 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>R01</KEY>
+     <ENTRY>(other includes of the group)</ENTRY>
+     <LENGTH>29</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>S01</KEY>
      <ENTRY>Transaction ATC: Runs, Schedule Runs, create a run series (or use the button &apos;Open transaction ATC&apos;).</ENTRY>
      <LENGTH>101</LENGTH>
@@ -863,6 +899,12 @@
      <LENGTH>15</LENGTH>
     </item>
     <item>
+     <ID>I</ID>
+     <KEY>T08</KEY>
+     <ENTRY>By function module:</ENTRY>
+     <LENGTH>19</LENGTH>
+    </item>
+    <item>
      <ID>R</ID>
      <ENTRY>Clean Core Readiness</ENTRY>
      <LENGTH>20</LENGTH>
@@ -878,6 +920,12 @@
      <KEY>P_DEPTH</KEY>
      <ENTRY>        Package depth (0=all)</ENTRY>
      <LENGTH>37</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_FM</KEY>
+     <ENTRY>        By function module</ENTRY>
+     <LENGTH>34</LENGTH>
     </item>
     <item>
      <ID>S</ID>

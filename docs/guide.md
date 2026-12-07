@@ -156,6 +156,7 @@ Confirmed on S/4HANA 2025 Private Edition with a diagnostic program run on the t
 
 - [x] The ATC result has no field for the clean core level; it follows from check and message kind.
 - [x] SUSG keeps usage per procedure, with the repository object on every row, for classes, function groups and programs only.
+- [x] A clean core finding inside a function module is reported for the function group, with the include of the function module as sub-object (`L<group>U<nn>`); `TFDIR` has the function module, the main program and the number of the include.
 - [x] An ATC result does not keep the list of objects it checked.
 - [x] The check classes of the four clean core checks, read from the variant through the Code Inspector API; all four use note, warning and error for B, C and D.
 - [x] Behavior pools have class category 06 in `SEOCLASSDF`; their `REFCLSNAME` is the behavior definition. One behavior definition can have several pools.

@@ -26,6 +26,9 @@ All notable changes to this project are listed here. The format follows
   the highest debt (when there is more than one). The worklist has the column *Author*.
 - Sample output without a system: `docs/sample` holds the JSON and the HTML summary for a
   made-up package, built in CI from the real assessment and export classes.
+- By function module. New output: the function modules of the function groups in scope as
+  objects of their own, each with its level, its findings and its own executions. The worklist
+  still counts a function group as one object.
 - Copy brief. A double click on *Proposal* or *Next step* copies the brief of the object to
   the clipboard, as plain text for a ticket or an AI chat.
 - Entry points. A double click on *Usage*, *Executions* or *Last used* of an object shows how
@@ -75,6 +78,7 @@ All notable changes to this project are listed here. The format follows
   one line per include and SAP object with all its line numbers.
 - `ZCL_CCR_CONSOLE` shows the title and the checked system of the ATC run.
 - The note on local usage data stays when a further data set comes from the same system.
+- Findings popup: the column *Successor* shows the names only, each once, as the JSON file does.
 - Worklist: the columns *Usage* and *Related by* keep the width of their longest value. A
   value below the first page showed cut after a filter.
 

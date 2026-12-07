@@ -22,6 +22,7 @@ CLASS ltd_atc_reader DEFINITION FINAL FOR TESTING.
     DATA given_sources TYPE STANDARD TABLE OF include_source WITH EMPTY KEY.
     DATA given_ddl_sources TYPE zif_ccr_atc_reader=>ddl_source_list.
     DATA given_package_tree TYPE zif_ccr_atc_reader=>superpackage_list.
+    DATA given_function_modules TYPE zif_ccr_atc_reader=>group_function_list.
 
     DATA asked_packages TYPE zif_ccr_atc_reader=>package_range.
     DATA asked_result_id TYPE zif_ccr_atc_reader=>run-result_id.
@@ -68,6 +69,16 @@ CLASS ltd_atc_reader IMPLEMENTATION.
 
   METHOD zif_ccr_atc_reader~finding_places.
     result = given_places.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_atc_reader~function_modules.
+    LOOP AT given_function_modules REFERENCE INTO DATA(given).
+      IF line_exists( objects[ object_type = 'FUGR'
+                               object_name = given->function_group ] ).
+        INSERT given->* INTO TABLE result.
+      ENDIF.
+    ENDLOOP.
   ENDMETHOD.
 
 
@@ -329,6 +340,18 @@ CLASS ltc_assessment DEFINITION FINAL FOR TESTING
     METHODS when_export_then_entry_points FOR TESTING.
     METHODS when_no_findings_no_entry_read FOR TESTING.
     METHODS when_many_entry_points_top_ten FOR TESTING.
+
+    "! Function group ZSALES_RFC in package ZSALES with three function modules. Z_SALES_GET has
+    "! a level C finding and ran 40 times, Z_SALES_SET has a level B finding and Z_SALES_OLD
+    "! none, and neither ran. A level D finding lies in the top include of the group.
+    METHODS given_function_group.
+
+    METHODS when_modules_then_own_rows FOR TESTING.
+    METHODS when_group_unknown_module_too FOR TESTING.
+    METHODS when_namespace_then_include FOR TESTING.
+    METHODS when_no_group_then_no_rows FOR TESTING.
+    METHODS when_weights_then_module_debt FOR TESTING.
+    METHODS when_successor_text_then_names FOR TESTING.
 
     METHODS when_one_object_then_report FOR TESTING.
     METHODS when_stranger_then_no_report FOR TESTING.
@@ -1913,6 +1936,145 @@ CLASS ltc_assessment IMPLEMENTATION.
     " ASSERT
     cl_abap_unit_assert=>assert_initial( act = report
                                          msg = `Nothing for an object that is not assessed` ).
+  ENDMETHOD.
+
+
+  METHOD given_function_group.
+    atc_reader->given_objects = VALUE #( ( object_type = 'FUGR' object_name = 'ZSALES_RFC' package = 'ZSALES' ) ).
+    atc_reader->given_function_modules = VALUE #(
+      ( function_group = 'ZSALES_RFC' function_module = 'Z_SALES_GET' include_number = '01' )
+      ( function_group = 'ZSALES_RFC' function_module = 'Z_SALES_OLD' include_number = '03' )
+      ( function_group = 'ZSALES_RFC' function_module = 'Z_SALES_SET' include_number = '02' ) ).
+    atc_reader->given_findings = VALUE #(
+      ( object_type = 'FUGR' object_name = 'ZSALES_RFC' check_name = api_usage code = 'INTRNL' kind = 'W' )
+      ( object_type = 'FUGR' object_name = 'ZSALES_RFC' check_name = api_usage code = 'CLSSIC' kind = 'N' )
+      ( object_type = 'FUGR' object_name = 'ZSALES_RFC' check_name = api_usage code = 'NOAPI' kind = 'E' ) ).
+    atc_reader->given_places = VALUE #(
+      ( object_type = 'FUGR' object_name = 'ZSALES_RFC' check_name = api_usage code = 'INTRNL' kind = 'W'
+        include = 'LZSALES_RFCU01' line = 6 )
+      ( object_type = 'FUGR' object_name = 'ZSALES_RFC' check_name = api_usage code = 'CLSSIC' kind = 'N'
+        include = 'LZSALES_RFCU02' line = 8 )
+      ( object_type = 'FUGR' object_name = 'ZSALES_RFC' check_name = api_usage code = 'NOAPI' kind = 'E'
+        include = 'LZSALES_RFCTOP' line = 3 ) ).
+    usage_reader->given_usages = VALUE #(
+      ( object_type = 'FUGR' object_name = 'ZSALES_RFC' executions = 40 last_used = '20261021' ) ).
+    usage_reader->given_procedure_usages = VALUE #(
+      ( object_name = 'ZSALES_RFC'
+        usage       = VALUE #( name = 'Z_SALES_GET' executions = 40 last_used = '20261021' ) ) ).
+  ENDMETHOD.
+
+
+  METHOD when_modules_then_own_rows.
+    " ARRANGE
+    given_function_group( ).
+    assess( ).
+
+    " ACT
+    DATA(rows) = cut->function_modules( ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals(
+      act = rows
+      exp = VALUE zif_ccr_assessment=>function_module_rows(
+              ( function_group = 'ZSALES_RFC' package = 'ZSALES' level = 'D' findings_d = 1 debt_score = 10
+                usage_state = zif_ccr_assessor=>usage_state-used )
+              ( function_group = 'ZSALES_RFC' function_module = 'Z_SALES_GET' package = 'ZSALES' level = 'C'
+                findings_c = 1 debt_score = 3 usage_state = zif_ccr_assessor=>usage_state-used executions = 40
+                last_used = '20261021' )
+              ( function_group = 'ZSALES_RFC' function_module = 'Z_SALES_SET' package = 'ZSALES' level = 'B'
+                findings_b = 1 debt_score = 1 usage_state = zif_ccr_assessor=>usage_state-not_used )
+              ( function_group = 'ZSALES_RFC' function_module = 'Z_SALES_OLD' package = 'ZSALES' level = 'A'
+                usage_state = zif_ccr_assessor=>usage_state-not_used ) )
+      msg = `Each function module with the findings of its include and its own executions, the highest ` &&
+            `debt first; the finding in the top include stays with the group` ).
+  ENDMETHOD.
+
+
+  METHOD when_group_unknown_module_too.
+    " ARRANGE the group did not run and is a maintenance dialog: its usage is unknown
+    given_function_group( ).
+    CLEAR: usage_reader->given_usages, usage_reader->given_procedure_usages.
+    atc_reader->given_relations = VALUE #(
+      ( object_type = 'FUGR' object_name = 'ZSALES_RFC' relation = zif_ccr_assessor=>relation-maintenance
+        target_type = 'TABL' target_name = 'ZSALES_CONFIG' ) ).
+    assess( ).
+
+    " ACT
+    DATA(rows) = cut->function_modules( ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = rows[ function_module = 'Z_SALES_SET' ]-usage_state
+                                        exp = zif_ccr_assessor=>usage_state-unknown
+                                        msg = `A function module that did not run goes with a group of unknown usage` ).
+  ENDMETHOD.
+
+
+  METHOD when_namespace_then_include.
+    " ARRANGE a group in a namespace: the include is named after the namespace
+    atc_reader->given_objects = VALUE #( ( object_type = 'FUGR' object_name = '/ACME/ORDERS' package = '/ACME/CORE' ) ).
+    atc_reader->given_function_modules = VALUE #(
+      ( function_group = '/ACME/ORDERS' function_module = '/ACME/ORDER_READ' include_number = '01' ) ).
+    atc_reader->given_findings = VALUE #(
+      ( object_type = 'FUGR' object_name = '/ACME/ORDERS' check_name = api_usage code = 'INTRNL' kind = 'W' ) ).
+    atc_reader->given_places = VALUE #(
+      ( object_type = 'FUGR' object_name = '/ACME/ORDERS' check_name = api_usage code = 'INTRNL' kind = 'W'
+        include = '/ACME/LORDERSU01' line = 4 ) ).
+    cut->assess( VALUE #( result_id = '0000000000000000000000000000A001'
+                          packages  = VALUE #( ( sign = 'I' option = 'CP' low = '/ACME/*' ) )
+                          usage_ids = usage_ids ) ).
+
+    " ACT
+    DATA(rows) = cut->function_modules( ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = lines( rows )
+                                        exp = 1
+                                        msg = `The finding counts in the function module, no row for the group` ).
+    cl_abap_unit_assert=>assert_equals( act = rows[ 1 ]-level
+                                        exp = 'C'
+                                        msg = `/ACME/LORDERSU01 is the include of the function module` ).
+  ENDMETHOD.
+
+
+  METHOD when_no_group_then_no_rows.
+    " ARRANGE two classes, and a function group outside the assessment
+    given_two_classes( ).
+    atc_reader->given_function_modules = VALUE #(
+      ( function_group = 'ZSALES_RFC' function_module = 'Z_SALES_GET' include_number = '01' ) ).
+    assess( ).
+
+    " ACT
+    DATA(rows) = cut->function_modules( ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_initial( act = rows
+                                         msg = `No function group among the objects: no row` ).
+  ENDMETHOD.
+
+
+  METHOD when_weights_then_module_debt.
+    " ARRANGE a level C finding counts 5
+    given_function_group( ).
+    debt_weights = VALUE #( b = 2 c = 5 d = 20 ).
+    assess( ).
+
+    " ACT
+    DATA(rows) = cut->function_modules( ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = rows[ function_module = 'Z_SALES_GET' ]-debt_score
+                                        exp = 5
+                                        msg = `The debt of a function module with the weights of the assessment` ).
+  ENDMETHOD.
+
+
+  METHOD when_successor_text_then_names.
+    cl_abap_unit_assert=>assert_equals( act = cut->successor_names( `Successors: I_LANGUAGE, I_LANGUAGE, I_UNIT` )
+                                        exp = `I_LANGUAGE, I_UNIT`
+                                        msg = `Without the label of ATC, each name once` ).
+    cl_abap_unit_assert=>assert_equals( act = cut->successor_names( `CL_BALI_LOG` )
+                                        exp = `CL_BALI_LOG`
+                                        msg = `A name without a label stays` ).
   ENDMETHOD.
 
 ENDCLASS.
