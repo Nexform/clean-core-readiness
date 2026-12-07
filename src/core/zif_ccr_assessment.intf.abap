@@ -64,7 +64,7 @@ INTERFACE zif_ccr_assessment PUBLIC.
   CONSTANTS export_entry_points TYPE i VALUE 10.
 
   "! Version of the tool, written into the exports
-  CONSTANTS tool_version TYPE string VALUE `0.7.0`.
+  CONSTANTS tool_version TYPE string VALUE `1.0.0`.
 
   "! Findings and objects of the run, classified, then assessed with their usage, the calls of
   "! the services that expose CDS views, the views that read each other (from their DDL

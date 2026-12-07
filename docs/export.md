@@ -11,29 +11,37 @@ Both files are UTF-8. The name proposed is `clean-core-<ATC run ID>.json` or `.h
 
 ## JSON
 
+The figures below are those of the sample; `…` stands for content left out here.
+
 ```json
 {
+  "schemaVersion": 2,
   "tool": "clean-core-readiness",
-  "version": "0.7.0",
-  "createdOn": "2026-11-29",
+  "version": "1.0.0",
+  "createdOn": "2026-12-06",
   "run": { "title": "…", "id": "…", "checkedSystem": "DEV" },
-  "usage": { "description": "…", "system": "DEV", "from": "2025-11-29", "to": "2026-11-28", "days": 365 },
+  "usage": { "description": "…", "system": "PRD", "from": "2025-12-01", "to": "2026-11-30", "days": 365 },
   "summary": {
-    "cleanCoreShare": 91.6,
-    "unusedShare": 2.0,
+    "cleanCoreShare": 50,
+    "unusedShare": 22.2,
     "debtWeights": { "b": 1, "c": 3, "d": 10 },
     "levels": [
-      { "level": "A", "objects": 482, "used": 100, "derived": 40, "unknown": 330, "notUsed": 12,
+      { "level": "A", "objects": 8, "used": 6, "derived": 5, "unknown": 1, "notUsed": 1,
         "debtScore": 0, "potentialScore": 0 }
     ]
   },
+  "packageDepth": 0,
+  "packages": [ … ],
+  "trend": [ … ],
   "objects": [
-    { "type": "CLAS", "name": "ZCL_EXAMPLE", "level": "C",
-      "findingsB": 2, "findingsC": 6, "findingsD": 0, "findingsUpgrade": 0,
-      "findingsSuccessor": 1, "findingsNeverRan": 2, "debtScore": 20, "potentialScore": 3,
-      "usage": "USED", "executions": 4581, "lastUsed": "2026-11-26",
+    { "type": "CLAS", "name": "ZCL_SALES_LEGACY_API", "level": "C",
+      "findingsB": 0, "findingsC": 1, "findingsD": 0, "findingsUpgrade": 0,
+      "findingsSuccessor": 0, "findingsNeverRan": 1, "debtScore": 3, "potentialScore": 0,
+      "usage": "USED", "executions": 96, "lastUsed": "2026-11-17",
       "proposal": "REMEDIATE", "nextStep": "DELETE PROCEDURE",
-      "relatedBy": "", "relatedObject": "", "retireCluster": 0 }
+      "relatedBy": "", "relatedObject": "", "retireCluster": 0,
+      "package": "ZSALES_LEGACY", "author": "DEV_BEN",
+      "idleProcedures": [ … ], "findings": [ … ], "entryPoints": [ … ] }
   ]
 }
 ```
@@ -66,6 +74,10 @@ Both files are UTF-8. The name proposed is `clean-core-<ATC run ID>.json` or `.h
 | `usage` | With several usage data sets: `description` and `system` joined with ` + ` (each system once), `from` the earliest and `to` the latest day, `days` those of the longest data set |
 
 The JSON holds no source code: object names, figures and, per finding, the message text of ATC and the name of the SAP object.
+
+### Compatibility
+
+Schema version 2 is the format of release 1.0, and it stays: a later release may add members, and it does not rename or remove a member or change what one means. A reader should ignore members it does not know. A change that would break a reader gets a new `schemaVersion`.
 
 ## HTML summary
 

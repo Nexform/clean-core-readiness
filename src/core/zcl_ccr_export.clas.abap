@@ -167,7 +167,7 @@ CLASS zcl_ccr_export DEFINITION
       IMPORTING point         TYPE zif_ccr_export=>trend_point
       RETURNING VALUE(result) TYPE string.
 
-    "! "5 runs since 2026-11-01: clean core share 88.2 % -> 91.6 %, debt score 410 -> 368";
+    "! "3 runs since 2026-09-30: clean core share 38.9 % -> 50.0 %, debt score 65 -> 49";
     "! empty without a trend.
     METHODS trend_text
       IMPORTING trend         TYPE zif_ccr_export=>trend_points
@@ -584,7 +584,8 @@ CLASS zcl_ccr_export IMPLEMENTATION.
           && html_packages( packages = report-packages
                             depth    = report-package_depth )
           && |<p class="meta">Created on { iso_date( context-created_on ) } with { tool_name } |
-          && |{ html_text( context-tool_version ) }. Debt score: findings weighted B 1, C 3, D 10. |
+          && |{ html_text( context-tool_version ) }. Debt score: findings weighted B { report-debt_weights-b }, |
+          && |C { report-debt_weights-c }, D { report-debt_weights-d }. |
           && `Potential score: the debt of findings whose SAP object has a successor.</p>`
           && `</main></body></html>`.
   ENDMETHOD.

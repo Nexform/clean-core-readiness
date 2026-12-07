@@ -2,7 +2,7 @@
 
 Open-source ABAP tool that shows where the custom code of an SAP S/4HANA system stands on the clean core levels A–D, and which of that code is still in use.
 
-> **Status: version 0.7.** Tested on S/4HANA 2025 Private Edition. See [Limits](#limits).
+> **Status: version 1.0.** Tested on one release, S/4HANA 2025 Private Edition. It reads the system and changes nothing in it. See [Limits](#limits).
 
 ## What it does
 
@@ -146,12 +146,14 @@ How to run ATC with the clean core variant and how to read the result by hand: [
 - The downloads (JSON, HTML) need SAP GUI: they do not run in the background.
 - Local usage data of a development system says little about production. Use usage data imported from production, covering a full business year.
 - Exempted ATC findings: the test system had none, so it is not confirmed whether they are left out.
+- One release is tested: S/4HANA 2025 Private Edition, on one system. The SAP tables and the ATC API that the tool reads were confirmed there only. On another release, run the unit tests of `ZCL_CCR_READER_TESTS` first (see [Installation](#installation)), and please report what you find.
+- When the system cannot read the findings of the chosen ATC run, the report stops with a message that gives the reason of the system. An earlier run that cannot be read any more is left out of the trend; a previous run that cannot be read is not compared.
 - The three checks other than "Usage of APIs" are read from their message catalogs; on the test system they had findings only on a test object.
 
 ## Design
 
 - The assessment is plain ABAP behind interfaces, covered by ABAP Unit (package `Z_CCR_CORE`): `ZCL_CCR_ASSESSMENT` runs it from the two readers to the result, and the rules lie in the classes it calls (levels, classification, proposal, procedures, comparison, impact, export). The unit tests also run off-stack in GitHub Actions, on every pull request; there the readers are test doubles, and `test/stubs` holds stand-ins for the SAP dictionary types of the reader interfaces.
-- ATC and SUSG are reached through two reader interfaces with one adapter each (`ZCL_CCR_ATC_READER`, `ZCL_CCR_USAGE_READER`), so the SAP internals stay in two classes. Every SAP table and API they use was first confirmed on a test system with a diagnostic program (see [Open points](docs/guide.md#open-points) in the guide).
+- ATC and SUSG are reached through two reader interfaces with one adapter each (`ZCL_CCR_ATC_READER`, `ZCL_CCR_USAGE_READER`), so the SAP internals stay in two classes; an exception of the ATC API leaves its adapter as `ZCX_CCR_READ_FAILURE`, the one exception class of the tool. Every SAP table and API they use was first confirmed on a test system with a diagnostic program (see [Open points](docs/guide.md#open-points) in the guide).
 - The SQL of the two adapters is tested in the system: the test classes of `ZCL_CCR_READER_TESTS` run them against test doubles of the SAP tables (`CL_OSQL_TEST_ENVIRONMENT`), so they need no data of the system and change none. They cover the object list with subpackages, the package tree, function modules, the relations of classes, DDL sources, and usage per object, procedure and entry point. Not covered: reading the ATC result through its API, and the where-used lists.
 - User interface: the classic report `Z_CCR_READINESS` with ALV. It holds the selection screen, the value helps, the lists and the download, and no step of the assessment.
 
@@ -166,8 +168,18 @@ How to run ATC with the clean core variant and how to read the result by hand: [
 | Report with ALV and spreadsheet export | Done |
 | System test and release 0.1 | Done |
 | The other three clean core checks, behavior pools, generated objects, usage data notes (0.2) | Done |
-| Exempted findings | Planned |
-| Start an ATC run from the report | Planned |
+| Procedures that never ran, next step, impact by SAP object, comparison of two runs, JSON and HTML (0.7) | Done |
+| Fewer unknowns and safer Retire: CDS view stack, local referrers, several usage data sets, retire clusters | Done |
+| Scale: by package with a depth, by function module, debt weights, trend over a run series, entry points | Done |
+| Hand-off: JSON schema version 2, console class, brief of an object, agent skill | Done |
+| Authorization check, transaction `Z_CCR`, tests of the readers in the system, release 1.0 | Done |
+| A second system and release, with a compatibility table | After 1.0 |
+| A run of a central check system on a remote system | After 1.0 |
+| Background run with the result by mail | After 1.0 |
+| Exempted findings | After 1.0 |
+| The agent loop of the skill, tried end to end | After 1.0 |
+
+The report starts no ATC run and will not: transaction ATC does that, and the selection screen leads there.
 
 ## Contributing
 

@@ -584,7 +584,7 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
                 grid      TYPE REF TO cl_salv_form_layout_grid
                 first_row TYPE i.
 
-    "! One line of the summary: "482 objects: 300 used, 100 usage unknown, 82 not used"
+    "! One line of the summary: "8 objects: 6 used, 1 usage unknown, 1 not used"
     METHODS summary_text
       IMPORTING line          TYPE zif_ccr_assessor=>summary_line
       RETURNING VALUE(result) TYPE string.
