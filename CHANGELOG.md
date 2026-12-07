@@ -58,6 +58,8 @@ All notable changes to this project are listed here. The format follows
   one line per include and SAP object with all its line numbers.
 - `ZCL_CCR_CONSOLE` shows the title and the checked system of the ATC run.
 - The note on local usage data stays when a further data set comes from the same system.
+- Worklist: the columns *Usage* and *Related by* keep the width of their longest value. A
+  value below the first page showed cut after a filter.
 
 - Narrow columns no longer show a cut header: *Related object*, *Check class*, *Uses SAP
   object* and *Breaks at upgrade* have a short text. `scripts/check-names.mjs` now reports a
