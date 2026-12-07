@@ -19,6 +19,13 @@
     <TCODE>Z_CCR</TCODE>
     <TTEXT>Clean Core Readiness</TTEXT>
    </TSTCT>
+   <HEAD>
+    <NAME>Z_CCR</NAME>
+    <TYPE>TR</TYPE>
+    <DISPLAY_NAME>Z_CCR</DISPLAY_NAME>
+    <STEXT>Report Transaction</STEXT>
+    <CTYPE>R</CTYPE>
+   </HEAD>
   </asx:values>
  </asx:abap>
 </abapGit>
