@@ -3,35 +3,37 @@
 "! run, and the custom objects of the packages the run checked - an ATC result does not list them.
 INTERFACE zif_ccr_atc_reader PUBLIC.
 
-  "! One complete ATC run of a check variant, with the system it checked: the system ID of its
-  "! system context, and the object provider when the objects came from a remote system
-  TYPES: BEGIN OF run,
-           result_id       TYPE satc_d_result_id,
-           title           TYPE satc_ac_resulth-title,
-           run_series      TYPE satc_ac_resulth-run_series_name,
-           scheduled_on    TYPE satc_ac_resulth-scheduled_on_ts,
-           is_central      TYPE satc_ac_resulth-is_central_run,
-           checked_system  TYPE satc_ac_sys-system_id,
-           object_provider TYPE satc_ac_resulth-data_source_id,
-         END OF run.
+  TYPES:
+    "! One complete ATC run of a check variant, with the system it checked: the system ID of its
+    "! system context, and the object provider when the objects came from a remote system
+    BEGIN OF run,
+      result_id       TYPE satc_d_result_id,
+      title           TYPE satc_ac_resulth-title,
+      run_series      TYPE satc_ac_resulth-run_series_name,
+      scheduled_on    TYPE satc_ac_resulth-scheduled_on_ts,
+      is_central      TYPE satc_ac_resulth-is_central_run,
+      checked_system  TYPE satc_ac_sys-system_id,
+      object_provider TYPE satc_ac_resulth-data_source_id,
+    END OF run.
   "! Runs, newest first
   TYPES run_list TYPE STANDARD TABLE OF run WITH EMPTY KEY.
   TYPES check_variant TYPE satc_ac_resulth-chk_profile_name.
   TYPES package_range TYPE RANGE OF devclass.
-  "! One finding of an object with what its remediation needs: where it is and which SAP
-  "! object it uses, with the successor of that object if SAP names one
-  TYPES: BEGIN OF finding_detail,
-           check_name      TYPE zif_ccr_level_rules=>check_name,
-           check_title     TYPE string,
-           code            TYPE zif_ccr_level_rules=>message_code,
-           message         TYPE string,
-           kind            TYPE zif_ccr_level_rules=>finding_kind_code,
-           sub_object      TYPE string,
-           line            TYPE i,
-           ref_object_type TYPE string,
-           ref_object_name TYPE string,
-           successor       TYPE string,
-         END OF finding_detail.
+  TYPES:
+    "! One finding of an object with what its remediation needs: where it is and which SAP
+    "! object it uses, with the successor of that object if SAP names one
+    BEGIN OF finding_detail,
+      check_name      TYPE zif_ccr_level_rules=>check_name,
+      check_title     TYPE string,
+      code            TYPE zif_ccr_level_rules=>message_code,
+      message         TYPE string,
+      kind            TYPE zif_ccr_level_rules=>finding_kind_code,
+      sub_object      TYPE string,
+      line            TYPE i,
+      ref_object_type TYPE string,
+      ref_object_name TYPE string,
+      successor       TYPE string,
+    END OF finding_detail.
   TYPES finding_detail_list TYPE STANDARD TABLE OF finding_detail WITH EMPTY KEY.
   "! Where a finding is: the include and the line, with what the classification needs
   TYPES BEGIN OF finding_place.
@@ -41,36 +43,40 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
   TYPES END OF finding_place.
   TYPES finding_place_list TYPE SORTED TABLE OF finding_place WITH NON-UNIQUE KEY object_type object_name.
   TYPES object_type_range TYPE RANGE OF trobjtype.
-  "! A changelog of SAP objects loaded in the system: the upgrade it describes
-  TYPES: BEGIN OF changelog,
-           release_from     TYPE sycm_chlg_header-release_from,
-           patch_level_from TYPE sycm_chlg_header-patch_level_from,
-           release_to       TYPE sycm_chlg_header-release_to,
-           patch_level_to   TYPE sycm_chlg_header-patch_level_to,
-         END OF changelog.
+  TYPES:
+    "! A changelog of SAP objects loaded in the system: the upgrade it describes
+    BEGIN OF changelog,
+      release_from     TYPE sycm_chlg_header-release_from,
+      patch_level_from TYPE sycm_chlg_header-patch_level_from,
+      release_to       TYPE sycm_chlg_header-release_to,
+      patch_level_to   TYPE sycm_chlg_header-patch_level_to,
+    END OF changelog.
   TYPES changelog_list TYPE STANDARD TABLE OF changelog WITH EMPTY KEY.
 
-  "! The DDL source of a CDS object as one text
-  TYPES: BEGIN OF ddl_source,
-           name   TYPE zif_ccr_level_rules=>object_name,
-           source TYPE string,
-         END OF ddl_source.
+  TYPES:
+    "! The DDL source of a CDS object as one text
+    BEGIN OF ddl_source,
+      name   TYPE zif_ccr_level_rules=>object_name,
+      source TYPE string,
+    END OF ddl_source.
   TYPES ddl_source_list TYPE STANDARD TABLE OF ddl_source WITH EMPTY KEY.
 
-  "! A function module of a function group. INCLUDE_NUMBER is the number of its include in
-  "! the group, two digits: the include is named L, the name of the group, U and this number.
-  TYPES: BEGIN OF group_function,
-           function_group  TYPE zif_ccr_level_rules=>object_name,
-           function_module TYPE zif_ccr_level_rules=>object_name,
-           include_number  TYPE c LENGTH 2,
-         END OF group_function.
+  TYPES:
+    "! A function module of a function group. INCLUDE_NUMBER is the number of its include in
+    "! the group, two digits: the include is named L, the name of the group, U and this number.
+    BEGIN OF group_function,
+      function_group  TYPE zif_ccr_level_rules=>object_name,
+      function_module TYPE zif_ccr_level_rules=>object_name,
+      include_number  TYPE c LENGTH 2,
+    END OF group_function.
   TYPES group_function_list TYPE STANDARD TABLE OF group_function WITH EMPTY KEY.
 
-  "! A package with the package it lies in
-  TYPES: BEGIN OF superpackage,
-           package TYPE zif_ccr_classifier=>package_name,
-           parent  TYPE zif_ccr_classifier=>package_name,
-         END OF superpackage.
+  TYPES:
+    "! A package with the package it lies in
+    BEGIN OF superpackage,
+      package TYPE zif_ccr_classifier=>package_name,
+      parent  TYPE zif_ccr_classifier=>package_name,
+    END OF superpackage.
   TYPES superpackage_list TYPE SORTED TABLE OF superpackage WITH UNIQUE KEY package.
 
   "! The complete runs of a check variant, to choose the run to assess. A run without a system

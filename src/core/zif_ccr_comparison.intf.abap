@@ -6,25 +6,27 @@ INTERFACE zif_ccr_comparison PUBLIC.
   "! How the level of an object changed: one of the values of CHANGE
   TYPES change_code TYPE c LENGTH 8.
 
-  "! One object in both runs. Findings are matched by check and message code, not by line:
-  "! a finding that moved with the code is neither new nor fixed.
-  TYPES: BEGIN OF object_change,
-           object_type    TYPE zif_ccr_level_rules=>object_type,
-           object_name    TYPE zif_ccr_level_rules=>object_name,
-           previous_level TYPE zif_ccr_level_rules=>clean_core_level,
-           findings_new   TYPE i,
-           findings_fixed TYPE i,
-           change         TYPE change_code,
-         END OF object_change.
+  TYPES:
+    "! One object in both runs. Findings are matched by check and message code, not by line:
+    "! a finding that moved with the code is neither new nor fixed.
+    BEGIN OF object_change,
+      object_type    TYPE zif_ccr_level_rules=>object_type,
+      object_name    TYPE zif_ccr_level_rules=>object_name,
+      previous_level TYPE zif_ccr_level_rules=>clean_core_level,
+      findings_new   TYPE i,
+      findings_fixed TYPE i,
+      change         TYPE change_code,
+    END OF object_change.
   "! One row per object
   TYPES object_changes TYPE SORTED TABLE OF object_change WITH UNIQUE KEY object_type object_name.
 
-  "! BETTER: the level is better than before; WORSE: worse; SAME: unchanged
-  CONSTANTS: BEGIN OF change,
-               better TYPE change_code VALUE 'BETTER',
-               worse  TYPE change_code VALUE 'WORSE',
-               same   TYPE change_code VALUE 'SAME',
-             END OF change.
+  CONSTANTS:
+    "! BETTER: the level is better than before; WORSE: worse; SAME: unchanged
+    BEGIN OF change,
+      better TYPE change_code VALUE 'BETTER',
+      worse  TYPE change_code VALUE 'WORSE',
+      same   TYPE change_code VALUE 'SAME',
+    END OF change.
 
   "! Compares the clean core findings of the objects in two runs.
   "!

@@ -7,49 +7,52 @@ INTERFACE zif_ccr_assessment PUBLIC.
 
   TYPES usage_ids TYPE STANDARD TABLE OF zif_ccr_usage_reader=>data_set-usage_id WITH EMPTY KEY.
 
-  "! What to assess: the ATC run, the packages it checked with the object types to take, and
-  "! the usage data sets - one per production system or snapshot. An object ran when it ran in
-  "! one of them: executions are added up, the last use is the newest. DEBT_WEIGHTS replace the
-  "! weights of the debt score; left empty, the default weights apply. PACKAGE_DEPTH rolls the
-  "! figures per package up: a package deeper in the package tree counts in the package above it
-  "! at that depth, 1 being a package that lies in no other. 0 keeps every package apart.
-  TYPES: BEGIN OF scope,
-           result_id     TYPE zif_ccr_atc_reader=>run-result_id,
-           packages      TYPE zif_ccr_atc_reader=>package_range,
-           object_types  TYPE zif_ccr_atc_reader=>object_type_range,
-           usage_ids     TYPE usage_ids,
-           debt_weights  TYPE zif_ccr_level_rules=>debt_weights,
-           package_depth TYPE i,
-         END OF scope.
+  TYPES:
+    "! What to assess: the ATC run, the packages it checked with the object types to take, and
+    "! the usage data sets - one per production system or snapshot. An object ran when it ran in
+    "! one of them: executions are added up, the last use is the newest. DEBT_WEIGHTS replace the
+    "! weights of the debt score; left empty, the default weights apply. PACKAGE_DEPTH rolls the
+    "! figures per package up: a package deeper in the package tree counts in the package above it
+    "! at that depth, 1 being a package that lies in no other. 0 keeps every package apart.
+    BEGIN OF scope,
+      result_id     TYPE zif_ccr_atc_reader=>run-result_id,
+      packages      TYPE zif_ccr_atc_reader=>package_range,
+      object_types  TYPE zif_ccr_atc_reader=>object_type_range,
+      usage_ids     TYPE usage_ids,
+      debt_weights  TYPE zif_ccr_level_rules=>debt_weights,
+      package_depth TYPE i,
+    END OF scope.
 
-  "! A finding by its include and line, with its procedure and whether that ran
-  TYPES: BEGIN OF place,
-           include         TYPE zif_ccr_procedures=>include_name,
-           line            TYPE i,
-           procedure_class TYPE zif_ccr_procedures=>class_name,
-           procedure_name  TYPE zif_ccr_procedures=>procedure_name,
-           ran             TYPE zif_ccr_procedures=>ran_code,
-           executions      TYPE zif_ccr_assessor=>execution_count,
-         END OF place.
+  TYPES:
+    "! A finding by its include and line, with its procedure and whether that ran
+    BEGIN OF place,
+      include         TYPE zif_ccr_procedures=>include_name,
+      line            TYPE i,
+      procedure_class TYPE zif_ccr_procedures=>class_name,
+      procedure_name  TYPE zif_ccr_procedures=>procedure_name,
+      ran             TYPE zif_ccr_procedures=>ran_code,
+      executions      TYPE zif_ccr_assessor=>execution_count,
+    END OF place.
   TYPES places TYPE STANDARD TABLE OF place WITH EMPTY KEY.
 
-  "! A function module of a function group of the assessment as an object of its own: the
-  "! clean core findings in its include and its own executions. A row without FUNCTION_MODULE
-  "! holds the findings of the group that lie in none of its function modules.
-  TYPES: BEGIN OF function_module_row,
-           function_group  TYPE zif_ccr_level_rules=>object_name,
-           function_module TYPE zif_ccr_level_rules=>object_name,
-           package         TYPE zif_ccr_classifier=>package_name,
-           level           TYPE zif_ccr_level_rules=>clean_core_level,
-           findings_b      TYPE i,
-           findings_c      TYPE i,
-           findings_d      TYPE i,
-           debt_score      TYPE i,
-           potential_score TYPE i,
-           usage_state     TYPE zif_ccr_assessor=>usage_state_code,
-           executions      TYPE zif_ccr_assessor=>execution_count,
-           last_used       TYPE d,
-         END OF function_module_row.
+  TYPES:
+    "! A function module of a function group of the assessment as an object of its own: the
+    "! clean core findings in its include and its own executions. A row without FUNCTION_MODULE
+    "! holds the findings of the group that lie in none of its function modules.
+    BEGIN OF function_module_row,
+      function_group  TYPE zif_ccr_level_rules=>object_name,
+      function_module TYPE zif_ccr_level_rules=>object_name,
+      package         TYPE zif_ccr_classifier=>package_name,
+      level           TYPE zif_ccr_level_rules=>clean_core_level,
+      findings_b      TYPE i,
+      findings_c      TYPE i,
+      findings_d      TYPE i,
+      debt_score      TYPE i,
+      potential_score TYPE i,
+      usage_state     TYPE zif_ccr_assessor=>usage_state_code,
+      executions      TYPE zif_ccr_assessor=>execution_count,
+      last_used       TYPE d,
+    END OF function_module_row.
   "! The row with the highest debt first
   TYPES function_module_rows TYPE STANDARD TABLE OF function_module_row WITH EMPTY KEY.
 

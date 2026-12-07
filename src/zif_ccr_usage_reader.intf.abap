@@ -3,17 +3,18 @@
 "! data sets with the period they cover, and the executions of the custom objects in one of them.
 INTERFACE zif_ccr_usage_reader PUBLIC.
 
-  "! One usage data set: the local data of this system or data imported from another system
-  TYPES: BEGIN OF data_set,
-           usage_id       TYPE susg_admin-usgid,
-           kind           TYPE susg_admin-kind,
-           system_id      TYPE susg_admin-sysid,
-           description    TYPE susg_admin-description,
-           date_from      TYPE susg_admin-date_from,
-           date_to        TYPE susg_admin-date_to,
-           days_available TYPE susg_admin-days_available,
-           days_missing   TYPE susg_admin-days_missing,
-         END OF data_set.
+  TYPES:
+    "! One usage data set: the local data of this system or data imported from another system
+    BEGIN OF data_set,
+      usage_id       TYPE susg_admin-usgid,
+      kind           TYPE susg_admin-kind,
+      system_id      TYPE susg_admin-sysid,
+      description    TYPE susg_admin-description,
+      date_from      TYPE susg_admin-date_from,
+      date_to        TYPE susg_admin-date_to,
+      days_available TYPE susg_admin-days_available,
+      days_missing   TYPE susg_admin-days_missing,
+    END OF data_set.
   "! Usage data sets, the one with the latest data first
   TYPES data_set_list TYPE STANDARD TABLE OF data_set WITH EMPTY KEY.
 

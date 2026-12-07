@@ -24,12 +24,13 @@ CLASS zcl_ccr_sample DEFINITION
     CONSTANTS api_usage TYPE zif_ccr_level_rules=>check_name VALUE 'CL_YCM_CC_CHECK_API_USAGE'.
     CONSTANTS legacy_include TYPE zif_ccr_procedures=>include_name VALUE 'ZCL_SALES_LEGACY_API==========CM001'.
     CONSTANTS production TYPE zif_ccr_usage_reader=>data_set-usage_id VALUE '00000000000000000000000000000001'.
-    "! The runs of the sample run series: the assessed one and the two before it
-    CONSTANTS: BEGIN OF sample_run,
-                 september TYPE zif_ccr_atc_reader=>run-result_id VALUE '5A4D504C450000000000000000000901',
-                 october   TYPE zif_ccr_atc_reader=>run-result_id VALUE '5A4D504C450000000000000000001001',
-                 november  TYPE zif_ccr_atc_reader=>run-result_id VALUE '5A4D504C450000000000000000000001',
-               END OF sample_run.
+    CONSTANTS:
+      "! The runs of the sample run series: the assessed one and the two before it
+      BEGIN OF sample_run,
+        september TYPE zif_ccr_atc_reader=>run-result_id VALUE '5A4D504C450000000000000000000901',
+        october   TYPE zif_ccr_atc_reader=>run-result_id VALUE '5A4D504C450000000000000000001001',
+        november  TYPE zif_ccr_atc_reader=>run-result_id VALUE '5A4D504C450000000000000000000001',
+      END OF sample_run.
 
     METHODS report
       RETURNING VALUE(result) TYPE zif_ccr_export=>report.

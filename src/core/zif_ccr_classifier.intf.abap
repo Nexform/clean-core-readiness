@@ -17,22 +17,23 @@ INTERFACE zif_ccr_classifier PUBLIC.
   "! Custom objects, each once
   TYPES object_keys TYPE SORTED TABLE OF object_key WITH UNIQUE KEY object_type object_name.
 
-  "! A custom object with its clean core level, the number of findings behind each level, the
-  "! number of findings that use an SAP object deleted in an upgrade, and the findings that name
-  "! a successor with their weight: the debt a switch to the successors removes
-  TYPES: BEGIN OF object_level,
-           object_type        TYPE zif_ccr_level_rules=>object_type,
-           object_name        TYPE zif_ccr_level_rules=>object_name,
-           level              TYPE zif_ccr_level_rules=>clean_core_level,
-           findings_b         TYPE i,
-           findings_c         TYPE i,
-           findings_d         TYPE i,
-           findings_upgrade   TYPE i,
-           "! Findings whose SAP object has a successor
-           findings_successor TYPE i,
-           "! Their debt score, weighted as ZIF_CCR_ASSESSOR=>DEBT_WEIGHT
-           potential_score    TYPE i,
-         END OF object_level.
+  TYPES:
+    "! A custom object with its clean core level, the number of findings behind each level, the
+    "! number of findings that use an SAP object deleted in an upgrade, and the findings that name
+    "! a successor with their weight: the debt a switch to the successors removes
+    BEGIN OF object_level,
+      object_type        TYPE zif_ccr_level_rules=>object_type,
+      object_name        TYPE zif_ccr_level_rules=>object_name,
+      level              TYPE zif_ccr_level_rules=>clean_core_level,
+      findings_b         TYPE i,
+      findings_c         TYPE i,
+      findings_d         TYPE i,
+      findings_upgrade   TYPE i,
+      "! Findings whose SAP object has a successor
+      findings_successor TYPE i,
+      "! Their debt score, weighted as ZIF_CCR_ASSESSOR=>DEBT_WEIGHT
+      potential_score    TYPE i,
+    END OF object_level.
   "! One row per custom object
   TYPES object_levels TYPE SORTED TABLE OF object_level WITH UNIQUE KEY object_type object_name.
 

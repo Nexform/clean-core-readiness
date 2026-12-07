@@ -21,12 +21,13 @@ CLASS zcl_ccr_assessment DEFINITION
              lines   TYPE zif_ccr_procedures=>source_lines,
            END OF include_source.
 
-    "! What the DDL source of a CDS object defines and uses
-    TYPES: BEGIN OF scanned_source,
-             entity   TYPE zif_ccr_level_rules=>object_name,
-             ddl_name TYPE zif_ccr_level_rules=>object_name,
-             uses     TYPE zif_ccr_ddl_scan=>named_uses,
-           END OF scanned_source.
+    TYPES:
+      "! What the DDL source of a CDS object defines and uses
+      BEGIN OF scanned_source,
+        entity   TYPE zif_ccr_level_rules=>object_name,
+        ddl_name TYPE zif_ccr_level_rules=>object_name,
+        uses     TYPE zif_ccr_ddl_scan=>named_uses,
+      END OF scanned_source.
     TYPES scanned_sources TYPE SORTED TABLE OF scanned_source WITH NON-UNIQUE KEY entity.
 
     CONSTANTS class_type TYPE zif_ccr_level_rules=>object_type VALUE 'CLAS'.
@@ -173,13 +174,14 @@ CLASS zcl_ccr_assessment DEFINITION
       IMPORTING assessment    TYPE zif_ccr_assessor=>assessment
       RETURNING VALUE(result) TYPE zif_ccr_export=>findings.
 
-    "! Where the findings of a function group count: its function modules by the name of
-    "! their include, as the findings name it
-    TYPES: BEGIN OF module_include,
-             function_group  TYPE zif_ccr_level_rules=>object_name,
-             include         TYPE zif_ccr_procedures=>include_name,
-             function_module TYPE zif_ccr_level_rules=>object_name,
-           END OF module_include.
+    TYPES:
+      "! Where the findings of a function group count: its function modules by the name of
+      "! their include, as the findings name it
+      BEGIN OF module_include,
+        function_group  TYPE zif_ccr_level_rules=>object_name,
+        include         TYPE zif_ccr_procedures=>include_name,
+        function_module TYPE zif_ccr_level_rules=>object_name,
+      END OF module_include.
     TYPES module_includes TYPE SORTED TABLE OF module_include WITH UNIQUE KEY function_group include.
 
     CONSTANTS: BEGIN OF object_kind,

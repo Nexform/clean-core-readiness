@@ -5,15 +5,16 @@ INTERFACE zif_ccr_ddl_scan PUBLIC.
 
   TYPES use_kind TYPE c LENGTH 1.
 
-  "! How a DDL source uses a name
-  CONSTANTS: BEGIN OF kind,
-               "! Data source: FROM, JOIN, PROJECTION ON, SOURCE of a hierarchy
-               selection   TYPE use_kind VALUE 'S',
-               "! Target of an association or composition, also of a redirection
-               association TYPE use_kind VALUE 'A',
-               "! Class of the method that implements a table function
-               method      TYPE use_kind VALUE 'M',
-             END OF kind.
+  CONSTANTS:
+    "! How a DDL source uses a name
+    BEGIN OF kind,
+      "! Data source: FROM, JOIN, PROJECTION ON, SOURCE of a hierarchy
+      selection   TYPE use_kind VALUE 'S',
+      "! Target of an association or composition, also of a redirection
+      association TYPE use_kind VALUE 'A',
+      "! Class of the method that implements a table function
+      method      TYPE use_kind VALUE 'M',
+    END OF kind.
 
   TYPES: BEGIN OF named_use,
            name TYPE zif_ccr_level_rules=>object_name,
