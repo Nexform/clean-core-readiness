@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.24 ()               \   #*
+*#      |       __)    /        Version: 1.25 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -163,6 +163,12 @@
 *&--------------------------------------------------------------------&*
 *& Description    : The note on local usage data stays when every      *
 *&                  data set comes from this system                    *
+*& Author         : George Drakos                                      *
+*& Date           : 07/12/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
+*& Description    : Columns Usage and Related by keep the width of     *
+*&                  their longest value                                *
 *& Author         : George Drakos                                      *
 *& Date           : 07/12/2026                                         *
 *& Change Request :                                                    *
@@ -335,6 +341,10 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
              short TYPE scrtext_s,
            END OF column_text.
     TYPES column_texts TYPE STANDARD TABLE OF column_text WITH EMPTY KEY.
+    "! Width of the columns Usage and Related by: their longest values, NOT USED and
+    "! LOCAL REFERRER, with the length of the type behind the column
+    CONSTANTS usage_width TYPE lvc_outlen VALUE '000008'.
+    CONSTANTS relation_width TYPE lvc_outlen VALUE '000015'.
     "! A clean core finding of one object, as the popup shows it
     TYPES BEGIN OF finding_row.
     TYPES level TYPE zif_ccr_level_rules=>clean_core_level.
@@ -383,6 +393,11 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
     METHODS name_columns
       IMPORTING columns TYPE REF TO cl_salv_columns_table
                 texts   TYPE column_texts.
+
+    "! Fits every column to its content, except Usage and Related by: the ALV fits a column
+    "! to the rows of the first page, so a longer value further down showed cut after a filter.
+    METHODS size_columns
+      IMPORTING columns TYPE REF TO cl_salv_columns_table.
 
     "! 1 for an object in use, 2 for usage unknown, 3 for not used
     METHODS work_group_of
@@ -963,7 +978,7 @@ CLASS lcl_alv IMPLEMENTATION.
 
   METHOD prepare_list.
     alv->get_functions( )->set_all( ).
-    alv->get_columns( )->set_optimize( ).
+    size_columns( alv->get_columns( ) ).
     set_look( alv ).
     " layouts (columns, sort, filter) can be saved per user and as default
     alv->get_layout( )->set_key( VALUE #( report = sy-repid ) ).
@@ -1028,6 +1043,21 @@ CLASS lcl_alv IMPLEMENTATION.
           " a column that is not in the list needs no name
           CONTINUE.
       ENDTRY.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD size_columns.
+    DATA(all_columns) = columns->get( ).
+    LOOP AT all_columns REFERENCE INTO DATA(column).
+      CASE column->columnname.
+        WHEN 'USAGE_STATE'.
+          column->r_column->set_output_length( usage_width ).
+        WHEN 'RELATED_BY'.
+          column->r_column->set_output_length( relation_width ).
+        WHEN OTHERS.
+          column->r_column->set_optimized( ).
+      ENDCASE.
     ENDLOOP.
   ENDMETHOD.
 
