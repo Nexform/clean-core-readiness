@@ -16,28 +16,31 @@ INTERFACE zif_ccr_procedures PUBLIC.
   "! Whether a procedure ran: one of the values of RAN_STATE
   TYPES ran_code TYPE c LENGTH 3.
 
-  "! A procedure; CLASS_NAME is the class of a method and initial for a form or a function module
-  TYPES: BEGIN OF procedure,
-           class_name TYPE class_name,
-           name       TYPE procedure_name,
-         END OF procedure.
+  TYPES:
+    "! A procedure; CLASS_NAME is the class of a method and initial for a form or a function module
+    BEGIN OF procedure,
+      class_name TYPE class_name,
+      name       TYPE procedure_name,
+    END OF procedure.
 
-  "! Executions of one procedure in the usage data (SUSG: CLASSNAME and SUB_NAME)
-  TYPES: BEGIN OF procedure_usage,
-           class_name TYPE class_name,
-           name       TYPE procedure_name,
-           executions TYPE zif_ccr_assessor=>execution_count,
-           last_used  TYPE d,
-         END OF procedure_usage.
+  TYPES:
+    "! Executions of one procedure in the usage data (SUSG: CLASSNAME and SUB_NAME)
+    BEGIN OF procedure_usage,
+      class_name TYPE class_name,
+      name       TYPE procedure_name,
+      executions TYPE zif_ccr_assessor=>execution_count,
+      last_used  TYPE d,
+    END OF procedure_usage.
   "! One row per procedure that ran
   TYPES procedure_usages TYPE STANDARD TABLE OF procedure_usage WITH EMPTY KEY.
 
-  "! The usage of a procedure: YES with its executions, NO, or initial when the procedure is not
-  "! known (a finding outside any procedure, in a dialog module or in declarations)
-  TYPES: BEGIN OF procedure_run,
-           ran        TYPE ran_code,
-           executions TYPE zif_ccr_assessor=>execution_count,
-         END OF procedure_run.
+  TYPES:
+    "! The usage of a procedure: YES with its executions, NO, or initial when the procedure is not
+    "! known (a finding outside any procedure, in a dialog module or in declarations)
+    BEGIN OF procedure_run,
+      ran        TYPE ran_code,
+      executions TYPE zif_ccr_assessor=>execution_count,
+    END OF procedure_run.
 
   CONSTANTS: BEGIN OF ran_state,
                yes     TYPE ran_code VALUE 'YES',
@@ -47,9 +50,10 @@ INTERFACE zif_ccr_procedures PUBLIC.
 
   "! The procedure a source line lies in. The source is read backwards from the line to the
   "! nearest METHOD, FORM or FUNCTION statement; the class of a method is the class of the
-  "! CLASS ... IMPLEMENTATION before it, or the global class of a class include
-  "! (<class padded with = to 30>CMnnn). An ENDMETHOD, ENDFORM, ENDFUNCTION or ENDMODULE on
-  "! the way, a MODULE statement, or no statement at all, gives no procedure (probe 1.7).
+  "! CLASS ... IMPLEMENTATION before it, or the global class of a class include (the class
+  "! name padded with = to 30 characters, then CMnnn). An ENDMETHOD, ENDFORM, ENDFUNCTION or
+  "! ENDMODULE on the way, a MODULE statement, or no statement at all, gives no procedure
+  "! (probe 1.7).
   "!
   "! @parameter source  | Lines of the include the finding is in
   "! @parameter line    | Line of the finding, counted from 1

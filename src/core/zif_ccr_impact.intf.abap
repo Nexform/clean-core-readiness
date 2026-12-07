@@ -4,30 +4,32 @@
 "! (switch to the successor, wrap it, ask SAP) settles the findings of all its users.
 INTERFACE zif_ccr_impact PUBLIC.
 
-  "! One clean core finding: a custom object uses an SAP object
-  TYPES: BEGIN OF sap_object_use,
-           object_type     TYPE zif_ccr_level_rules=>object_type,
-           object_name     TYPE zif_ccr_level_rules=>object_name,
-           level           TYPE zif_ccr_level_rules=>clean_core_level,
-           ref_object_type TYPE string,
-           ref_object_name TYPE string,
-           successor       TYPE string,
-         END OF sap_object_use.
+  TYPES:
+    "! One clean core finding: a custom object uses an SAP object
+    BEGIN OF sap_object_use,
+      object_type     TYPE zif_ccr_level_rules=>object_type,
+      object_name     TYPE zif_ccr_level_rules=>object_name,
+      level           TYPE zif_ccr_level_rules=>clean_core_level,
+      ref_object_type TYPE string,
+      ref_object_name TYPE string,
+      successor       TYPE string,
+    END OF sap_object_use.
   TYPES sap_object_uses TYPE STANDARD TABLE OF sap_object_use WITH EMPTY KEY.
 
-  "! One SAP object with the custom code that uses it. LEVEL is the worst level of its
-  "! findings; DEBT_SCORE their debt (B 1, C 3, D 10)
-  TYPES: BEGIN OF impact,
-           ref_object_type TYPE string,
-           ref_object_name TYPE string,
-           successor       TYPE string,
-           level           TYPE zif_ccr_level_rules=>clean_core_level,
-           findings        TYPE i,
-           debt_score      TYPE i,
-           "! Custom objects that use it, and those of them in use (used or used derived)
-           objects         TYPE i,
-           objects_in_use  TYPE i,
-         END OF impact.
+  TYPES:
+    "! One SAP object with the custom code that uses it. LEVEL is the worst level of its
+    "! findings; DEBT_SCORE their debt (B 1, C 3, D 10)
+    BEGIN OF impact,
+      ref_object_type TYPE string,
+      ref_object_name TYPE string,
+      successor       TYPE string,
+      level           TYPE zif_ccr_level_rules=>clean_core_level,
+      findings        TYPE i,
+      debt_score      TYPE i,
+      "! Custom objects that use it, and those of them in use (used or used derived)
+      objects         TYPE i,
+      objects_in_use  TYPE i,
+    END OF impact.
   "! The SAP objects used by most custom objects in use first
   TYPES impacts TYPE STANDARD TABLE OF impact WITH EMPTY KEY.
 

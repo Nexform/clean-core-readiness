@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.31 ()               \   #*
+*#      |       __)    /        Version: 1.32 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -209,6 +209,12 @@
 *& Date           : 07/12/2026                                         *
 *& Change Request :                                                    *
 *&--------------------------------------------------------------------&*
+*& Description    : ABAP Doc comments where the syntax check accepts   *
+*&                  them; no change in behavior                        *
+*& Author         : George Drakos                                      *
+*& Date           : 07/12/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
 REPORT z_ccr_readiness.
 *&---------------------------------------------------------------------*
 *& GLOBAL DATA DECLARATION
@@ -335,11 +341,12 @@ ENDCLASS.
 CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
 
   PUBLIC SECTION.
-    "! The previous run and the changes since then, when the list compares two runs
-    TYPES: BEGIN OF comparison,
-             run     TYPE zif_ccr_atc_reader=>run,
-             changes TYPE zif_ccr_comparison=>object_changes,
-           END OF comparison.
+    TYPES:
+      "! The previous run and the changes since then, when the list compares two runs
+      BEGIN OF comparison,
+        run     TYPE zif_ccr_atc_reader=>run,
+        changes TYPE zif_ccr_comparison=>object_changes,
+      END OF comparison.
 
     METHODS display
       IMPORTING assessments TYPE zif_ccr_assessor=>assessments
@@ -372,12 +379,13 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
     TYPES colors TYPE lvc_t_scol.
     TYPES END OF output_row.
     TYPES output_rows TYPE STANDARD TABLE OF output_row WITH EMPTY KEY.
-    "! SHORT is for a narrow column; without it the first 10 characters of TEXT are used
-    TYPES: BEGIN OF column_text,
-             name  TYPE lvc_fname,
-             text  TYPE scrtext_m,
-             short TYPE scrtext_s,
-           END OF column_text.
+    TYPES:
+      "! SHORT is for a narrow column; without it the first 10 characters of TEXT are used
+      BEGIN OF column_text,
+        name  TYPE lvc_fname,
+        text  TYPE scrtext_m,
+        short TYPE scrtext_s,
+      END OF column_text.
     TYPES column_texts TYPE STANDARD TABLE OF column_text WITH EMPTY KEY.
     "! Width of the columns Usage and Related by: their longest values, NOT USED and
     "! LOCAL REFERRER, with the length of the type behind the column
@@ -405,13 +413,14 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
     CONSTANTS class_include TYPE string VALUE `CINC`.
     CONSTANTS program_include TYPE string VALUE `PROG`.
     CONSTANTS class_type TYPE zif_ccr_level_rules=>object_type VALUE 'CLAS'.
-    "! ALV colors of the levels: A green, B yellow, C orange, D red
-    CONSTANTS: BEGIN OF level_color,
-                 a TYPE lvc_col VALUE '5',
-                 b TYPE lvc_col VALUE '3',
-                 c TYPE lvc_col VALUE '7',
-                 d TYPE lvc_col VALUE '6',
-               END OF level_color.
+    CONSTANTS:
+      "! ALV colors of the levels: A green, B yellow, C orange, D red
+      BEGIN OF level_color,
+        a TYPE lvc_col VALUE '5',
+        b TYPE lvc_col VALUE '3',
+        c TYPE lvc_col VALUE '7',
+        d TYPE lvc_col VALUE '6',
+      END OF level_color.
     "! Usage data of less than a year can miss jobs that run once a year
     CONSTANTS days_of_a_year TYPE i VALUE 365.
     "! Kind of a usage data set collected in this system (SUSG_ADMIN-KIND)
@@ -459,7 +468,8 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
     METHODS add_changes
       IMPORTING changes TYPE zif_ccr_comparison=>object_changes.
 
-    "! "<run>: 3 objects better, 1 worse; 12 findings new, 40 fixed", empty without a comparison
+    "! The title of the previous run, then "3 objects better, 1 worse; 12 findings new, 40 fixed";
+    "! empty without a comparison
     METHODS comparison_text
       IMPORTING comparison    TYPE comparison
       RETURNING VALUE(result) TYPE string.
@@ -590,15 +600,16 @@ CLASS lcl_impact_alv DEFINITION FINAL CREATE PUBLIC.
                 run         TYPE zif_ccr_atc_reader=>run.
 
   PRIVATE SECTION.
-    "! A custom object that uses the SAP object of the popup
-    TYPES: BEGIN OF user_row,
-             object_type TYPE zif_ccr_level_rules=>object_type,
-             object_name TYPE zif_ccr_level_rules=>object_name,
-             level       TYPE zif_ccr_level_rules=>clean_core_level,
-             findings    TYPE i,
-             usage_state TYPE zif_ccr_assessor=>usage_state_code,
-             next_step   TYPE zif_ccr_assessor=>next_step_code,
-           END OF user_row.
+    TYPES:
+      "! A custom object that uses the SAP object of the popup
+      BEGIN OF user_row,
+        object_type TYPE zif_ccr_level_rules=>object_type,
+        object_name TYPE zif_ccr_level_rules=>object_name,
+        level       TYPE zif_ccr_level_rules=>clean_core_level,
+        findings    TYPE i,
+        usage_state TYPE zif_ccr_assessor=>usage_state_code,
+        next_step   TYPE zif_ccr_assessor=>next_step_code,
+      END OF user_row.
     TYPES user_rows TYPE STANDARD TABLE OF user_row WITH EMPTY KEY.
 
     "! The rows of the list and of the popup - they live as long as the list
@@ -723,15 +734,16 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
              output        TYPE c LENGTH 1,
            END OF screen_selection.
 
-    "! What the report shows: the worklist, the impact by SAP object, or a file to download
-    CONSTANTS: BEGIN OF output,
-                 worklist TYPE c LENGTH 1 VALUE 'L',
-                 impact   TYPE c LENGTH 1 VALUE 'I',
-                 packages TYPE c LENGTH 1 VALUE 'P',
-                 modules  TYPE c LENGTH 1 VALUE 'F',
-                 json     TYPE c LENGTH 1 VALUE 'J',
-                 html     TYPE c LENGTH 1 VALUE 'H',
-               END OF output.
+    CONSTANTS:
+      "! What the report shows: the worklist, the impact by SAP object, or a file to download
+      BEGIN OF output,
+        worklist TYPE c LENGTH 1 VALUE 'L',
+        impact   TYPE c LENGTH 1 VALUE 'I',
+        packages TYPE c LENGTH 1 VALUE 'P',
+        modules  TYPE c LENGTH 1 VALUE 'F',
+        json     TYPE c LENGTH 1 VALUE 'J',
+        html     TYPE c LENGTH 1 VALUE 'H',
+      END OF output.
 
     METHODS constructor
       IMPORTING selection TYPE screen_selection.

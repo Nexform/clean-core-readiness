@@ -14,195 +14,207 @@ INTERFACE zif_ccr_assessor PUBLIC.
   "! Share of objects in percent, one decimal
   TYPES share_percent TYPE p LENGTH 4 DECIMALS 1.
 
-  "! Usage of one object, summed over its procedures
-  TYPES: BEGIN OF object_usage,
-           object_type TYPE zif_ccr_level_rules=>object_type,
-           object_name TYPE zif_ccr_level_rules=>object_name,
-           executions  TYPE execution_count,
-           last_used   TYPE d,
-         END OF object_usage.
+  TYPES:
+    "! Usage of one object, summed over its procedures
+    BEGIN OF object_usage,
+      object_type TYPE zif_ccr_level_rules=>object_type,
+      object_name TYPE zif_ccr_level_rules=>object_name,
+      executions  TYPE execution_count,
+      last_used   TYPE d,
+    END OF object_usage.
   "! One row per object that ran
   TYPES object_usages TYPE SORTED TABLE OF object_usage WITH UNIQUE KEY object_type object_name.
 
   "! How an object is tied to another one: one of the values of RELATION
   TYPES relation_code TYPE c LENGTH 15.
-  "! An object tied to another one: a behavior pool to its behavior definition, a class to its
-  "! superclass, an AMDP class to the AMDP marker interface, an object to other code that refers
-  "! to it. TARGET_TYPE is initial when the type of the other object is not known.
-  TYPES: BEGIN OF object_relation,
-           object_type TYPE zif_ccr_level_rules=>object_type,
-           object_name TYPE zif_ccr_level_rules=>object_name,
-           relation    TYPE relation_code,
-           target_type TYPE zif_ccr_level_rules=>object_type,
-           target_name TYPE zif_ccr_level_rules=>object_name,
-         END OF object_relation.
+  TYPES:
+    "! An object tied to another one: a behavior pool to its behavior definition, a class to its
+    "! superclass, an AMDP class to the AMDP marker interface, an object to other code that refers
+    "! to it. TARGET_TYPE is initial when the type of the other object is not known.
+    BEGIN OF object_relation,
+      object_type TYPE zif_ccr_level_rules=>object_type,
+      object_name TYPE zif_ccr_level_rules=>object_name,
+      relation    TYPE relation_code,
+      target_type TYPE zif_ccr_level_rules=>object_type,
+      target_name TYPE zif_ccr_level_rules=>object_name,
+    END OF object_relation.
   "! Relations of the objects; an object can have several
   TYPES object_relations TYPE SORTED TABLE OF object_relation WITH NON-UNIQUE KEY object_type object_name.
 
-  "! A custom object with its level, its usage and the proposal that follows from both
-  TYPES: BEGIN OF assessment,
-           object_type        TYPE zif_ccr_level_rules=>object_type,
-           object_name        TYPE zif_ccr_level_rules=>object_name,
-           level              TYPE zif_ccr_level_rules=>clean_core_level,
-           findings_b         TYPE i,
-           findings_c         TYPE i,
-           findings_d         TYPE i,
-           "! Findings that use an SAP object deleted in an upgrade (changelog of SAP objects)
-           findings_upgrade   TYPE i,
-           "! Findings weighted by level: B 1, C 3, D 10 (DEBT_WEIGHT)
-           debt_score         TYPE i,
-           "! Findings whose SAP object has a successor, and their debt score: what a switch to
-           "! the successors removes
-           findings_successor TYPE i,
-           potential_score    TYPE i,
-           "! Findings of an object that ran, in procedures that never ran
-           findings_never_ran TYPE i,
-           usage_state        TYPE usage_state_code,
-           executions         TYPE execution_count,
-           last_used          TYPE d,
-           proposal           TYPE proposal_code,
-           next_step          TYPE next_step_code,
-           "! For an object that did not run but whose usage is unknown: the relation to the
-           "! object that ran or cannot be judged, and that object - for a behavior pool its
-           "! behavior definition. For an object proposed for retirement: code that refers to it
-           "! and did not run either, to retire with it
-           related_by         TYPE relation_code,
-           related_object     TYPE zif_ccr_level_rules=>object_name,
-           "! Number of the group of objects to retire that refer to each other; 0 for an
-           "! object that can go alone
-           retire_cluster     TYPE i,
-         END OF assessment.
+  TYPES:
+    "! A custom object with its level, its usage and the proposal that follows from both
+    BEGIN OF assessment,
+      object_type        TYPE zif_ccr_level_rules=>object_type,
+      object_name        TYPE zif_ccr_level_rules=>object_name,
+      level              TYPE zif_ccr_level_rules=>clean_core_level,
+      findings_b         TYPE i,
+      findings_c         TYPE i,
+      findings_d         TYPE i,
+      "! Findings that use an SAP object deleted in an upgrade (changelog of SAP objects)
+      findings_upgrade   TYPE i,
+      "! Findings weighted by level: B 1, C 3, D 10 (DEBT_WEIGHT)
+      debt_score         TYPE i,
+      "! Findings whose SAP object has a successor, and their debt score: what a switch to
+      "! the successors removes
+      findings_successor TYPE i,
+      potential_score    TYPE i,
+      "! Findings of an object that ran, in procedures that never ran
+      findings_never_ran TYPE i,
+      usage_state        TYPE usage_state_code,
+      executions         TYPE execution_count,
+      last_used          TYPE d,
+      proposal           TYPE proposal_code,
+      next_step          TYPE next_step_code,
+      "! For an object that did not run but whose usage is unknown: the relation to the
+      "! object that ran or cannot be judged, and that object - for a behavior pool its
+      "! behavior definition. For an object proposed for retirement: code that refers to it
+      "! and did not run either, to retire with it
+      related_by         TYPE relation_code,
+      related_object     TYPE zif_ccr_level_rules=>object_name,
+      "! Number of the group of objects to retire that refer to each other; 0 for an
+      "! object that can go alone
+      retire_cluster     TYPE i,
+    END OF assessment.
   "! One row per custom object
   TYPES assessments TYPE SORTED TABLE OF assessment WITH UNIQUE KEY object_type object_name.
 
-  "! Number of findings of an object
-  TYPES: BEGIN OF finding_count,
-           object_type TYPE zif_ccr_level_rules=>object_type,
-           object_name TYPE zif_ccr_level_rules=>object_name,
-           findings    TYPE i,
-         END OF finding_count.
+  TYPES:
+    "! Number of findings of an object
+    BEGIN OF finding_count,
+      object_type TYPE zif_ccr_level_rules=>object_type,
+      object_name TYPE zif_ccr_level_rules=>object_name,
+      findings    TYPE i,
+    END OF finding_count.
   TYPES finding_counts TYPE SORTED TABLE OF finding_count WITH UNIQUE KEY object_type object_name.
 
-  "! Number of objects of one level, by usage state
-  TYPES: BEGIN OF summary_line,
-           level      TYPE zif_ccr_level_rules=>clean_core_level,
-           "! Objects in use, measured or derived
-           used       TYPE i,
-           "! Part of USED that is derived from related objects
-           derived    TYPE i,
-           unknown    TYPE i,
-           not_used   TYPE i,
-           total      TYPE i,
-           debt_score TYPE i,
-           "! Sum of the potential scores: the debt that switches to successors remove
-           potential  TYPE i,
-         END OF summary_line.
+  TYPES:
+    "! Number of objects of one level, by usage state
+    BEGIN OF summary_line,
+      level      TYPE zif_ccr_level_rules=>clean_core_level,
+      "! Objects in use, measured or derived
+      used       TYPE i,
+      "! Part of USED that is derived from related objects
+      derived    TYPE i,
+      unknown    TYPE i,
+      not_used   TYPE i,
+      total      TYPE i,
+      debt_score TYPE i,
+      "! Sum of the potential scores: the debt that switches to successors remove
+      potential  TYPE i,
+    END OF summary_line.
   "! One line per level, A to D
   TYPES summary TYPE STANDARD TABLE OF summary_line WITH EMPTY KEY.
 
-  "! Calls of one OData entry point in the usage data: ROOT_NAME names the service binding or
-  "! gateway service, EXECUTIONS are the runs of the object that ran most often under it
-  TYPES: BEGIN OF service_call,
-           root_type  TYPE c LENGTH 1,
-           root_name  TYPE c LENGTH 60,
-           executions TYPE execution_count,
-           last_used  TYPE d,
-         END OF service_call.
+  TYPES:
+    "! Calls of one OData entry point in the usage data: ROOT_NAME names the service binding or
+    "! gateway service, EXECUTIONS are the runs of the object that ran most often under it
+    BEGIN OF service_call,
+      root_type  TYPE c LENGTH 1,
+      root_name  TYPE c LENGTH 60,
+      executions TYPE execution_count,
+      last_used  TYPE d,
+    END OF service_call.
   "! One row per entry point
   TYPES service_calls TYPE STANDARD TABLE OF service_call WITH EMPTY KEY.
 
-  "! What started code of an object in the usage data: a transaction, a report, a job, a
-  "! service, a remote call. ROOT_TYPE is the code of the usage data, KIND says it in words;
-  "! EXECUTIONS are the runs of the procedures of the object under this entry point.
-  TYPES: BEGIN OF entry_point,
-           object_type TYPE zif_ccr_level_rules=>object_type,
-           object_name TYPE zif_ccr_level_rules=>object_name,
-           root_type   TYPE c LENGTH 1,
-           root_name   TYPE c LENGTH 60,
-           kind        TYPE c LENGTH 20,
-           executions  TYPE execution_count,
-           last_used   TYPE d,
-         END OF entry_point.
+  TYPES:
+    "! What started code of an object in the usage data: a transaction, a report, a job, a
+    "! service, a remote call. ROOT_TYPE is the code of the usage data, KIND says it in words;
+    "! EXECUTIONS are the runs of the procedures of the object under this entry point.
+    BEGIN OF entry_point,
+      object_type TYPE zif_ccr_level_rules=>object_type,
+      object_name TYPE zif_ccr_level_rules=>object_name,
+      root_type   TYPE c LENGTH 1,
+      root_name   TYPE c LENGTH 60,
+      kind        TYPE c LENGTH 20,
+      executions  TYPE execution_count,
+      last_used   TYPE d,
+    END OF entry_point.
   "! The entry points of an object together, the one with the most executions first
   TYPES entry_point_list TYPE STANDARD TABLE OF entry_point WITH EMPTY KEY.
 
-  "! UNKNOWN is the state of an object whose usage cannot be measured: usage data exists for
-  "! classes, function groups and programs only. DERIVED is "used (derived)": an object whose
-  "! usage cannot be measured, but a related object that uses it is in use.
-  CONSTANTS: BEGIN OF usage_state,
-               used     TYPE usage_state_code VALUE 'USED',
-               derived  TYPE usage_state_code VALUE 'DERIVED',
-               not_used TYPE usage_state_code VALUE 'NOT USED',
-               unknown  TYPE usage_state_code VALUE 'UNKNOWN',
-             END OF usage_state.
+  CONSTANTS:
+    "! UNKNOWN is the state of an object whose usage cannot be measured: usage data exists for
+    "! classes, function groups and programs only. DERIVED is "used (derived)": an object whose
+    "! usage cannot be measured, but a related object that uses it is in use.
+    BEGIN OF usage_state,
+      used     TYPE usage_state_code VALUE 'USED',
+      derived  TYPE usage_state_code VALUE 'DERIVED',
+      not_used TYPE usage_state_code VALUE 'NOT USED',
+      unknown  TYPE usage_state_code VALUE 'UNKNOWN',
+    END OF usage_state.
 
-  "! BEHAVIOR_DEFINITION ties a behavior pool to its behavior definition; SUPERCLASS ties a
-  "! class to the class it inherits from; AMDP marks a class with database procedures, which
-  "! the usage data does not show; REFERRER ties an object to other code that refers to it;
-  "! MAINTENANCE ties the function group of a maintenance dialog to its table or view;
-  "! ENHANCEMENT ties a BAdI implementation class to its enhancement implementation.
-  "! SERVICE ties a CDS view to a service binding that exposes it; IMPLEMENTATION ties an
-  "! interface to a class that implements it. BEHAVIOR_POOL, BADI_CLASS and ENTITY only name
-  "! why an object is used (derived): one of the pools of a behavior definition or one of the
-  "! classes of an enhancement implementation ran, or the behavior definition or CDS view of
-  "! the same name is used.
-  "! CDS ties a CDS view to a view that reads it (FROM, JOIN, projection), and the class of a
-  "! table function to that table function; ASSOCIATION ties a CDS view to a view that only
-  "! points to it with an association or composition. NO_CONSUMER is no relation: it marks an
-  "! object whose usage cannot be measured and that has no relation at all. LOCAL_REFERRER ties
-  "! an object to code in a local package that refers to it: such code cannot exist in
-  "! production, so it neither keeps the object nor makes it used; the row only shows it.
-  CONSTANTS: BEGIN OF relation,
-               behavior_definition TYPE relation_code VALUE 'BDEF',
-               superclass          TYPE relation_code VALUE 'SUPERCLASS',
-               amdp                TYPE relation_code VALUE 'AMDP',
-               referrer            TYPE relation_code VALUE 'REFERRER',
-               maintenance         TYPE relation_code VALUE 'MAINTAINS',
-               enhancement         TYPE relation_code VALUE 'ENHO',
-               service             TYPE relation_code VALUE 'SERVICE',
-               implementation      TYPE relation_code VALUE 'IMPL CLASS',
-               behavior_pool       TYPE relation_code VALUE 'POOL',
-               badi_class          TYPE relation_code VALUE 'BADI CLASS',
-               entity              TYPE relation_code VALUE 'ENTITY',
-               cds                 TYPE relation_code VALUE 'CDS',
-               association         TYPE relation_code VALUE 'ASSOCIATION',
-               no_consumer         TYPE relation_code VALUE 'NO CONSUMER',
-               local_referrer      TYPE relation_code VALUE 'LOCAL REFERRER',
-             END OF relation.
+  CONSTANTS:
+    "! BEHAVIOR_DEFINITION ties a behavior pool to its behavior definition; SUPERCLASS ties a
+    "! class to the class it inherits from; AMDP marks a class with database procedures, which
+    "! the usage data does not show; REFERRER ties an object to other code that refers to it;
+    "! MAINTENANCE ties the function group of a maintenance dialog to its table or view;
+    "! ENHANCEMENT ties a BAdI implementation class to its enhancement implementation.
+    "! SERVICE ties a CDS view to a service binding that exposes it; IMPLEMENTATION ties an
+    "! interface to a class that implements it. BEHAVIOR_POOL, BADI_CLASS and ENTITY only name
+    "! why an object is used (derived): one of the pools of a behavior definition or one of the
+    "! classes of an enhancement implementation ran, or the behavior definition or CDS view of
+    "! the same name is used.
+    "! CDS ties a CDS view to a view that reads it (FROM, JOIN, projection), and the class of a
+    "! table function to that table function; ASSOCIATION ties a CDS view to a view that only
+    "! points to it with an association or composition. NO_CONSUMER is no relation: it marks an
+    "! object whose usage cannot be measured and that has no relation at all. LOCAL_REFERRER ties
+    "! an object to code in a local package that refers to it: such code cannot exist in
+    "! production, so it neither keeps the object nor makes it used; the row only shows it.
+    BEGIN OF relation,
+      behavior_definition TYPE relation_code VALUE 'BDEF',
+      superclass          TYPE relation_code VALUE 'SUPERCLASS',
+      amdp                TYPE relation_code VALUE 'AMDP',
+      referrer            TYPE relation_code VALUE 'REFERRER',
+      maintenance         TYPE relation_code VALUE 'MAINTAINS',
+      enhancement         TYPE relation_code VALUE 'ENHO',
+      service             TYPE relation_code VALUE 'SERVICE',
+      implementation      TYPE relation_code VALUE 'IMPL CLASS',
+      behavior_pool       TYPE relation_code VALUE 'POOL',
+      badi_class          TYPE relation_code VALUE 'BADI CLASS',
+      entity              TYPE relation_code VALUE 'ENTITY',
+      cds                 TYPE relation_code VALUE 'CDS',
+      association         TYPE relation_code VALUE 'ASSOCIATION',
+      no_consumer         TYPE relation_code VALUE 'NO CONSUMER',
+      local_referrer      TYPE relation_code VALUE 'LOCAL REFERRER',
+    END OF relation.
 
-  "! Weight of one finding in the technical debt score: the worse the level, the more effort it
-  "! stands for. This tool's weights, after the key figures of the custom code migration
-  "! (software-heroes.com, "CCM - Calculate key figures"); SAP Cloud ALM computes its own score.
-  "! They are the default: weights of type ZIF_CCR_LEVEL_RULES=>DEBT_WEIGHTS can replace them.
-  CONSTANTS: BEGIN OF debt_weight,
-               b TYPE i VALUE 1,
-               c TYPE i VALUE 3,
-               d TYPE i VALUE 10,
-             END OF debt_weight.
+  CONSTANTS:
+    "! Weight of one finding in the technical debt score: the worse the level, the more effort it
+    "! stands for. This tool's weights, after the key figures of the custom code migration
+    "! (software-heroes.com, "CCM - Calculate key figures"); SAP Cloud ALM computes its own score.
+    "! They are the default: weights of type ZIF_CCR_LEVEL_RULES=>DEBT_WEIGHTS can replace them.
+    BEGIN OF debt_weight,
+      b TYPE i VALUE 1,
+      c TYPE i VALUE 3,
+      d TYPE i VALUE 10,
+    END OF debt_weight.
 
-  "! RETIRE marks a candidate: the owner of the object decides, nothing is deleted.
-  "! RETIRE WITH BDEF is a behavior pool that did not run: it cannot go without its behavior
-  "! definition, so the two are retired together or not at all. RETIRE WITH ENHO is the same
-  "! for a BAdI implementation class and its enhancement implementation.
-  CONSTANTS: BEGIN OF proposal,
-               keep             TYPE proposal_code VALUE 'KEEP',
-               remediate        TYPE proposal_code VALUE 'REMEDIATE',
-               remediate_first  TYPE proposal_code VALUE 'REMEDIATE FIRST',
-               retire           TYPE proposal_code VALUE 'RETIRE',
-               retire_with_bdef TYPE proposal_code VALUE 'RETIRE WITH BDEF',
-               retire_with_enho TYPE proposal_code VALUE 'RETIRE WITH ENHO',
-             END OF proposal.
+  CONSTANTS:
+    "! RETIRE marks a candidate: the owner of the object decides, nothing is deleted.
+    "! RETIRE WITH BDEF is a behavior pool that did not run: it cannot go without its behavior
+    "! definition, so the two are retired together or not at all. RETIRE WITH ENHO is the same
+    "! for a BAdI implementation class and its enhancement implementation.
+    BEGIN OF proposal,
+      keep             TYPE proposal_code VALUE 'KEEP',
+      remediate        TYPE proposal_code VALUE 'REMEDIATE',
+      remediate_first  TYPE proposal_code VALUE 'REMEDIATE FIRST',
+      retire           TYPE proposal_code VALUE 'RETIRE',
+      retire_with_bdef TYPE proposal_code VALUE 'RETIRE WITH BDEF',
+      retire_with_enho TYPE proposal_code VALUE 'RETIRE WITH ENHO',
+    END OF proposal.
 
-  "! The first step with an object: RETIRE it when it is not used; DELETE PROCEDURE for an
-  "! object in use with findings in procedures that never ran; USE SUCCESSOR when SAP names a
-  "! successor for a finding; REMEDIATE at level C or D; NONE otherwise.
-  CONSTANTS: BEGIN OF next_step,
-               retire           TYPE next_step_code VALUE 'RETIRE',
-               delete_procedure TYPE next_step_code VALUE 'DELETE PROCEDURE',
-               use_successor    TYPE next_step_code VALUE 'USE SUCCESSOR',
-               remediate        TYPE next_step_code VALUE 'REMEDIATE',
-               none             TYPE next_step_code VALUE 'NONE',
-             END OF next_step.
+  CONSTANTS:
+    "! The first step with an object: RETIRE it when it is not used; DELETE PROCEDURE for an
+    "! object in use with findings in procedures that never ran; USE SUCCESSOR when SAP names a
+    "! successor for a finding; REMEDIATE at level C or D; NONE otherwise.
+    BEGIN OF next_step,
+      retire           TYPE next_step_code VALUE 'RETIRE',
+      delete_procedure TYPE next_step_code VALUE 'DELETE PROCEDURE',
+      use_successor    TYPE next_step_code VALUE 'USE SUCCESSOR',
+      remediate        TYPE next_step_code VALUE 'REMEDIATE',
+      none             TYPE next_step_code VALUE 'NONE',
+    END OF next_step.
 
   "! Proposes for every object: RETIRE when it can be measured and did not run; otherwise
   "! KEEP at level A or B, REMEDIATE at level C, REMEDIATE FIRST at level D. An object whose
@@ -268,9 +280,9 @@ INTERFACE zif_ccr_assessor PUBLIC.
     RETURNING VALUE(result) TYPE summary.
 
   "! Usage of service bindings from the calls of OData entry points. An entry point belongs to a
-  "! binding when its name holds /<namespace>/<binding>/ or ends with /<namespace>/<binding>,
-  "! the namespace without slashes and SAP for a binding without one: OData V4
-  "! /SAP/OPU/ODATA4/<namespace>/<binding>/<repository>, OData V2 /<namespace>/<binding>/<version>
+  "! binding when its name holds /namespace/binding/ or ends with /namespace/binding, the
+  "! namespace without slashes and SAP for a binding without one: OData V4
+  "! /SAP/OPU/ODATA4/namespace/binding/repository, OData V2 /namespace/binding/version
   "! (probes 1.5, 1.6). A name cut at the front can miss; the binding then has no row.
   "!
   "! @parameter services | Service bindings, type SRVB
@@ -281,21 +293,22 @@ INTERFACE zif_ccr_assessor PUBLIC.
               calls         TYPE service_calls
     RETURNING VALUE(result) TYPE object_usages.
 
-  "! The objects of one package: how many, how clean, how much debt and who still uses them
-  TYPES: BEGIN OF package_summary,
-           package         TYPE zif_ccr_classifier=>package_name,
-           objects         TYPE i,
-           "! Objects at level A or B
-           clean           TYPE i,
-           "! CLEAN in percent of OBJECTS
-           share           TYPE share_percent,
-           debt_score      TYPE i,
-           potential_score TYPE i,
-           "! Used, measured or derived
-           used            TYPE i,
-           unknown         TYPE i,
-           not_used        TYPE i,
-         END OF package_summary.
+  TYPES:
+    "! The objects of one package: how many, how clean, how much debt and who still uses them
+    BEGIN OF package_summary,
+      package         TYPE zif_ccr_classifier=>package_name,
+      objects         TYPE i,
+      "! Objects at level A or B
+      clean           TYPE i,
+      "! CLEAN in percent of OBJECTS
+      share           TYPE share_percent,
+      debt_score      TYPE i,
+      potential_score TYPE i,
+      "! Used, measured or derived
+      used            TYPE i,
+      unknown         TYPE i,
+      not_used        TYPE i,
+    END OF package_summary.
   TYPES package_summaries TYPE SORTED TABLE OF package_summary WITH UNIQUE KEY package.
 
   "! The assessments per package.

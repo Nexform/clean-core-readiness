@@ -15,42 +15,46 @@ INTERFACE zif_ccr_level_rules PUBLIC.
   "! Clean core level: one of the values of LEVEL
   TYPES clean_core_level TYPE c LENGTH 1.
 
-  "! One finding of an ATC result, reduced to what the classification needs
-  TYPES: BEGIN OF finding,
-           object_type TYPE object_type,
-           object_name TYPE object_name,
-           check_name  TYPE check_name,
-           code        TYPE message_code,
-           kind        TYPE finding_kind_code,
-         END OF finding.
+  TYPES:
+    "! One finding of an ATC result, reduced to what the classification needs
+    BEGIN OF finding,
+      object_type TYPE object_type,
+      object_name TYPE object_name,
+      check_name  TYPE check_name,
+      code        TYPE message_code,
+      kind        TYPE finding_kind_code,
+    END OF finding.
   "! The findings of an ATC result, in any order
   TYPES findings TYPE STANDARD TABLE OF finding WITH EMPTY KEY.
 
-  "! Kinds of a finding as ATC reports them
-  CONSTANTS: BEGIN OF finding_kind,
-               error   TYPE finding_kind_code VALUE 'E',
-               warning TYPE finding_kind_code VALUE 'W',
-               note    TYPE finding_kind_code VALUE 'N',
-             END OF finding_kind.
+  CONSTANTS:
+    "! Kinds of a finding as ATC reports them
+    BEGIN OF finding_kind,
+      error   TYPE finding_kind_code VALUE 'E',
+      warning TYPE finding_kind_code VALUE 'W',
+      note    TYPE finding_kind_code VALUE 'N',
+    END OF finding_kind.
 
-  "! Clean core levels. A is the best level and D the worst, and they compare as characters:
-  "! the later letter is the worse level. NONE is the answer for a finding that says nothing
-  "! about the level; it is lower than every level.
-  CONSTANTS: BEGIN OF level,
-               none TYPE clean_core_level VALUE IS INITIAL,
-               a    TYPE clean_core_level VALUE 'A',
-               b    TYPE clean_core_level VALUE 'B',
-               c    TYPE clean_core_level VALUE 'C',
-               d    TYPE clean_core_level VALUE 'D',
-             END OF level.
+  CONSTANTS:
+    "! Clean core levels. A is the best level and D the worst, and they compare as characters:
+    "! the later letter is the worse level. NONE is the answer for a finding that says nothing
+    "! about the level; it is lower than every level.
+    BEGIN OF level,
+      none TYPE clean_core_level VALUE IS INITIAL,
+      a    TYPE clean_core_level VALUE 'A',
+      b    TYPE clean_core_level VALUE 'B',
+      c    TYPE clean_core_level VALUE 'C',
+      d    TYPE clean_core_level VALUE 'D',
+    END OF level.
 
-  "! Weight of one finding per level in the debt score; all three zero stands for the default
-  "! weights, ZIF_CCR_ASSESSOR=>DEBT_WEIGHT
-  TYPES: BEGIN OF debt_weights,
-           b TYPE i,
-           c TYPE i,
-           d TYPE i,
-         END OF debt_weights.
+  TYPES:
+    "! Weight of one finding per level in the debt score; all three zero stands for the default
+    "! weights, ZIF_CCR_ASSESSOR=>DEBT_WEIGHT
+    BEGIN OF debt_weights,
+      b TYPE i,
+      c TYPE i,
+      d TYPE i,
+    END OF debt_weights.
 
   "! Returns the clean core level a finding stands for.
   "!

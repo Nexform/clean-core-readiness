@@ -22,28 +22,31 @@ CLASS zcl_ccr_atc_reader DEFINITION
              child  TYPE devclass,
            END OF package_link.
     TYPES package_links TYPE SORTED TABLE OF package_link WITH NON-UNIQUE KEY parent.
-    "! Title of a check and text of one of its messages
-    TYPES: BEGIN OF message_text,
-             check   TYPE seoclsname,
-             code    TYPE sci_errc,
-             title   TYPE string,
-             message TYPE string,
-           END OF message_text.
+    TYPES:
+      "! Title of a check and text of one of its messages
+      BEGIN OF message_text,
+        check   TYPE seoclsname,
+        code    TYPE sci_errc,
+        title   TYPE string,
+        message TYPE string,
+      END OF message_text.
     TYPES message_texts TYPE HASHED TABLE OF message_text WITH UNIQUE KEY check code.
-    "! An include that refers to an object of the list
-    TYPES: BEGIN OF reference,
-             object_type TYPE zif_ccr_level_rules=>object_type,
-             object_name TYPE zif_ccr_level_rules=>object_name,
-             include     TYPE programm,
-           END OF reference.
+    TYPES:
+      "! An include that refers to an object of the list
+      BEGIN OF reference,
+        object_type TYPE zif_ccr_level_rules=>object_type,
+        object_name TYPE zif_ccr_level_rules=>object_name,
+        include     TYPE programm,
+      END OF reference.
     TYPES reference_list TYPE STANDARD TABLE OF reference WITH EMPTY KEY.
-    "! An object a referring include belongs to; an include of several main programs belongs to
-    "! each of their objects. An unknown object has an initial type and the include as name.
-    TYPES: BEGIN OF include_owner,
-             include     TYPE programm,
-             object_type TYPE zif_ccr_level_rules=>object_type,
-             object_name TYPE zif_ccr_level_rules=>object_name,
-           END OF include_owner.
+    TYPES:
+      "! An object a referring include belongs to; an include of several main programs belongs to
+      "! each of their objects. An unknown object has an initial type and the include as name.
+      BEGIN OF include_owner,
+        include     TYPE programm,
+        object_type TYPE zif_ccr_level_rules=>object_type,
+        object_name TYPE zif_ccr_level_rules=>object_name,
+      END OF include_owner.
     TYPES include_owner_list TYPE SORTED TABLE OF include_owner WITH NON-UNIQUE KEY include.
     TYPES: BEGIN OF include_row,
              include TYPE programm,
@@ -59,33 +62,37 @@ CLASS zcl_ccr_atc_reader DEFINITION
              master  TYPE d010inc-master,
            END OF main_program.
     TYPES main_program_list TYPE SORTED TABLE OF main_program WITH NON-UNIQUE KEY include.
-    "! A function group and the name of its main program
-    TYPES: BEGIN OF group_program,
-             object_type  TYPE zif_ccr_level_rules=>object_type,
-             object_name  TYPE zif_ccr_level_rules=>object_name,
-             main_program TYPE tfdir-pname,
-           END OF group_program.
+    TYPES:
+      "! A function group and the name of its main program
+      BEGIN OF group_program,
+        object_type  TYPE zif_ccr_level_rules=>object_type,
+        object_name  TYPE zif_ccr_level_rules=>object_name,
+        main_program TYPE tfdir-pname,
+      END OF group_program.
     TYPES group_program_list TYPE STANDARD TABLE OF group_program WITH EMPTY KEY.
-    "! A behavior pool and its behavior definition
-    TYPES: BEGIN OF pool_definition,
-             pool_name TYPE seoclassdf-clsname,
-             bdef_name TYPE seoclassdf-refclsname,
-           END OF pool_definition.
+    TYPES:
+      "! A behavior pool and its behavior definition
+      BEGIN OF pool_definition,
+        pool_name TYPE seoclassdf-clsname,
+        bdef_name TYPE seoclassdf-refclsname,
+      END OF pool_definition.
     TYPES pool_definition_list TYPE SORTED TABLE OF pool_definition WITH UNIQUE KEY pool_name.
     TYPES definition_range TYPE RANGE OF seoclassdf-refclsname.
-    "! The object an include belongs to by its name; TEST_FRAME for a test frame of SE37
-    TYPES: BEGIN OF named_object,
-             object_type TYPE zif_ccr_level_rules=>object_type,
-             object_name TYPE zif_ccr_level_rules=>object_name,
-             test_frame  TYPE abap_bool,
-           END OF named_object.
+    TYPES:
+      "! The object an include belongs to by its name; TEST_FRAME for a test frame of SE37
+      BEGIN OF named_object,
+        object_type TYPE zif_ccr_level_rules=>object_type,
+        object_name TYPE zif_ccr_level_rules=>object_name,
+        test_frame  TYPE abap_bool,
+      END OF named_object.
 
-    "! Names of the finding attributes, as CL_SATC_API_MAPPINGS gives them (probe 1.3)
-    CONSTANTS: BEGIN OF attribute,
-                 ref_object_type TYPE string VALUE `REF_OBJ_TYPE`,
-                 ref_object_name TYPE string VALUE `REF_OBJ_NAME`,
-                 successor       TYPE string VALUE `ADD_INFO`,
-               END OF attribute.
+    CONSTANTS:
+      "! Names of the finding attributes, as CL_SATC_API_MAPPINGS gives them (probe 1.3)
+      BEGIN OF attribute,
+        ref_object_type TYPE string VALUE `REF_OBJ_TYPE`,
+        ref_object_name TYPE string VALUE `REF_OBJ_NAME`,
+        successor       TYPE string VALUE `ADD_INFO`,
+      END OF attribute.
 
     "! The findings of the run FINDINGS read last
     DATA last_findings TYPE scit_rest.
@@ -127,13 +134,14 @@ CLASS zcl_ccr_atc_reader DEFINITION
     CONSTANTS badi_class_usage TYPE enhobj-elemusage VALUE 'USEO'.
     "! CROSS type of a call of a function module (probe 1.7)
     CONSTANTS function_call TYPE cross-type VALUE 'F'.
-    "! Program type (TRDIR-SUBC) of an include, of a behavior definition and of a subroutine pool
-    "! such as a test frame of SE37 (probe 1.8): their names are read by the name rule
-    CONSTANTS: BEGIN OF named_kind,
-                 include    TYPE trdir-subc VALUE 'I',
-                 behavior   TYPE trdir-subc VALUE 'B',
-                 subroutine TYPE trdir-subc VALUE 'S',
-               END OF named_kind.
+    CONSTANTS:
+      "! Program type (TRDIR-SUBC) of an include, of a behavior definition and of a subroutine pool
+      "! such as a test frame of SE37 (probe 1.8): their names are read by the name rule
+      BEGIN OF named_kind,
+        include    TYPE trdir-subc VALUE 'I',
+        behavior   TYPE trdir-subc VALUE 'B',
+        subroutine TYPE trdir-subc VALUE 'S',
+      END OF named_kind.
     "! Includes of classes, interfaces and behavior definitions: the name padded with = to 30
     "! characters, then one of these suffixes; FT is a test frame of SE37 (probe 1.8)
     CONSTANTS padded_length TYPE i VALUE 30.
@@ -246,13 +254,15 @@ CLASS zcl_ccr_atc_reader DEFINITION
       IMPORTING program_name  TYPE csequence
       RETURNING VALUE(result) TYPE named_object.
 
-    "! The object of a main program: [/ns/]SAPL<group> a function group, a class or interface
-    "! pool, otherwise the program.
+    "! The object of a main program: a function group when the name is SAPL and the name of
+    "! the group, after the namespace if there is one; a class or interface pool; otherwise
+    "! the program.
     METHODS object_of_program
       IMPORTING program_name  TYPE csequence
       RETURNING VALUE(result) TYPE named_object.
 
-    "! [/ns/]<group> gives [/ns/]SAPL<group>.
+    "! The main program of a function group: SAPL and the name of the group, after the
+    "! namespace of the group if it has one.
     METHODS main_program_of
       IMPORTING group_name    TYPE csequence
       RETURNING VALUE(result) TYPE tfdir-pname.

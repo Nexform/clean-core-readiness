@@ -14,15 +14,16 @@ CLASS zcl_ccr_comparison DEFINITION
       IMPORTING rules TYPE REF TO zif_ccr_level_rules.
 
   PRIVATE SECTION.
-    "! Clean core findings of one object with one check and code
-    TYPES: BEGIN OF finding_key_count,
-             object_type TYPE zif_ccr_level_rules=>object_type,
-             object_name TYPE zif_ccr_level_rules=>object_name,
-             check_name  TYPE zif_ccr_level_rules=>check_name,
-             code        TYPE zif_ccr_level_rules=>message_code,
-             current     TYPE i,
-             previous    TYPE i,
-           END OF finding_key_count.
+    TYPES:
+      "! Clean core findings of one object with one check and code
+      BEGIN OF finding_key_count,
+        object_type TYPE zif_ccr_level_rules=>object_type,
+        object_name TYPE zif_ccr_level_rules=>object_name,
+        check_name  TYPE zif_ccr_level_rules=>check_name,
+        code        TYPE zif_ccr_level_rules=>message_code,
+        current     TYPE i,
+        previous    TYPE i,
+      END OF finding_key_count.
     TYPES finding_key_counts TYPE SORTED TABLE OF finding_key_count
           WITH UNIQUE KEY object_type object_name check_name code.
 

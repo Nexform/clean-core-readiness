@@ -17,12 +17,13 @@ CLASS zcl_ccr_procedures DEFINITION
     "! Suffix of the include of a method of a global class
     CONSTANTS method_include TYPE string VALUE `^CM[0-9A-Z]{3}$`.
 
-    "! First word and second word of a statement line, in upper case without the period;
-    "! empty for a comment line.
-    TYPES: BEGIN OF statement_start,
-             keyword TYPE string,
-             operand TYPE string,
-           END OF statement_start.
+    TYPES:
+      "! First word and second word of a statement line, in upper case without the period;
+      "! empty for a comment line.
+      BEGIN OF statement_start,
+        keyword TYPE string,
+        operand TYPE string,
+      END OF statement_start.
 
     METHODS start_of
       IMPORTING source_line   TYPE string

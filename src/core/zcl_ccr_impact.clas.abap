@@ -17,13 +17,14 @@ CLASS zcl_ccr_impact DEFINITION
   PRIVATE SECTION.
     DATA weights TYPE zif_ccr_level_rules=>debt_weights.
 
-    "! A custom object counted for an SAP object
-    TYPES: BEGIN OF counted_user,
-             ref_object_type TYPE string,
-             ref_object_name TYPE string,
-             object_type     TYPE zif_ccr_level_rules=>object_type,
-             object_name     TYPE zif_ccr_level_rules=>object_name,
-           END OF counted_user.
+    TYPES:
+      "! A custom object counted for an SAP object
+      BEGIN OF counted_user,
+        ref_object_type TYPE string,
+        ref_object_name TYPE string,
+        object_type     TYPE zif_ccr_level_rules=>object_type,
+        object_name     TYPE zif_ccr_level_rules=>object_name,
+      END OF counted_user.
     TYPES counted_users TYPE HASHED TABLE OF counted_user
           WITH UNIQUE KEY ref_object_type ref_object_name object_type object_name.
 

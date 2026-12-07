@@ -14,37 +14,40 @@ CLASS zcl_ccr_level_rules DEFINITION
     INTERFACES zif_ccr_level_rules.
 
   PRIVATE SECTION.
-    "! Classes of the four clean core checks of the variant ABAP_CLEAN_CORE_DEVELOPMENT, as read
-    "! from the variant on S/4HANA 2025 (probe 1.4)
-    CONSTANTS: BEGIN OF clean_core_check,
-                 api_usage     TYPE zif_ccr_level_rules=>check_name VALUE 'CL_YCM_CC_CHECK_API_USAGE',
-                 critical      TYPE zif_ccr_level_rules=>check_name VALUE 'CL_CI_TEST_CRITICAL_STATEMENTS',
-                 enhancements  TYPE zif_ccr_level_rules=>check_name VALUE 'CL_CI_TEST_ADMISSIBLE_ENHANCM',
-                 modifications TYPE zif_ccr_level_rules=>check_name VALUE 'CL_CI_TEST_CUST_MODIFICATIONS',
-               END OF clean_core_check.
+    CONSTANTS:
+      "! Classes of the four clean core checks of the variant ABAP_CLEAN_CORE_DEVELOPMENT, as read
+      "! from the variant on S/4HANA 2025 (probe 1.4)
+      BEGIN OF clean_core_check,
+        api_usage     TYPE zif_ccr_level_rules=>check_name VALUE 'CL_YCM_CC_CHECK_API_USAGE',
+        critical      TYPE zif_ccr_level_rules=>check_name VALUE 'CL_CI_TEST_CRITICAL_STATEMENTS',
+        enhancements  TYPE zif_ccr_level_rules=>check_name VALUE 'CL_CI_TEST_ADMISSIBLE_ENHANCM',
+        modifications TYPE zif_ccr_level_rules=>check_name VALUE 'CL_CI_TEST_CUST_MODIFICATIONS',
+      END OF clean_core_check.
     "! Codes with which the check framework reports its own problems: a syntax error in the
     "! checked object, a failed RFC connection
     CONSTANTS framework_code_pattern TYPE string VALUE `_*`.
-    "! Codes of "Usage of APIs" that carry technical information and no use of an SAP object
-    CONSTANTS: BEGIN OF technical_code,
-                 attribute        TYPE zif_ccr_level_rules=>message_code VALUE 'ATTRIBUTE',
-                 object_usage_add TYPE zif_ccr_level_rules=>message_code VALUE 'U_ADD',
-                 object_usage_all TYPE zif_ccr_level_rules=>message_code VALUE 'U_ALL',
-                 object_usage_std TYPE zif_ccr_level_rules=>message_code VALUE 'U_STD',
-                 provider_failed  TYPE zif_ccr_level_rules=>message_code VALUE 'PRVIDR_ERR',
-                 rfc_failed       TYPE zif_ccr_level_rules=>message_code VALUE 'RFC_ERROR',
-                 released_unread  TYPE zif_ccr_level_rules=>message_code VALUE 'SPRVIDR_ER',
-               END OF technical_code.
+    CONSTANTS:
+      "! Codes of "Usage of APIs" that carry technical information and no use of an SAP object
+      BEGIN OF technical_code,
+        attribute        TYPE zif_ccr_level_rules=>message_code VALUE 'ATTRIBUTE',
+        object_usage_add TYPE zif_ccr_level_rules=>message_code VALUE 'U_ADD',
+        object_usage_all TYPE zif_ccr_level_rules=>message_code VALUE 'U_ALL',
+        object_usage_std TYPE zif_ccr_level_rules=>message_code VALUE 'U_STD',
+        provider_failed  TYPE zif_ccr_level_rules=>message_code VALUE 'PRVIDR_ERR',
+        rfc_failed       TYPE zif_ccr_level_rules=>message_code VALUE 'RFC_ERROR',
+        released_unread  TYPE zif_ccr_level_rules=>message_code VALUE 'SPRVIDR_ER',
+      END OF technical_code.
 
-    "! Codes of "Usage of APIs" for SAP objects that the changelog marks as deleted in an
-    "! upgrade, all of kind W (probe 1.5)
-    CONSTANTS: BEGIN OF upgrade_code,
-                 function_module    TYPE zif_ccr_level_rules=>message_code VALUE 'DFUNC',
-                 function_parameter TYPE zif_ccr_level_rules=>message_code VALUE 'DFUNCPA',
-                 method             TYPE zif_ccr_level_rules=>message_code VALUE 'DMETH',
-                 method_parameter   TYPE zif_ccr_level_rules=>message_code VALUE 'DMETHPA',
-                 type               TYPE zif_ccr_level_rules=>message_code VALUE 'DTYPE',
-               END OF upgrade_code.
+    CONSTANTS:
+      "! Codes of "Usage of APIs" for SAP objects that the changelog marks as deleted in an
+      "! upgrade, all of kind W (probe 1.5)
+      BEGIN OF upgrade_code,
+        function_module    TYPE zif_ccr_level_rules=>message_code VALUE 'DFUNC',
+        function_parameter TYPE zif_ccr_level_rules=>message_code VALUE 'DFUNCPA',
+        method             TYPE zif_ccr_level_rules=>message_code VALUE 'DMETH',
+        method_parameter   TYPE zif_ccr_level_rules=>message_code VALUE 'DMETHPA',
+        type               TYPE zif_ccr_level_rules=>message_code VALUE 'DTYPE',
+      END OF upgrade_code.
 
     "! Codes of "Usage of APIs" whose finding names a successor (probe 1.6)
     CONSTANTS successor_code_pattern TYPE string VALUE `*_SUC`.

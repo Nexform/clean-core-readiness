@@ -18,51 +18,57 @@ CLASS zcl_ccr_assessor DEFINITION
   PRIVATE SECTION.
     DATA weights TYPE zif_ccr_level_rules=>debt_weights.
 
-    "! Object types whose usage can be measured
-    CONSTANTS: BEGIN OF measured_type,
-                 class          TYPE zif_ccr_level_rules=>object_type VALUE 'CLAS',
-                 function_group TYPE zif_ccr_level_rules=>object_type VALUE 'FUGR',
-                 program        TYPE zif_ccr_level_rules=>object_type VALUE 'PROG',
-               END OF measured_type.
+    CONSTANTS:
+      "! Object types whose usage can be measured
+      BEGIN OF measured_type,
+        class          TYPE zif_ccr_level_rules=>object_type VALUE 'CLAS',
+        function_group TYPE zif_ccr_level_rules=>object_type VALUE 'FUGR',
+        program        TYPE zif_ccr_level_rules=>object_type VALUE 'PROG',
+      END OF measured_type.
     CONSTANTS behavior_type TYPE zif_ccr_level_rules=>object_type VALUE 'BDEF'.
     CONSTANTS view_type TYPE zif_ccr_level_rules=>object_type VALUE 'DDLS'.
     "! Namespace of an OData entry point for a binding without a namespace of its own
     CONSTANTS sap_namespace TYPE string VALUE `SAP`.
 
-    "! Whether an object is in use, and its last use
-    TYPES: BEGIN OF use,
-             in_use    TYPE abap_bool,
-             last_used TYPE d,
-           END OF use.
-    "! Why an object whose usage cannot be measured is in use: the reason, the object that uses
-    "! it, and the last use of that object
-    TYPES: BEGIN OF derivation,
-             reason    TYPE zif_ccr_assessor=>relation_code,
-             user_name TYPE zif_ccr_level_rules=>object_name,
-             last_used TYPE d,
-           END OF derivation.
-    "! A relation that can make an object used (derived). INVERSE: the object is the target of
-    "! the relation, the user its source - a behavior definition and its pools.
-    TYPES: BEGIN OF derivation_rule,
-             relation TYPE zif_ccr_assessor=>relation_code,
-             inverse  TYPE abap_bool,
-             reason   TYPE zif_ccr_assessor=>relation_code,
-           END OF derivation_rule.
+    TYPES:
+      "! Whether an object is in use, and its last use
+      BEGIN OF use,
+        in_use    TYPE abap_bool,
+        last_used TYPE d,
+      END OF use.
+    TYPES:
+      "! Why an object whose usage cannot be measured is in use: the reason, the object that uses
+      "! it, and the last use of that object
+      BEGIN OF derivation,
+        reason    TYPE zif_ccr_assessor=>relation_code,
+        user_name TYPE zif_ccr_level_rules=>object_name,
+        last_used TYPE d,
+      END OF derivation.
+    TYPES:
+      "! A relation that can make an object used (derived). INVERSE: the object is the target of
+      "! the relation, the user its source - a behavior definition and its pools.
+      BEGIN OF derivation_rule,
+        relation TYPE zif_ccr_assessor=>relation_code,
+        inverse  TYPE abap_bool,
+        reason   TYPE zif_ccr_assessor=>relation_code,
+      END OF derivation_rule.
     TYPES derivation_rules TYPE STANDARD TABLE OF derivation_rule WITH EMPTY KEY.
-    "! An object to retire with the label of its group: objects that refer to each other end up
-    "! with the same label, the lowest of the group
-    TYPES: BEGIN OF retire_member,
-             object_type TYPE zif_ccr_level_rules=>object_type,
-             object_name TYPE zif_ccr_level_rules=>object_name,
-             label       TYPE i,
-           END OF retire_member.
+    TYPES:
+      "! An object to retire with the label of its group: objects that refer to each other end up
+      "! with the same label, the lowest of the group
+      BEGIN OF retire_member,
+        object_type TYPE zif_ccr_level_rules=>object_type,
+        object_name TYPE zif_ccr_level_rules=>object_name,
+        label       TYPE i,
+      END OF retire_member.
     TYPES retire_members TYPE SORTED TABLE OF retire_member WITH UNIQUE KEY object_type object_name.
-    "! A label with the number of objects that carry it and the number of its cluster
-    TYPES: BEGIN OF label_size,
-             label   TYPE i,
-             members TYPE i,
-             cluster TYPE i,
-           END OF label_size.
+    TYPES:
+      "! A label with the number of objects that carry it and the number of its cluster
+      BEGIN OF label_size,
+        label   TYPE i,
+        members TYPE i,
+        cluster TYPE i,
+      END OF label_size.
     TYPES label_sizes TYPE SORTED TABLE OF label_size WITH UNIQUE KEY label.
 
     "! Level and usage of one object; NOT USED unless a related object keeps it.
@@ -193,7 +199,7 @@ CLASS zcl_ccr_assessor DEFINITION
                 assessments   TYPE zif_ccr_assessor=>assessments
       RETURNING VALUE(result) TYPE use.
 
-    "! /<namespace>/<binding> of a service binding, SAP as namespace for one without.
+    "! Slash, namespace, slash, name of a service binding; SAP as namespace for one without.
     METHODS service_path_of
       IMPORTING service_name  TYPE zif_ccr_level_rules=>object_name
       RETURNING VALUE(result) TYPE string.

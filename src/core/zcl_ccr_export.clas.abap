@@ -11,25 +11,27 @@ CLASS zcl_ccr_export DEFINITION
 
   PRIVATE SECTION.
     TYPES texts TYPE STANDARD TABLE OF string WITH EMPTY KEY.
-    "! Number of objects per next step
-    TYPES: BEGIN OF step_count,
-             next_step TYPE zif_ccr_assessor=>next_step_code,
-             objects   TYPE i,
-           END OF step_count.
+    TYPES:
+      "! Number of objects per next step
+      BEGIN OF step_count,
+        next_step TYPE zif_ccr_assessor=>next_step_code,
+        objects   TYPE i,
+      END OF step_count.
     TYPES step_counts TYPE SORTED TABLE OF step_count WITH UNIQUE KEY next_step.
     "! Objects in the order of the worklist: a sorted table would put them back in name order
     TYPES worklist_rows TYPE STANDARD TABLE OF zif_ccr_assessor=>assessment WITH EMPTY KEY.
     TYPES package_list TYPE STANDARD TABLE OF zif_ccr_assessor=>package_summary WITH EMPTY KEY.
-    "! The findings of one include that use the same SAP object, with all their lines
-    TYPES: BEGIN OF finding_group,
-             level           TYPE zif_ccr_level_rules=>clean_core_level,
-             include         TYPE string,
-             sap_object_type TYPE string,
-             sap_object_name TYPE string,
-             successor       TYPE string,
-             line_numbers    TYPE string,
-             findings        TYPE i,
-           END OF finding_group.
+    TYPES:
+      "! The findings of one include that use the same SAP object, with all their lines
+      BEGIN OF finding_group,
+        level           TYPE zif_ccr_level_rules=>clean_core_level,
+        include         TYPE string,
+        sap_object_type TYPE string,
+        sap_object_name TYPE string,
+        successor       TYPE string,
+        line_numbers    TYPE string,
+        findings        TYPE i,
+      END OF finding_group.
     TYPES finding_groups TYPE STANDARD TABLE OF finding_group WITH EMPTY KEY.
     "! Number of packages in the HTML summary
     CONSTANTS top_packages TYPE i VALUE 10.
@@ -119,7 +121,7 @@ CLASS zcl_ccr_export DEFINITION
       IMPORTING detail        TYPE zif_ccr_export=>object_detail
       RETURNING VALUE(result) TYPE string.
 
-    "! Text with &, <, > and " escaped for HTML
+    "! Text with ampersand, angle brackets and double quote escaped for HTML
     METHODS html_text
       IMPORTING value         TYPE csequence
       RETURNING VALUE(result) TYPE string.
