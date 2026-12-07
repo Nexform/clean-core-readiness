@@ -240,6 +240,11 @@ CLASS zcl_ccr_sample IMPLEMENTATION.
   ENDMETHOD.
 
 
+  METHOD zif_ccr_atc_reader~display_allowed.
+    result = abap_true.
+  ENDMETHOD.
+
+
   METHOD zif_ccr_atc_reader~function_modules ##NEEDED.
   ENDMETHOD.
 

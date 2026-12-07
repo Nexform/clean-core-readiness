@@ -46,6 +46,14 @@ CLASS zcl_ccr_console DEFINITION
                 field         TYPE rsparams-selname
       RETURNING VALUE(result) TYPE i.
 
+    "! What keeps the class from printing the worklist, as a sentence for the console: no
+    "! authorization, or a variant without run, packages or usage data set. Empty when
+    "! nothing does.
+    METHODS obstacle_to
+      IMPORTING scope         TYPE zif_ccr_assessment=>scope
+                atc_reader    TYPE REF TO zif_ccr_atc_reader
+      RETURNING VALUE(result) TYPE string.
+
     "! The complete runs of the check variant of the selection: the run of the scope with its
     "! title and checked system is among them, and the earlier runs of its run series.
     METHODS runs_of
@@ -67,12 +75,13 @@ CLASS zcl_ccr_console IMPLEMENTATION.
   METHOD if_oo_adt_classrun~main.
     DATA(selection) = variant( ).
     DATA(scope) = scope_of( selection ).
-    IF scope-result_id IS INITIAL OR scope-packages IS INITIAL OR scope-usage_ids IS INITIAL.
-      out->write( |Save a variant { variant_name } of report { report_name } with ATC run, packages | &&
-                  |and usage data set, then run this class again.| ).
+    DATA(atc_reader) = CAST zif_ccr_atc_reader( NEW zcl_ccr_atc_reader( ) ).
+    DATA(obstacle) = obstacle_to( scope      = scope
+                                  atc_reader = atc_reader ).
+    IF obstacle IS NOT INITIAL.
+      out->write( obstacle ).
       RETURN.
     ENDIF.
-    DATA(atc_reader) = CAST zif_ccr_atc_reader( NEW zcl_ccr_atc_reader( ) ).
     DATA(usage_reader) = CAST zif_ccr_usage_reader( NEW zcl_ccr_usage_reader( ) ).
     DATA(flow) = CAST zif_ccr_assessment( NEW zcl_ccr_assessment( atc_reader   = atc_reader
                                                                   usage_reader = usage_reader ) ).
@@ -148,6 +157,16 @@ CLASS zcl_ccr_console IMPLEMENTATION.
         " a value that is no number counts as not entered
         CLEAR result.
     ENDTRY.
+  ENDMETHOD.
+
+
+  METHOD obstacle_to.
+    IF atc_reader->display_allowed( ) = abap_false.
+      result = `No authorization to display development objects (S_DEVELOP, activity 03).`.
+    ELSEIF scope-result_id IS INITIAL OR scope-packages IS INITIAL OR scope-usage_ids IS INITIAL.
+      result = |Save a variant { variant_name } of report { report_name } with ATC run, packages | &&
+               |and usage data set, then run this class again.|.
+    ENDIF.
   ENDMETHOD.
 
 

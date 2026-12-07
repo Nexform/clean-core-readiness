@@ -88,6 +88,12 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
     IMPORTING check_variant TYPE check_variant
     RETURNING VALUE(result) TYPE run_list.
 
+  "! Whether the user may see ATC results and the source they point to. Transaction ATC asks
+  "! at its start for the display of development objects (S_DEVELOP, activity 03); the tool
+  "! shows the same and asks for the same.
+  METHODS display_allowed
+    RETURNING VALUE(result) TYPE abap_bool.
+
   "! All findings of one run, of every check of its variant.
   "!
   "! @parameter result_id | The run, as listed by RUNS

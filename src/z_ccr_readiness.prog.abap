@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.32 ()               \   #*
+*#      |       __)    /        Version: 1.33 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -211,6 +211,12 @@
 *&--------------------------------------------------------------------&*
 *& Description    : ABAP Doc comments where the syntax check accepts   *
 *&                  them; no change in behavior                        *
+*& Author         : George Drakos                                      *
+*& Date           : 07/12/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
+*& Description    : Authorization check (S_DEVELOP, display) before    *
+*&                  the run; transaction Z_CCR starts the report       *
 *& Author         : George Drakos                                      *
 *& Date           : 07/12/2026                                         *
 *& Change Request :                                                    *
@@ -756,6 +762,11 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
     DATA usage_reader TYPE REF TO zif_ccr_usage_reader.
     "! The assessment of the chosen run
     DATA flow TYPE REF TO zif_ccr_assessment.
+
+    "! The user may see ATC results and source (ZIF_CCR_ATC_READER~DISPLAY_ALLOWED). Gives a
+    "! message otherwise.
+    METHODS user_may_display
+      RETURNING VALUE(result) TYPE abap_bool.
 
     "! Run, packages and usage data set are entered and the debt weights make a score: none
     "! below zero, one above. Gives a message otherwise.
@@ -1927,7 +1938,7 @@ CLASS lcl_application IMPLEMENTATION.
 
 
   METHOD run.
-    IF selection_is_complete( ) = abap_false.
+    IF user_may_display( ) = abap_false OR selection_is_complete( ) = abap_false.
       RETURN.
     ENDIF.
 
@@ -1957,6 +1968,14 @@ CLASS lcl_application IMPLEMENTATION.
     show( assessments = assessments
           atc_run     = atc_run
           data_sets   = data_sets ).
+  ENDMETHOD.
+
+
+  METHOD user_may_display.
+    result = atc_reader->display_allowed( ).
+    IF result = abap_false.
+      MESSAGE TEXT-e18 TYPE 'S' DISPLAY LIKE 'E'.
+    ENDIF.
   ENDMETHOD.
 
 
