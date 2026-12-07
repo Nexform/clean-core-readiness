@@ -901,14 +901,14 @@
     <item>
      <ID>I</ID>
      <KEY>T05</KEY>
-     <ENTRY>Clean core by package, ATC run</ENTRY>
-     <LENGTH>30</LENGTH>
+     <ENTRY>Clean core by package</ENTRY>
+     <LENGTH>21</LENGTH>
     </item>
     <item>
      <ID>I</ID>
      <KEY>T06</KEY>
-     <ENTRY>package depth</ENTRY>
-     <LENGTH>13</LENGTH>
+     <ENTRY>depth</ENTRY>
+     <LENGTH>5</LENGTH>
     </item>
     <item>
      <ID>I</ID>

@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.34 ()               \   #*
+*#      |       __)    /        Version: 1.35 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -1699,7 +1699,8 @@ CLASS lcl_package_alv IMPLEMENTATION.
         alv->get_functions( )->set_all( ).
         alv->get_display_settings( )->set_striped_pattern( abap_true ).
         DATA(rolled_up) = COND string( WHEN depth > 0 THEN |, { TEXT-t06 } { depth }| ).
-        alv->get_display_settings( )->set_list_header( |{ TEXT-t05 } { run-title }{ rolled_up }| ).
+        " the depth stands in front: a list title holds 70 characters, and a long run title is cut
+        alv->get_display_settings( )->set_list_header( |{ TEXT-t05 }{ rolled_up }: { run-title }| ).
         alv->get_columns( )->set_optimize( ).
         name_columns( alv->get_columns( ) ).
         alv->display( ).
