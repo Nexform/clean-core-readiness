@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.23 ()               \   #*
+*#      |       __)    /        Version: 1.24 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -157,6 +157,12 @@
 *&--------------------------------------------------------------------&*
 *& Description    : Without a previous run on the screen: comparison   *
 *&                  with the run before this one in its run series     *
+*& Author         : George Drakos                                      *
+*& Date           : 07/12/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
+*& Description    : The note on local usage data stays when every      *
+*&                  data set comes from this system                    *
 *& Author         : George Drakos                                      *
 *& Date           : 07/12/2026                                         *
 *& Change Request :                                                    *
@@ -1298,14 +1304,15 @@ CLASS lcl_alv IMPLEMENTATION.
 
   METHOD note_lines.
     " several data sets: the longest one decides whether a year is covered, and the note on
-    " local data holds only when no data of another system is among them
+    " local data holds as long as no data of another system is among them - an imported data
+    " set of this system is no evidence from production either
     DATA(longest) = 0.
     DATA(only_local) = abap_true.
     LOOP AT data_sets REFERENCE INTO DATA(data_set).
       IF data_set->days_available > longest.
         longest = data_set->days_available.
       ENDIF.
-      IF data_set->kind <> local_data.
+      IF data_set->kind <> local_data AND data_set->system_id <> sy-sysid.
         only_local = abap_false.
       ENDIF.
     ENDLOOP.

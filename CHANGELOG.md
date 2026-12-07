@@ -53,6 +53,12 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
+- Export: `successor` of a finding holds the names only, each once (ATC gives "Successors: A,
+  A"); the findings of an object are in the order of include and line. The plain text gives
+  one line per include and SAP object with all its line numbers.
+- `ZCL_CCR_CONSOLE` shows the title and the checked system of the ATC run.
+- The note on local usage data stays when a further data set comes from the same system.
+
 - Narrow columns no longer show a cut header: *Related object*, *Check class*, *Uses SAP
   object* and *Breaks at upgrade* have a short text. `scripts/check-names.mjs` now reports a
   column header longer than 10 characters without one.

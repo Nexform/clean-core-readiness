@@ -126,10 +126,17 @@ CLASS zcl_ccr_assessment DEFINITION
       IMPORTING with_findings TYPE abap_bool
       RETURNING VALUE(result) TYPE zif_ccr_export=>object_details.
 
-    "! The clean core findings of an object with the SAP object each one uses.
+    "! The clean core findings of an object with the SAP object each one uses, in the order of
+    "! include and line.
     METHODS findings_of
       IMPORTING assessment    TYPE zif_ccr_assessor=>assessment
       RETURNING VALUE(result) TYPE zif_ccr_export=>findings.
+
+    "! The names of the successors of a finding, each once. ATC gives them as one text with a
+    "! label in front, "Successors: A, B", and can name one twice.
+    METHODS successors_of
+      IMPORTING text          TYPE string
+      RETURNING VALUE(result) TYPE string.
 
     "! Include and line of the findings of one object that stand for a level.
     METHODS clean_core_places
@@ -372,9 +379,31 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
                         message         = detail->message
                         sap_object_type = detail->ref_object_type
                         sap_object_name = detail->ref_object_name
-                        successor       = detail->successor ) INTO TABLE result.
+                        successor       = successors_of( detail->successor ) ) INTO TABLE result.
       ENDIF.
     ENDLOOP.
+    SORT result BY include line.
+  ENDMETHOD.
+
+
+  METHOD successors_of.
+    DATA unique TYPE string_table.
+
+    DATA(names) = text.
+    IF find( val = names
+             sub = `: ` ) >= 0.
+      names = substring_after( val = names
+                               sub = `: ` ).
+    ENDIF.
+    SPLIT names AT `,` INTO TABLE DATA(parts).
+    LOOP AT parts REFERENCE INTO DATA(part).
+      DATA(name) = condense( part->* ).
+      IF name IS NOT INITIAL AND NOT line_exists( unique[ table_line = name ] ).
+        INSERT name INTO TABLE unique.
+      ENDIF.
+    ENDLOOP.
+    result = concat_lines_of( table = unique
+                              sep   = `, ` ).
   ENDMETHOD.
 
 

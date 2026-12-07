@@ -80,7 +80,7 @@ Usage comes from transaction `SUSG`, which aggregates the call records of the AB
 - It must have been collecting long enough to cover a full business year, year-end closing included. Shorter periods mark periodic programs as unused.
 - The data lives in production, the ATC result usually in development. Bring the usage data to the system where you assess.
 
-With several production systems, or with snapshots of different periods, enter the further data sets in *More usage data*. An object ran when it ran in one of them: the executions are added up and the last use is the newest. The header lists every data set. Two data sets of the same system whose periods overlap count the executions of the common days twice; whether an object ran is not affected. The note on short usage data looks at the longest data set, and the note on local usage data appears only when every data set is local.
+With several production systems, or with snapshots of different periods, enter the further data sets in *More usage data*. An object ran when it ran in one of them: the executions are added up and the last use is the newest. The header lists every data set. Two data sets of the same system whose periods overlap count the executions of the common days twice; whether an object ran is not affected. The note on short usage data looks at the longest data set, and the note on local usage data appears as long as every data set comes from the system you assess in, local or imported.
 
 SUSG keeps usage per procedure (method, function module, form) with the repository object on every row, but only for classes, function groups and programs. CDS views, behavior definitions, interfaces and enhancements have no usage data: their usage is unknown, not zero.
 
