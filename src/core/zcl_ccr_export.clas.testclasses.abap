@@ -31,6 +31,8 @@ CLASS ltc_export DEFINITION FINAL FOR TESTING
       RETURNING VALUE(result) TYPE zif_ccr_export=>report.
     METHODS when_packages_then_by_debt FOR TESTING.
     METHODS when_depth_then_named FOR TESTING.
+    METHODS when_trend_then_shown FOR TESTING.
+    METHODS when_no_trend_then_no_section FOR TESTING.
     METHODS when_one_package_no_table FOR TESTING.
     METHODS when_no_cluster_no_section FOR TESTING.
 
@@ -114,6 +116,56 @@ CLASS ltc_export IMPLEMENTATION.
     cl_abap_unit_assert=>assert_char_cp( act = json
                                          exp = `*"packageDepth":2,"packages":[*`
                                          msg = `The file names the depth of its packages` ).
+  ENDMETHOD.
+
+
+  METHOD when_trend_then_shown.
+    " ARRANGE two runs; the title of the first needs escaping
+    DATA(report) = sample_report( ).
+    report-trend = VALUE #( ( run_date = '20261101' run_title = `Week 44 <first>` share = '70.0' debt_score = 40 )
+                            ( run_date = '20261115' run_title = `Week 46` share = '80.0' debt_score = 16 ) ).
+
+    " ACT
+    DATA(json) = cut->to_json( report ).
+    DATA(html) = cut->to_html( report ).
+    DATA(text) = cut->to_text( report ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_char_cp(
+      act = json
+      exp = `*"trend":[{"date":"2026-11-01","run":"Week 44 <first>","cleanCoreShare":70.0,"debtScore":40},` &&
+            `{"date":"2026-11-15","run":"Week 46","cleanCoreShare":80.0,"debtScore":16}],"objects":*`
+      msg = `One element per run, oldest first` ).
+    cl_abap_unit_assert=>assert_char_cp(
+      act = html
+      exp = `*<h2>Trend over the ATC run series</h2><p>2 runs since 2026-11-01: clean core share 70.0 % ` &&
+            `-&gt; 80.0 %, debt score 40 -&gt; 16.</p>*<td>Week 44 &lt;first&gt;</td><td>70.0 %</td><td>40</td>` &&
+            `<td><div class="bar" style="width:100%"></div></td>*<td>16</td>` &&
+            `<td><div class="bar" style="width:40%"></div></td>*`
+      msg = `From where to where, then one row per run with a bar as long as its debt` ).
+    cl_abap_unit_assert=>assert_char_cp(
+      act = text
+      exp = `*Trend: 2 runs since 2026-11-01: clean core share 70.0 % -> 80.0 %, debt score 40 -> 16*`
+      msg = `The console text says from where to where` ).
+  ENDMETHOD.
+
+
+  METHOD when_no_trend_then_no_section.
+    " ACT
+    DATA(json) = cut->to_json( sample_report( ) ).
+    DATA(html) = cut->to_html( sample_report( ) ).
+    DATA(text) = cut->to_text( sample_report( ) ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_char_cp( act = json
+                                         exp = `*"trend":[],*`
+                                         msg = `An empty list without a trend` ).
+    cl_abap_unit_assert=>assert_char_np( act = html
+                                         exp = `*Trend over*`
+                                         msg = `No section without a trend` ).
+    cl_abap_unit_assert=>assert_char_np( act = text
+                                         exp = `*Trend:*`
+                                         msg = `and no line in the console text` ).
   ENDMETHOD.
 
 

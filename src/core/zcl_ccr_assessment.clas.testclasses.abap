@@ -94,6 +94,38 @@ CLASS ltd_atc_reader IMPLEMENTATION.
 ENDCLASS.
 
 
+"! The findings of earlier runs, by run, and which runs the assessment asked for
+CLASS ltd_run_history DEFINITION FINAL FOR TESTING.
+
+  PUBLIC SECTION.
+    INTERFACES zif_ccr_atc_reader PARTIALLY IMPLEMENTED.
+
+    TYPES: BEGIN OF run_findings,
+             result_id TYPE zif_ccr_atc_reader=>run-result_id,
+             findings  TYPE zif_ccr_level_rules=>findings,
+           END OF run_findings.
+
+    DATA given_runs TYPE STANDARD TABLE OF run_findings WITH EMPTY KEY.
+    "! The findings of every run that GIVEN_RUNS does not name
+    DATA given_other_runs TYPE zif_ccr_level_rules=>findings.
+    DATA asked_runs TYPE STANDARD TABLE OF zif_ccr_atc_reader=>run-result_id WITH EMPTY KEY.
+
+ENDCLASS.
+
+
+CLASS ltd_run_history IMPLEMENTATION.
+
+  METHOD zif_ccr_atc_reader~findings.
+    INSERT result_id INTO TABLE asked_runs.
+    result = given_other_runs.
+    IF line_exists( given_runs[ result_id = result_id ] ).
+      result = given_runs[ result_id = result_id ]-findings.
+    ENDIF.
+  ENDMETHOD.
+
+ENDCLASS.
+
+
 "! Answers of the usage reader that a test sets. Like the adapter, it returns the usage of the
 "! objects it is asked for only.
 CLASS ltd_usage_reader DEFINITION FINAL FOR TESTING.
@@ -258,6 +290,23 @@ CLASS ltc_assessment DEFINITION FINAL FOR TESTING
     METHODS weekly_runs
       RETURNING VALUE(result) TYPE zif_ccr_atc_reader=>run_list.
     METHODS when_findings_asked_then_read FOR TESTING.
+
+    CONSTANTS week_44 TYPE zif_ccr_atc_reader=>run-result_id VALUE '0000000000000000000000000000A044'.
+    CONSTANTS week_45 TYPE zif_ccr_atc_reader=>run-result_id VALUE '0000000000000000000000000000A045'.
+    CONSTANTS week_46 TYPE zif_ccr_atc_reader=>run-result_id VALUE '0000000000000000000000000000A046'.
+
+    "! The two classes assessed by the run of week 46. In week 45 only ZCL_IDLE had its level D
+    "! finding; in week 44 ZCL_RAN had two level C findings beside it.
+    METHODS given_three_weeks
+      RETURNING VALUE(result) TYPE REF TO ltd_run_history.
+
+    METHODS when_series_then_trend FOR TESTING.
+    METHODS when_no_series_then_no_trend FOR TESTING.
+    METHODS when_first_run_then_no_trend FOR TESTING.
+    METHODS when_other_packages_no_point FOR TESTING.
+    METHODS when_many_runs_then_newest FOR TESTING.
+    METHODS when_weights_then_trend_too FOR TESTING.
+    METHODS when_trend_then_in_export FOR TESTING.
     METHODS when_successors_then_names FOR TESTING.
 
 ENDCLASS.
@@ -1392,9 +1441,12 @@ CLASS ltc_assessment IMPLEMENTATION.
 
   METHOD weekly_runs.
     result = VALUE #(
-      ( title = 'Week 46' run_series = 'WEEKLY' scheduled_on = '20261115060000' checked_system = 'DEV' )
-      ( title = 'Week 44' run_series = 'WEEKLY' scheduled_on = '20261101060000' checked_system = 'DEV' )
-      ( title = 'Week 45' run_series = 'WEEKLY' scheduled_on = '20261108060000' checked_system = 'DEV' )
+      ( result_id = week_46 title = 'Week 46' run_series = 'WEEKLY' scheduled_on = '20261115060000'
+        checked_system = 'DEV' )
+      ( result_id = week_44 title = 'Week 44' run_series = 'WEEKLY' scheduled_on = '20261101060000'
+        checked_system = 'DEV' )
+      ( result_id = week_45 title = 'Week 45' run_series = 'WEEKLY' scheduled_on = '20261108060000'
+        checked_system = 'DEV' )
       ( title = 'Other system' run_series = 'WEEKLY' scheduled_on = '20261109060000' checked_system = 'QAS' )
       ( title = 'Other series' run_series = 'NIGHTLY' scheduled_on = '20261110060000' checked_system = 'DEV' )
       ( title = 'By hand' scheduled_on = '20261112060000' checked_system = 'DEV' ) ).
@@ -1464,6 +1516,170 @@ CLASS ltc_assessment IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( act = findings[ 3 ]-successor
                                         exp = `CL_NEW_UTILS`
                                         msg = `Each successor once` ).
+  ENDMETHOD.
+
+
+  METHOD given_three_weeks.
+    given_two_classes( ).
+    assess( ).
+    result = NEW #( ).
+    result->given_runs = VALUE #(
+      ( result_id = week_44
+        findings  = VALUE #(
+          ( object_type = 'CLAS' object_name = 'ZCL_RAN' check_name = api_usage code = 'INTRNL' kind = 'W' )
+          ( object_type = 'CLAS' object_name = 'ZCL_RAN' check_name = api_usage code = 'INTRNL' kind = 'W' )
+          ( object_type = 'CLAS' object_name = 'ZCL_IDLE' check_name = api_usage code = 'NOAPI' kind = 'E' ) ) )
+      ( result_id = week_45
+        findings  = VALUE #(
+          ( object_type = 'CLAS' object_name = 'ZCL_IDLE' check_name = api_usage code = 'NOAPI' kind = 'E' ) ) ) ).
+  ENDMETHOD.
+
+
+  METHOD when_series_then_trend.
+    " ARRANGE
+    DATA(history) = given_three_weeks( ).
+    DATA(runs) = weekly_runs( ).
+
+    " ACT
+    DATA(trend) = cut->trend( run     = runs[ title = 'Week 46' ]
+                              runs    = runs
+                              history = history ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals(
+      act = trend
+      exp = VALUE zif_ccr_export=>trend_points(
+              ( run_date = '20261101' run_title = `Week 44` share = 0 debt_score = 16 )
+              ( run_date = '20261108' run_title = `Week 45` share = 50 debt_score = 10 )
+              ( run_date = '20261115' run_title = `Week 46` share = 0 debt_score = 13 ) )
+      msg = `One point per run of the series and system, oldest first, the assessed run last` ).
+    cl_abap_unit_assert=>assert_equals( act = lines( history->asked_runs )
+                                        exp = 2
+                                        msg = `Only the earlier runs of the series are read` ).
+  ENDMETHOD.
+
+
+  METHOD when_no_series_then_no_trend.
+    " ARRANGE
+    DATA(history) = given_three_weeks( ).
+    DATA(runs) = weekly_runs( ).
+
+    " ACT the run started by hand
+    DATA(trend) = cut->trend( run     = runs[ title = 'By hand' ]
+                              runs    = runs
+                              history = history ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_initial( act = trend
+                                         msg = `A run without a run series has no trend` ).
+    cl_abap_unit_assert=>assert_initial( act = history->asked_runs
+                                         msg = `and no other run is read` ).
+  ENDMETHOD.
+
+
+  METHOD when_first_run_then_no_trend.
+    " ARRANGE
+    DATA(history) = given_three_weeks( ).
+    DATA(runs) = weekly_runs( ).
+
+    " ACT the first run of the series
+    DATA(trend) = cut->trend( run     = runs[ title = 'Week 44' ]
+                              runs    = runs
+                              history = history ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_initial( act = trend
+                                         msg = `One run alone is no trend` ).
+  ENDMETHOD.
+
+
+  METHOD when_other_packages_no_point.
+    " ARRANGE the run of week 45 has findings of other objects only
+    DATA(history) = given_three_weeks( ).
+    history->given_runs[ result_id = week_45 ]-findings = VALUE #(
+      ( object_type = 'CLAS' object_name = 'ZCL_ELSEWHERE' check_name = api_usage code = 'NOAPI' kind = 'E' ) ).
+    DATA(runs) = weekly_runs( ).
+
+    " ACT
+    DATA(trend) = cut->trend( run     = runs[ title = 'Week 46' ]
+                              runs    = runs
+                              history = history ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals(
+      act = VALUE string_table( FOR point IN trend
+                                ( point-run_title ) )
+      exp = VALUE string_table( ( `Week 44` ) ( `Week 46` ) )
+      msg = `A run without a clean core finding for the objects checked other packages: no point` ).
+  ENDMETHOD.
+
+
+  METHOD when_many_runs_then_newest.
+    " ARRANGE 15 runs of the series before the assessed one, each with the same finding
+    DATA(history) = given_three_weeks( ).
+    history->given_other_runs = VALUE #(
+      ( object_type = 'CLAS' object_name = 'ZCL_IDLE' check_name = api_usage code = 'NOAPI' kind = 'E' ) ).
+    DATA(runs) = VALUE zif_ccr_atc_reader=>run_list(
+      FOR day = 1 UNTIL day > 15
+      ( title = |Day { day }| run_series = 'DAILY' scheduled_on = 20261001060000 + day * 1000000
+        checked_system = 'DEV' ) ).
+    DATA(assessed) = VALUE zif_ccr_atc_reader=>run( title = 'Today' run_series = 'DAILY'
+                                                    scheduled_on = '20261020060000' checked_system = 'DEV' ).
+
+    " ACT
+    DATA(trend) = cut->trend( run     = assessed
+                              runs    = runs
+                              history = history ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = lines( trend )
+                                        exp = zif_ccr_assessment=>trend_runs
+                                        msg = `The trend covers the assessed run and the newest runs before it` ).
+    cl_abap_unit_assert=>assert_equals( act = trend[ 1 ]-run_title
+                                        exp = `Day 5`
+                                        msg = `The eleven newest earlier runs: day 5 to day 15` ).
+    cl_abap_unit_assert=>assert_equals( act = lines( history->asked_runs )
+                                        exp = zif_ccr_assessment=>trend_runs - 1
+                                        msg = `Older runs are not read` ).
+  ENDMETHOD.
+
+
+  METHOD when_weights_then_trend_too.
+    " ARRANGE a level C finding counts 5, a level D finding 20
+    debt_weights = VALUE #( b = 2 c = 5 d = 20 ).
+    DATA(history) = given_three_weeks( ).
+    DATA(runs) = weekly_runs( ).
+
+    " ACT
+    DATA(trend) = cut->trend( run     = runs[ title = 'Week 46' ]
+                              runs    = runs
+                              history = history ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = trend[ 1 ]-debt_score
+                                        exp = 30
+                                        msg = `Week 44 with the weights of the assessment: 2 x 5 + 20` ).
+  ENDMETHOD.
+
+
+  METHOD when_trend_then_in_export.
+    " ARRANGE
+    given_two_classes( ).
+    assess( ).
+    DATA(trend) = VALUE zif_ccr_export=>trend_points(
+      ( run_date = '20261101' run_title = `Week 44` share = 0 debt_score = 16 )
+      ( run_date = '20261115' run_title = `Week 46` share = 0 debt_score = 13 ) ).
+
+    " ACT
+    DATA(report) = cut->export_data( run        = VALUE #( )
+                                     data_sets  = VALUE #( )
+                                     created_on = '20261206'
+                                     trend      = trend ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = report-trend
+                                        exp = trend
+                                        msg = `The export carries the trend it is given` ).
   ENDMETHOD.
 
 ENDCLASS.

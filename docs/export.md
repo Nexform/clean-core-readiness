@@ -55,6 +55,7 @@ Both files are UTF-8. The name proposed is `clean-core-<ATC run ID>.json` or `.h
 | `objects[].nextStep` | `RETIRE`, `DELETE PROCEDURE`, `USE SUCCESSOR`, `REMEDIATE`, `NONE` |
 | `objects[].relatedBy`, `relatedObject` | Why the usage is unknown or derived (`BDEF`, `SUPERCLASS`, `AMDP`, `REFERRER`, `MAINTAINS`, `ENHO`, `SERVICE`, `POOL`, `BADI CLASS`, `ENTITY`, `IMPL CLASS`, `CDS`, `ASSOCIATION`), or the idle code that goes with an object to retire. `LOCAL REFERRER`: only code in a local package refers to the object, which does not count as use. `NO CONSUMER` without an object: nothing names an object whose usage is not measured |
 | `objects[].retireCluster` | Number of the group of objects to retire that refer to each other: they go together or not at all. `0` for every other object |
+| `trend[]` | One element per run of the ATC run series up to the assessed run, oldest first: `date`, `run` (title), `cleanCoreShare`, `debtScore`, for the objects of this file by the findings of that run. Empty for a run without a run series or without an earlier run. At most 12 runs |
 | `packageDepth` | Depth of the package tree to which `packages` is rolled up: a package deeper in the tree counts in the package above it at that depth. 0 when every package stands for itself. `objects[].package` is always the package of the object |
 | `packages[]` | One element per package: `package`, `objects`, `cleanCoreShare` (objects at level A or B in percent), `debtScore`, `potentialScore`, `used` (measured or derived), `unknown`, `notUsed` |
 | `schemaVersion` | `2`. Version 1 (0.7) had no `schemaVersion`, no `packages`, and per object none of the members below |
@@ -71,6 +72,7 @@ The page shows:
 
 - the ATC run and the usage data it rests on;
 - tiles with the clean core share, the debt score with its weights, the potential score, the objects in use, the unused share and the objects to retire;
+- the trend over the runs of the ATC run series, when there is one: one row per run with a bar for its debt score;
 - a table of the objects per level and usage;
 - the number of objects per next step;
 - the worklist: the 20 objects in use with the highest debt score.

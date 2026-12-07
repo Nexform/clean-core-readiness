@@ -89,6 +89,26 @@
       "notUsed": 3
     }
   ],
+  "trend": [
+    {
+      "date": "2026-09-30",
+      "run": "Sample run, September",
+      "cleanCoreShare": 38.9,
+      "debtScore": 65
+    },
+    {
+      "date": "2026-10-31",
+      "run": "Sample run, October",
+      "cleanCoreShare": 44.4,
+      "debtScore": 62
+    },
+    {
+      "date": "2026-11-30",
+      "run": "Sample run (synthetic data)",
+      "cleanCoreShare": 50,
+      "debtScore": 49
+    }
+  ],
   "objects": [
     {
       "type": "BDEF",
