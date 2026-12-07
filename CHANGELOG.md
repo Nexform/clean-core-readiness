@@ -100,6 +100,8 @@ added from here on). Tested on one release, S/4HANA 2025 Private Edition.
   that cannot be read is left out of the trend, and a previous run that cannot be read is not
   compared: the worklist is shown with a message. The ATC reader wraps the exception of the
   ATC API in the new class `ZCX_CCR_READ_FAILURE`, which the core passes on.
+- *By package*: the title of the list names the package depth in front of the run title. With
+  a long run title the depth was cut off (a list title holds 70 characters).
 - HTML summary: the footer names the debt weights of the assessment. It named the default
   weights also when other weights were entered.
 - Documentation and comments: the example in `docs/export.md` and two comments carry the
