@@ -713,7 +713,9 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
     IF groups IS INITIAL.
       RETURN.
     ENDIF.
-    " TFDIR has the function modules of a main program with the number of their include
+    " TFDIR has the function modules of a main program with the number of their include. The
+    " rows are read with the types of the table and moved afterwards: the result has types of
+    " its own, which a SELECT into it does not accept
     SELECT FROM @groups AS group_row
       INNER JOIN tfdir AS function_module
         ON function_module~pname = group_row~main_program
@@ -721,7 +723,11 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
              function_module~funcname AS function_module,
              function_module~include  AS include_number
       ORDER BY group_row~object_name, function_module~funcname
-      INTO CORRESPONDING FIELDS OF TABLE @result.
+      INTO TABLE @DATA(modules).
+    result = VALUE #( FOR module IN modules
+                      ( function_group  = module-function_group
+                        function_module = module-function_module
+                        include_number  = module-include_number ) ).
   ENDMETHOD.
 
 

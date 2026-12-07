@@ -58,11 +58,11 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
   TYPES ddl_source_list TYPE STANDARD TABLE OF ddl_source WITH EMPTY KEY.
 
   "! A function module of a function group. INCLUDE_NUMBER is the number of its include in
-  "! the group: the include is named L, the name of the group, U and this number.
+  "! the group, two digits: the include is named L, the name of the group, U and this number.
   TYPES: BEGIN OF group_function,
            function_group  TYPE zif_ccr_level_rules=>object_name,
            function_module TYPE zif_ccr_level_rules=>object_name,
-           include_number  TYPE n LENGTH 2,
+           include_number  TYPE c LENGTH 2,
          END OF group_function.
   TYPES group_function_list TYPE STANDARD TABLE OF group_function WITH EMPTY KEY.
 
