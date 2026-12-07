@@ -48,16 +48,19 @@ INTERFACE zif_ccr_export PUBLIC.
   TYPES object_details TYPE SORTED TABLE OF object_detail WITH UNIQUE KEY object_type object_name.
 
   TYPES: BEGIN OF report,
-           context      TYPE report_context,
-           summary      TYPE zif_ccr_assessor=>summary,
-           share        TYPE zif_ccr_assessor=>share_percent,
+           context       TYPE report_context,
+           summary       TYPE zif_ccr_assessor=>summary,
+           share         TYPE zif_ccr_assessor=>share_percent,
            "! Objects that did not run, in percent of all objects
-           unused_share TYPE zif_ccr_assessor=>share_percent,
+           unused_share  TYPE zif_ccr_assessor=>share_percent,
            "! The weights behind every debt and potential score of the report
-           debt_weights TYPE zif_ccr_level_rules=>debt_weights,
-           packages     TYPE zif_ccr_assessor=>package_summaries,
-           assessments  TYPE zif_ccr_assessor=>assessments,
-           details      TYPE object_details,
+           debt_weights  TYPE zif_ccr_level_rules=>debt_weights,
+           "! Depth of the package tree to which PACKAGES are rolled up; 0 when every package
+           "! stands for itself
+           package_depth TYPE i,
+           packages      TYPE zif_ccr_assessor=>package_summaries,
+           assessments   TYPE zif_ccr_assessor=>assessments,
+           details       TYPE object_details,
          END OF report.
 
   "! The report as JSON, one member per field, names in camel case: {"tool", "version", "run",

@@ -569,6 +569,15 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
   ENDMETHOD.
 
 
+  METHOD zif_ccr_atc_reader~package_tree.
+    SELECT FROM tdevc
+      FIELDS devclass AS package, parentcl AS parent
+      WHERE parentcl <> @space
+      ORDER BY devclass
+      INTO CORRESPONDING FIELDS OF TABLE @result.
+  ENDMETHOD.
+
+
   METHOD zif_ccr_atc_reader~changelogs.
     " the changelog is uploaded into the ATC system after note 3758771 (probes 1.5, 1.6)
     SELECT FROM sycm_chlg_header

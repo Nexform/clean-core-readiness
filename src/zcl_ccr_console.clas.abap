@@ -27,6 +27,7 @@ CLASS zcl_ccr_console DEFINITION
                  weight_b     TYPE rsparams-selname VALUE 'P_WB',
                  weight_c     TYPE rsparams-selname VALUE 'P_WC',
                  weight_d     TYPE rsparams-selname VALUE 'P_WD',
+                 depth        TYPE rsparams-selname VALUE 'P_DEPTH',
                END OF selection_field.
 
     "! The values of the variant; empty when it does not exist.
@@ -37,6 +38,13 @@ CLASS zcl_ccr_console DEFINITION
     METHODS scope_of
       IMPORTING selection     TYPE variant_values
       RETURNING VALUE(result) TYPE zif_ccr_assessment=>scope.
+
+    "! The number in a field of the variant; 0 when the field is empty or missing, as in a
+    "! variant saved before the field existed.
+    METHODS number_of
+      IMPORTING selection     TYPE variant_values
+                field         TYPE rsparams-selname
+      RETURNING VALUE(result) TYPE i.
 
     "! The run of the scope with its title and checked system, from the runs of the check
     "! variant of the selection; only the ID when it is not among them.
@@ -114,14 +122,27 @@ CLASS zcl_ccr_console IMPLEMENTATION.
           " the ID is 32 characters on the screen and 16 bytes in the usage data
           usage_id = entry->low.
           INSERT usage_id INTO TABLE result-usage_ids.
-        WHEN selection_field-weight_b.
-          result-debt_weights-b = entry->low.
-        WHEN selection_field-weight_c.
-          result-debt_weights-c = entry->low.
-        WHEN selection_field-weight_d.
-          result-debt_weights-d = entry->low.
       ENDCASE.
     ENDLOOP.
+    result-debt_weights = VALUE #( b = number_of( selection = selection
+                                                  field     = selection_field-weight_b )
+                                   c = number_of( selection = selection
+                                                  field     = selection_field-weight_c )
+                                   d = number_of( selection = selection
+                                                  field     = selection_field-weight_d ) ).
+    result-package_depth = number_of( selection = selection
+                                      field     = selection_field-depth ).
+  ENDMETHOD.
+
+
+  METHOD number_of.
+    DATA(text) = VALUE rsparams-low( selection[ selname = field ]-low OPTIONAL ).
+    TRY.
+        result = text.
+      CATCH cx_sy_conversion_no_number.
+        " a value that is no number counts as not entered
+        CLEAR result.
+    ENDTRY.
   ENDMETHOD.
 
 

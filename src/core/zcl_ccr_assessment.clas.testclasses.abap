@@ -21,6 +21,7 @@ CLASS ltd_atc_reader DEFINITION FINAL FOR TESTING.
     DATA given_details TYPE STANDARD TABLE OF object_detail WITH EMPTY KEY.
     DATA given_sources TYPE STANDARD TABLE OF include_source WITH EMPTY KEY.
     DATA given_ddl_sources TYPE zif_ccr_atc_reader=>ddl_source_list.
+    DATA given_package_tree TYPE zif_ccr_atc_reader=>superpackage_list.
 
     DATA asked_packages TYPE zif_ccr_atc_reader=>package_range.
     DATA asked_result_id TYPE zif_ccr_atc_reader=>run-result_id.
@@ -28,6 +29,7 @@ CLASS ltd_atc_reader DEFINITION FINAL FOR TESTING.
     DATA referrer_candidates TYPE zif_ccr_classifier=>object_keys.
     DATA detail_requests TYPE string_table.
     DATA source_reads TYPE i.
+    DATA tree_reads TYPE i.
 
 ENDCLASS.
 
@@ -37,6 +39,12 @@ CLASS ltd_atc_reader IMPLEMENTATION.
   METHOD zif_ccr_atc_reader~objects.
     asked_packages = packages.
     result = given_objects.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_atc_reader~package_tree.
+    tree_reads += 1.
+    result = given_package_tree.
   ENDMETHOD.
 
 
@@ -173,6 +181,12 @@ CLASS ltc_assessment DEFINITION FINAL FOR TESTING
     DATA usage_ids TYPE zif_ccr_assessment=>usage_ids.
     "! The weights of the assessment: none, unless a test sets them
     DATA debt_weights TYPE zif_ccr_level_rules=>debt_weights.
+    "! The package depth of the assessment: none, unless a test sets it
+    DATA package_depth TYPE i.
+
+    "! ZCL_TOP in ZSALES, ZCL_MID in ZSALES_ORDERS below it, ZCL_LOW in ZSALES_ORDERS_API below
+    "! that, each with one level C finding; the tree as the reader gives it
+    METHODS given_three_package_levels.
 
     METHODS setup.
 
@@ -229,6 +243,11 @@ CLASS ltc_assessment DEFINITION FINAL FOR TESTING
     METHODS when_procedure_ran_elsewhere FOR TESTING.
     METHODS when_two_sets_then_both_named FOR TESTING.
     METHODS when_packages_then_in_export FOR TESTING.
+    METHODS when_depth_two_then_rolled_up FOR TESTING.
+    METHODS when_depth_one_then_one_row FOR TESTING.
+    METHODS when_no_depth_then_no_tree FOR TESTING.
+    METHODS when_deep_depth_then_unchanged FOR TESTING.
+    METHODS when_tree_loops_then_ends FOR TESTING.
     METHODS when_export_then_details FOR TESTING.
     METHODS when_series_then_run_before FOR TESTING.
     METHODS when_no_series_then_no_run FOR TESTING.
@@ -263,6 +282,20 @@ CLASS ltc_assessment IMPLEMENTATION.
       ( object_type = 'CLAS' object_name = 'ZCL_IDLE' check_name = api_usage code = 'NOAPI' kind = 'E' ) ).
     usage_reader->given_usages = VALUE #(
       ( object_type = 'CLAS' object_name = 'ZCL_RAN' executions = 401 last_used = '20261021' ) ).
+  ENDMETHOD.
+
+
+  METHOD given_three_package_levels.
+    atc_reader->given_objects = VALUE #(
+      ( object_type = 'CLAS' object_name = 'ZCL_LOW' package = 'ZSALES_ORDERS_API' )
+      ( object_type = 'CLAS' object_name = 'ZCL_MID' package = 'ZSALES_ORDERS' )
+      ( object_type = 'CLAS' object_name = 'ZCL_TOP' package = 'ZSALES' ) ).
+    atc_reader->given_findings = VALUE #(
+      ( object_type = 'CLAS' object_name = 'ZCL_LOW' check_name = api_usage code = 'INTRNL' kind = 'W' )
+      ( object_type = 'CLAS' object_name = 'ZCL_MID' check_name = api_usage code = 'INTRNL' kind = 'W' )
+      ( object_type = 'CLAS' object_name = 'ZCL_TOP' check_name = api_usage code = 'INTRNL' kind = 'W' ) ).
+    atc_reader->given_package_tree = VALUE #( ( package = 'ZSALES_ORDERS' parent = 'ZSALES' )
+                                              ( package = 'ZSALES_ORDERS_API' parent = 'ZSALES_ORDERS' ) ).
   ENDMETHOD.
 
 
@@ -311,10 +344,11 @@ CLASS ltc_assessment IMPLEMENTATION.
 
 
   METHOD assess.
-    result = cut->assess( VALUE #( result_id    = '0000000000000000000000000000A001'
-                                   packages     = VALUE #( ( sign = 'I' option = 'CP' low = 'ZSALES*' ) )
-                                   usage_ids    = usage_ids
-                                   debt_weights = debt_weights ) ).
+    result = cut->assess( VALUE #( result_id     = '0000000000000000000000000000A001'
+                                   packages      = VALUE #( ( sign = 'I' option = 'CP' low = 'ZSALES*' ) )
+                                   usage_ids     = usage_ids
+                                   debt_weights  = debt_weights
+                                   package_depth = package_depth ) ).
   ENDMETHOD.
 
 
@@ -1197,6 +1231,108 @@ CLASS ltc_assessment IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( act = report-packages
                                         exp = packages
                                         msg = `The export carries the packages` ).
+  ENDMETHOD.
+
+
+  METHOD when_depth_two_then_rolled_up.
+    " ARRANGE
+    given_three_package_levels( ).
+    package_depth = 2.
+    assess( ).
+
+    " ACT
+    DATA(packages) = cut->packages_summary( ).
+    DATA(report) = cut->export_data( run        = VALUE #( )
+                                     data_sets  = VALUE #( )
+                                     created_on = '20261206' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals(
+      act = packages
+      exp = VALUE zif_ccr_assessor=>package_summaries(
+              ( package = 'ZSALES' objects = 1 debt_score = 3 not_used = 1 )
+              ( package = 'ZSALES_ORDERS' objects = 2 debt_score = 6 not_used = 2 ) )
+      msg = `The package at depth 3 counts in the package above it at depth 2` ).
+    cl_abap_unit_assert=>assert_equals( act = report-package_depth
+                                        exp = 2
+                                        msg = `The export names the depth of its packages` ).
+    cl_abap_unit_assert=>assert_equals( act = report-packages
+                                        exp = packages
+                                        msg = `and carries the packages rolled up` ).
+    DATA(objects) = cut->assessed_objects( ).
+    cl_abap_unit_assert=>assert_equals( act = objects[ object_name = 'ZCL_LOW' ]-package
+                                        exp = 'ZSALES_ORDERS_API'
+                                        msg = `An object keeps its own package` ).
+  ENDMETHOD.
+
+
+  METHOD when_depth_one_then_one_row.
+    " ARRANGE
+    given_three_package_levels( ).
+    package_depth = 1.
+    assess( ).
+
+    " ACT
+    DATA(packages) = cut->packages_summary( ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals(
+      act = packages
+      exp = VALUE zif_ccr_assessor=>package_summaries(
+              ( package = 'ZSALES' objects = 3 debt_score = 9 not_used = 3 ) )
+      msg = `Everything counts in the package that lies in no other` ).
+  ENDMETHOD.
+
+
+  METHOD when_no_depth_then_no_tree.
+    " ARRANGE
+    given_three_package_levels( ).
+    assess( ).
+
+    " ACT
+    DATA(packages) = cut->packages_summary( ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = lines( packages )
+                                        exp = 3
+                                        msg = `Without a depth every package stands for itself` ).
+    cl_abap_unit_assert=>assert_initial( act = atc_reader->tree_reads
+                                         msg = `and the package tree is not read` ).
+  ENDMETHOD.
+
+
+  METHOD when_deep_depth_then_unchanged.
+    " ARRANGE a depth below the deepest package
+    given_three_package_levels( ).
+    package_depth = 5.
+    assess( ).
+
+    " ACT
+    DATA(packages) = cut->packages_summary( ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = lines( packages )
+                                        exp = 3
+                                        msg = `No package lies deeper than the depth: nothing is rolled up` ).
+  ENDMETHOD.
+
+
+  METHOD when_tree_loops_then_ends.
+    " ARRANGE the top package is entered as lying in the lowest one
+    given_three_package_levels( ).
+    INSERT VALUE #( package = 'ZSALES' parent = 'ZSALES_ORDERS_API' ) INTO TABLE atc_reader->given_package_tree.
+    package_depth = 1.
+    assess( ).
+
+    " ACT
+    DATA(packages) = cut->packages_summary( ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = REDUCE i( INIT sum = 0
+                                                        FOR listed IN packages
+                                                        NEXT sum = sum + listed-objects )
+                                        exp = 3
+                                        msg = `A loop in the package tree ends the walk; every object is counted` ).
   ENDMETHOD.
 
 

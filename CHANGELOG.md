@@ -26,6 +26,9 @@ All notable changes to this project are listed here. The format follows
   the highest debt (when there is more than one). The worklist has the column *Author*.
 - Sample output without a system: `docs/sample` holds the JSON and the HTML summary for a
   made-up package, built in CI from the real assessment and export classes.
+- Package depth. *By package*, the packages of the JSON file (`packageDepth`) and of the HTML
+  page can be rolled up: a package deeper in the package tree counts in the package above it at
+  the depth entered on the selection screen.
 - Debt weights and unused share. The weight of a finding per level is a field of the selection
   screen (default B 1, C 3, D 10); header, JSON (`summary.debtWeights`), HTML and console text
   name the weights. New KPI *unused share*: the objects that did not run in percent of all

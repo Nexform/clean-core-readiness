@@ -103,6 +103,7 @@ No ATC run yet? The two buttons at the top of the selection screen help: **How t
 | Usage data set | F4 lists the usage data sets of `SUSG` with system and period |
 | More usage data | Further data sets as single values, e.g. of other production systems or older snapshots; F4 as above. An object ran when it ran in one of the data sets |
 | Weight of a B, C, D finding | The weight of one finding per level in the debt score; default 1, 3, 10 |
+| Package depth | For *By package*, JSON and HTML: packages below this depth of the package tree count in the package above them; 0 for every package by itself |
 
 ATC run, packages and usage data set are required; the report says so when one is missing.
 
@@ -116,7 +117,7 @@ To see progress, enter a *Compare with run* (F4, an earlier complete run of the 
 
 With *Output: Impact by SAP object* the report shows the findings the other way round: one row per SAP object that custom code uses (type, name, successor), with the worst level of its findings, their debt, and how many custom objects use it and how many of those are in use. The SAP objects that code in use depends on most come first. A double click lists the custom objects with their level, usage and next step. One decision per SAP object (switch to the successor, wrap it in a released API of your own) settles the findings of all its users.
 
-With *Output: By package* the report shows one row per package: objects, objects at level A or B and their share, debt and potential score, and how many objects are used, usage unknown and not used. The package with the highest debt comes first. Use it for a scope of thousands of objects, where the worklist is too long to read. The worklist itself has the columns *Package* and *Author* (the user who created the object, `TADIR-AUTHOR`).
+With *Output: By package* the report shows one row per package: objects, objects at level A or B and their share, debt and potential score, and how many objects are used, usage unknown and not used. The package with the highest debt comes first. Use it for a scope of thousands of objects, where the worklist is too long to read. With many small packages, enter a *Package depth*: a package deeper in the package tree then counts in the package above it at that depth. Depth 1 is a package that lies in no other; 0 keeps every package apart. The depth also applies to the packages of the JSON file and the HTML page. The worklist itself has the columns *Package* and *Author* (the user who created the object, `TADIR-AUTHOR`).
 
 Without SAP GUI, or for an AI agent that can run a class: save a variant `CONSOLE` of the report in SE38 once, then run the class `ZCL_CCR_CONSOLE` in ABAP development tools (F9). It prints the summary and the ten objects in use with the highest debt, each with its findings and next step ([sample](docs/sample/clean-core-sample.txt)). The JSON file (schema version 2) carries the same per object: package, author, the findings with the SAP object each one uses and its successor, and the procedures that never ran; [`skills/clean-core-readiness`](skills/clean-core-readiness/SKILL.md) tells an agent how to plan from it and how to work through it object by object.
 

@@ -57,6 +57,13 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
          END OF ddl_source.
   TYPES ddl_source_list TYPE STANDARD TABLE OF ddl_source WITH EMPTY KEY.
 
+  "! A package with the package it lies in
+  TYPES: BEGIN OF superpackage,
+           package TYPE zif_ccr_classifier=>package_name,
+           parent  TYPE zif_ccr_classifier=>package_name,
+         END OF superpackage.
+  TYPES superpackage_list TYPE SORTED TABLE OF superpackage WITH UNIQUE KEY package.
+
   "! The complete runs of a check variant, to choose the run to assess. A run without a system
   "! context has an empty CHECKED_SYSTEM.
   "!
@@ -157,5 +164,11 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
   METHODS ddl_sources
     IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
     RETURNING VALUE(result) TYPE ddl_source_list.
+
+  "! The package tree, to count the objects of a package with those of the packages below it.
+  "!
+  "! @parameter result | One row per package that lies in another package
+  METHODS package_tree
+    RETURNING VALUE(result) TYPE superpackage_list.
 
 ENDINTERFACE.
