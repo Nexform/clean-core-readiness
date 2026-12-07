@@ -17,6 +17,12 @@
   },
   "summary": {
     "cleanCoreShare": 50,
+    "unusedShare": 22.2,
+    "debtWeights": {
+      "b": 1,
+      "c": 3,
+      "d": 10
+    },
     "levels": [
       {
         "level": "A",

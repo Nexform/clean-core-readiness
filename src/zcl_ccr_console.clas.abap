@@ -24,6 +24,9 @@ CLASS zcl_ccr_console DEFINITION
                  object_types TYPE rsparams-selname VALUE 'S_TYPE',
                  usage        TYPE rsparams-selname VALUE 'P_USAGE',
                  more_usage   TYPE rsparams-selname VALUE 'S_MORE',
+                 weight_b     TYPE rsparams-selname VALUE 'P_WB',
+                 weight_c     TYPE rsparams-selname VALUE 'P_WC',
+                 weight_d     TYPE rsparams-selname VALUE 'P_WD',
                END OF selection_field.
 
     "! The values of the variant; empty when it does not exist.
@@ -111,6 +114,12 @@ CLASS zcl_ccr_console IMPLEMENTATION.
           " the ID is 32 characters on the screen and 16 bytes in the usage data
           usage_id = entry->low.
           INSERT usage_id INTO TABLE result-usage_ids.
+        WHEN selection_field-weight_b.
+          result-debt_weights-b = entry->low.
+        WHEN selection_field-weight_c.
+          result-debt_weights-c = entry->low.
+        WHEN selection_field-weight_d.
+          result-debt_weights-d = entry->low.
       ENDCASE.
     ENDLOOP.
   ENDMETHOD.

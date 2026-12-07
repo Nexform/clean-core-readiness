@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.25 ()               \   #*
+*#      |       __)    /        Version: 1.26 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -173,6 +173,12 @@
 *& Date           : 07/12/2026                                         *
 *& Change Request :                                                    *
 *&--------------------------------------------------------------------&*
+*& Description    : Debt weights per level on the selection screen;    *
+*&                  unused share in the header                         *
+*& Author         : George Drakos                                      *
+*& Date           : 07/12/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
 REPORT z_ccr_readiness.
 *&---------------------------------------------------------------------*
 *& GLOBAL DATA DECLARATION
@@ -314,6 +320,7 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
                 flow        TYPE REF TO zif_ccr_assessment
                 objects     TYPE zif_ccr_classifier=>object_keys
                 changelogs  TYPE zif_ccr_atc_reader=>changelog_list
+                weights     TYPE zif_ccr_level_rules=>debt_weights
                 comparison  TYPE comparison OPTIONAL.
 
   PRIVATE SECTION.
@@ -471,6 +478,7 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
                 data_sets     TYPE zif_ccr_usage_reader=>data_set_list
                 summary       TYPE zif_ccr_assessor=>summary
                 changelogs    TYPE zif_ccr_atc_reader=>changelog_list
+                weights       TYPE zif_ccr_level_rules=>debt_weights
                 comparison    TYPE string
       RETURNING VALUE(result) TYPE REF TO cl_salv_form_layout_grid.
 
@@ -494,10 +502,12 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
       IMPORTING changelogs    TYPE zif_ccr_atc_reader=>changelog_list
       RETURNING VALUE(result) TYPE string.
 
-    "! Writes the summary below the other lines of the header: one line per level and a total
-    "! line. A grid nested in the header shows only one cell per row, so each line is one text.
+    "! Writes the summary below the other lines of the header: one line per level, a total
+    "! line with the two shares, and the weights behind the debt score. A grid nested in the
+    "! header shows only one cell per row, so each line is one text.
     METHODS summary_lines
       IMPORTING summary   TYPE zif_ccr_assessor=>summary
+                weights   TYPE zif_ccr_level_rules=>debt_weights
                 grid      TYPE REF TO cl_salv_form_layout_grid
                 first_row TYPE i.
 
@@ -615,6 +625,7 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
              usage_id      TYPE sysuuid_c32,
              "! Further usage data sets as single values; optional
              further_usage TYPE usage_range,
+             debt_weights  TYPE zif_ccr_level_rules=>debt_weights,
              output        TYPE c LENGTH 1,
            END OF screen_selection.
 
@@ -638,6 +649,11 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
     DATA usage_reader TYPE REF TO zif_ccr_usage_reader.
     "! The assessment of the chosen run
     DATA flow TYPE REF TO zif_ccr_assessment.
+
+    "! Run, packages and usage data set are entered and the debt weights make a score: none
+    "! below zero, one above. Gives a message otherwise.
+    METHODS selection_is_complete
+      RETURNING VALUE(result) TYPE abap_bool.
 
     "! The chosen run, if it is a complete run of the check variant; initial otherwise.
     METHODS chosen_run
@@ -710,6 +726,13 @@ PARAMETERS p_usage TYPE sysuuid_c32.
 SELECT-OPTIONS s_more FOR usage_key NO INTERVALS.
 SELECTION-SCREEN END OF BLOCK b02.
 
+" the weight of one finding per level in the debt score; the defaults are this tool's weights
+SELECTION-SCREEN BEGIN OF BLOCK b05 WITH FRAME TITLE TEXT-b05.
+PARAMETERS p_wb TYPE i DEFAULT 1.
+PARAMETERS p_wc TYPE i DEFAULT 3.
+PARAMETERS p_wd TYPE i DEFAULT 10.
+SELECTION-SCREEN END OF BLOCK b05.
+
 SELECTION-SCREEN BEGIN OF BLOCK b04 WITH FRAME TITLE TEXT-b04.
 PARAMETERS p_list RADIOBUTTON GROUP out DEFAULT 'X' ##NEEDED.
 PARAMETERS p_impact RADIOBUTTON GROUP out.
@@ -767,6 +790,9 @@ START-OF-SELECTION.
                                 object_types  = s_type[]
                                 usage_id      = p_usage
                                 further_usage = s_more[]
+                                debt_weights  = VALUE #( b = p_wb
+                                                         c = p_wc
+                                                         d = p_wd )
                                 output        = COND #( WHEN p_impact = abap_true
                                                         THEN lcl_application=>output-impact
                                                         WHEN p_pkg = abap_true
@@ -968,6 +994,7 @@ CLASS lcl_alv IMPLEMENTATION.
                                            data_sets  = data_sets
                                            summary    = summary
                                            changelogs = changelogs
+                                           weights    = weights
                                            comparison = comparison_text( comparison ) ) ).
         alv->display( ).
       CATCH cx_salv_msg INTO DATA(failure).
@@ -1296,6 +1323,7 @@ CLASS lcl_alv IMPLEMENTATION.
                             grid      = result
                             after_row = last_row ).
     summary_lines( summary   = summary
+                   weights   = weights
                    grid      = result
                    first_row = last_row + 1 ).
   ENDMETHOD.
@@ -1423,10 +1451,17 @@ CLASS lcl_alv IMPLEMENTATION.
     grid->create_label( row    = total_row
                         column = 1
                         text   = TEXT-h12 ).
-    DATA(share) = NEW zcl_ccr_assessor( )->zif_ccr_assessor~clean_core_share( summary ).
+    DATA(assessor) = CAST zif_ccr_assessor( NEW zcl_ccr_assessor( ) ).
     grid->create_text( row    = total_row
                        column = 2
-                       text   = |{ summary_text( total ) }; { TEXT-h17 } { share } %| ).
+                       text   = |{ summary_text( total ) }; { TEXT-h17 } { assessor->clean_core_share( summary ) } %, |
+                             && |{ TEXT-h27 } { assessor->unused_share( summary ) } %| ).
+    grid->create_label( row    = total_row + 1
+                        column = 1
+                        text   = TEXT-h28 ).
+    grid->create_text( row    = total_row + 1
+                       column = 2
+                       text   = |B { weights-b }, C { weights-c }, D { weights-d }| ).
   ENDMETHOD.
 
 
@@ -1628,8 +1663,7 @@ CLASS lcl_application IMPLEMENTATION.
 
 
   METHOD run.
-    IF selection-run_id IS INITIAL OR selection-packages IS INITIAL OR selection-usage_id IS INITIAL.
-      MESSAGE TEXT-e06 TYPE 'S' DISPLAY LIKE 'E'.
+    IF selection_is_complete( ) = abap_false.
       RETURN.
     ENDIF.
 
@@ -1648,7 +1682,8 @@ CLASS lcl_application IMPLEMENTATION.
                                                packages     = selection-packages
                                                object_types = selection-object_types
                                                usage_ids    = VALUE #( FOR chosen_set IN data_sets
-                                                                       ( chosen_set-usage_id ) ) ) ).
+                                                                       ( chosen_set-usage_id ) )
+                                               debt_weights = selection-debt_weights ) ).
     IF assessments IS INITIAL.
       MESSAGE TEXT-e03 TYPE 'S' DISPLAY LIKE 'E'.
       RETURN.
@@ -1657,6 +1692,21 @@ CLASS lcl_application IMPLEMENTATION.
     show( assessments = assessments
           atc_run     = atc_run
           data_sets   = data_sets ).
+  ENDMETHOD.
+
+
+  METHOD selection_is_complete.
+    IF selection-run_id IS INITIAL OR selection-packages IS INITIAL OR selection-usage_id IS INITIAL.
+      MESSAGE TEXT-e06 TYPE 'S' DISPLAY LIKE 'E'.
+      RETURN.
+    ENDIF.
+    " all three zero would stand for the default weights: refused, so the screen shows what counts
+    DATA(weights) = selection-debt_weights.
+    IF weights-b < 0 OR weights-c < 0 OR weights-d < 0 OR weights IS INITIAL.
+      MESSAGE TEXT-e14 TYPE 'S' DISPLAY LIKE 'E'.
+      RETURN.
+    ENDIF.
+    result = abap_true.
   ENDMETHOD.
 
 
@@ -1690,6 +1740,7 @@ CLASS lcl_application IMPLEMENTATION.
                                  flow        = flow
                                  objects     = flow->assessed_objects( )
                                  changelogs  = atc_reader->changelogs( )
+                                 weights     = selection-debt_weights
                                  comparison  = comparison_of( atc_run ) ).
     ENDCASE.
   ENDMETHOD.
@@ -1786,7 +1837,8 @@ CLASS lcl_application IMPLEMENTATION.
 
   METHOD show_impact.
     DATA(uses) = flow->sap_object_uses( ).
-    NEW lcl_impact_alv( )->display( impacts     = NEW zcl_ccr_impact( )->zif_ccr_impact~impacts_of(
+    DATA(impact) = CAST zif_ccr_impact( NEW zcl_ccr_impact( selection-debt_weights ) ).
+    NEW lcl_impact_alv( )->display( impacts     = impact->impacts_of(
                                                     uses        = uses
                                                     assessments = assessments )
                                     uses        = uses

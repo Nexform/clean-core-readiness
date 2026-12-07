@@ -52,6 +52,11 @@ CLASS zcl_ccr_assessment DEFINITION
     "! Sources read so far, one per include
     DATA sources TYPE HASHED TABLE OF include_source WITH UNIQUE KEY include.
 
+    "! Forgets the last assessment and takes the usage data sets and the debt weights of the
+    "! scope.
+    METHODS start_over
+      IMPORTING scope TYPE zif_ccr_assessment=>scope.
+
     "! The relations of the objects from the reader, with those between the CDS objects.
     METHODS scope_relations
       RETURNING VALUE(result) TYPE zif_ccr_assessor=>object_relations.
@@ -178,8 +183,7 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
 
 
   METHOD zif_ccr_assessment~assess.
-    CLEAR assessments.
-    usage_ids = scope-usage_ids.
+    start_over( scope ).
     " the packages and object types are the scope; the classifier leaves out findings of
     " objects outside it, and without objects there is nothing to assess
     scope_objects = atc_reader->objects( packages     = scope-packages
@@ -188,7 +192,8 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
       RETURN.
     ENDIF.
     run_findings = atc_reader->findings( scope-result_id ).
-    DATA(classifier) = CAST zif_ccr_classifier( NEW zcl_ccr_classifier( level_rules ) ).
+    DATA(classifier) = CAST zif_ccr_classifier( NEW zcl_ccr_classifier( rules   = level_rules
+                                                                        weights = scope-debt_weights ) ).
     DATA(object_levels) = classifier->classify( findings = run_findings
                                                 objects  = scope_objects ).
 
@@ -217,6 +222,13 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
                                     relations     = relations
                                     never_ran     = never_ran_counts( ) ).
     result = assessments.
+  ENDMETHOD.
+
+
+  METHOD start_over.
+    CLEAR assessments.
+    usage_ids = scope-usage_ids.
+    assessor = NEW zcl_ccr_assessor( scope-debt_weights ).
   ENDMETHOD.
 
 
@@ -316,12 +328,14 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
 
   METHOD zif_ccr_assessment~export_data.
     DATA(summary) = assessor->summarize( assessments ).
-    result = VALUE #( context     = usage_context_of( data_sets )
-                      summary     = summary
-                      share       = assessor->clean_core_share( summary )
-                      packages    = zif_ccr_assessment~packages_summary( )
-                      assessments = assessments
-                      details     = details_of( with_findings ) ).
+    result = VALUE #( context      = usage_context_of( data_sets )
+                      summary      = summary
+                      share        = assessor->clean_core_share( summary )
+                      unused_share = assessor->unused_share( summary )
+                      debt_weights = assessor->applied_weights( )
+                      packages     = zif_ccr_assessment~packages_summary( )
+                      assessments  = assessments
+                      details      = details_of( with_findings ) ).
     result-context-tool_version   = zif_ccr_assessment=>tool_version.
     result-context-run_title      = run-title.
     result-context-run_id         = |{ run-result_id }|.

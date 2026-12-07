@@ -45,23 +45,25 @@ CLASS ltc_export IMPLEMENTATION.
 
   METHOD sample_report.
     result = VALUE #(
-      context     = VALUE #( tool_version = `0.7.0` run_title = `Clean core` run_id = `ABC`
-                             checked_system = `DEV` usage_from = '20251129' usage_to = '20261128'
-                             usage_days = 365 created_on = '20261129' )
-      summary     = VALUE #( ( level = 'A' total = 8 used = 8 )
-                             ( level = 'B' )
-                             ( level = 'C' total = 1 used = 1 debt_score = 6 potential = 3 )
-                             ( level = 'D' total = 1 not_used = 1 debt_score = 10 ) )
-      share       = 80
-      assessments = VALUE #( ( object_type = 'CLAS' object_name = 'ZCL_IDLE' level = 'D' findings_d = 1
-                               debt_score = 10 usage_state = zif_ccr_assessor=>usage_state-not_used
-                               proposal = zif_ccr_assessor=>proposal-retire
-                               next_step = zif_ccr_assessor=>next_step-retire )
-                             ( object_type = 'CLAS' object_name = 'ZCL_USED' level = 'C' findings_c = 2
-                               debt_score = 6 potential_score = 3 findings_successor = 1
-                               usage_state = zif_ccr_assessor=>usage_state-used executions = 4581
-                               last_used = '20261126' proposal = zif_ccr_assessor=>proposal-remediate
-                               next_step = zif_ccr_assessor=>next_step-use_successor ) ) ).
+      context      = VALUE #( tool_version = `0.7.0` run_title = `Clean core` run_id = `ABC`
+                              checked_system = `DEV` usage_from = '20251129' usage_to = '20261128'
+                              usage_days = 365 created_on = '20261129' )
+      summary      = VALUE #( ( level = 'A' total = 8 used = 8 )
+                              ( level = 'B' )
+                              ( level = 'C' total = 1 used = 1 debt_score = 6 potential = 3 )
+                              ( level = 'D' total = 1 not_used = 1 debt_score = 10 ) )
+      share        = 80
+      unused_share = 10
+      debt_weights = VALUE #( b = 1 c = 3 d = 10 )
+      assessments  = VALUE #( ( object_type = 'CLAS' object_name = 'ZCL_IDLE' level = 'D' findings_d = 1
+                                debt_score = 10 usage_state = zif_ccr_assessor=>usage_state-not_used
+                                proposal = zif_ccr_assessor=>proposal-retire
+                                next_step = zif_ccr_assessor=>next_step-retire )
+                              ( object_type = 'CLAS' object_name = 'ZCL_USED' level = 'C' findings_c = 2
+                                debt_score = 6 potential_score = 3 findings_successor = 1
+                                usage_state = zif_ccr_assessor=>usage_state-used executions = 4581
+                                last_used = '20261126' proposal = zif_ccr_assessor=>proposal-remediate
+                                next_step = zif_ccr_assessor=>next_step-use_successor ) ) ).
   ENDMETHOD.
 
 
@@ -205,7 +207,8 @@ CLASS ltc_export IMPLEMENTATION.
     cl_abap_unit_assert=>assert_char_cp(
       act = text
       exp = `Clean core readiness: ATC run Clean core, checked system DEV*` &&
-            `2 objects, clean core share 80.0 %*Objects in use with the highest debt (top 1):*` &&
+            `2 objects, clean core share 80.0 %, unused share 10.0 %*Debt weights: B 1, C 3, D 10*` &&
+            `Objects in use with the highest debt (top 1):*` &&
             `CLAS ZCL_USED (package ZSALES, author DEV_ANNA)*Next step: USE SUCCESSOR*`
       msg = `The summary, then the brief of each object in use with debt` ).
     cl_abap_unit_assert=>assert_char_np( act = text
@@ -302,8 +305,10 @@ CLASS ltc_export IMPLEMENTATION.
 
     " ASSERT
     cl_abap_unit_assert=>assert_char_cp( act = json
-                                         exp = `*"summary":{"cleanCoreShare":80.0,"levels":[{"level":"A","objects":8,*`
-                                         msg = `Share with one decimal, then the levels` ).
+                                         exp = `*"summary":{"cleanCoreShare":80.0,"unusedShare":10.0,` &&
+                                               `"debtWeights":{"b":1,"c":3,"d":10},` &&
+                                               `"levels":[{"level":"A","objects":8,*`
+                                         msg = `Shares with one decimal, the weights behind the debt, the levels` ).
   ENDMETHOD.
 
 
@@ -337,7 +342,8 @@ CLASS ltc_export IMPLEMENTATION.
                                          exp = `*<td>ZCL_IDLE</td>*`
                                          msg = `An object to retire is not` ).
     cl_abap_unit_assert=>assert_char_cp( act = html
-                                         exp = `*<b>80.0 %</b>*<b>16</b>debt score*<b>1</b>to retire*`
+                                         exp = `*<b>80.0 %</b>*<b>16</b>debt score (B 1, C 3, D 10)*` &&
+                                               `<b>10.0 %</b>unused share*<b>1</b>to retire*`
                                          msg = `The key figures` ).
   ENDMETHOD.
 

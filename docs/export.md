@@ -20,6 +20,8 @@ Both files are UTF-8. The name proposed is `clean-core-<ATC run ID>.json` or `.h
   "usage": { "description": "…", "system": "DEV", "from": "2025-11-29", "to": "2026-11-28", "days": 365 },
   "summary": {
     "cleanCoreShare": 91.6,
+    "unusedShare": 2.0,
+    "debtWeights": { "b": 1, "c": 3, "d": 10 },
     "levels": [
       { "level": "A", "objects": 482, "used": 100, "derived": 40, "unknown": 330, "notUsed": 12,
         "debtScore": 0, "potentialScore": 0 }
@@ -39,9 +41,11 @@ Both files are UTF-8. The name proposed is `clean-core-<ATC run ID>.json` or `.h
 | Member | Meaning |
 |---|---|
 | `summary.cleanCoreShare` | Objects at level A or B, in percent of all objects in scope |
+| `summary.unusedShare` | Objects that did not run (`NOT USED`), in percent of all objects in scope; unknown usage does not count |
+| `summary.debtWeights` | The weight of one finding per level behind every `debtScore` and `potentialScore` of the file |
 | `summary.levels[]` | One entry per level A–D. `used` counts measured and derived usage; `derived` is the part of it that is derived |
 | `objects[].level` | Clean core level: the worst level among the clean core findings, A without findings |
-| `objects[].debtScore` | Findings weighted B 1, C 3, D 10 (the weights of this tool, not SAP's) |
+| `objects[].debtScore` | Findings weighted by level with `summary.debtWeights`; by default B 1, C 3, D 10 (the weights of this tool, not SAP's) |
 | `objects[].potentialScore` | The debt of the findings whose SAP object has a successor (codes `*_SUC`) |
 | `objects[].findingsNeverRan` | For an object that ran: findings in procedures that never ran |
 | `objects[].usage` | `USED`, `DERIVED` (used, derived from a related object), `UNKNOWN`, `NOT USED` |
@@ -65,7 +69,7 @@ The JSON holds no source code: object names, figures and, per finding, the messa
 The page shows:
 
 - the ATC run and the usage data it rests on;
-- tiles with the clean core share, the debt score, the potential score, the objects in use and the objects to retire;
+- tiles with the clean core share, the debt score with its weights, the potential score, the objects in use, the unused share and the objects to retire;
 - a table of the objects per level and usage;
 - the number of objects per next step;
 - the worklist: the 20 objects in use with the highest debt score.

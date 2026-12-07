@@ -26,6 +26,10 @@ All notable changes to this project are listed here. The format follows
   the highest debt (when there is more than one). The worklist has the column *Author*.
 - Sample output without a system: `docs/sample` holds the JSON and the HTML summary for a
   made-up package, built in CI from the real assessment and export classes.
+- Debt weights and unused share. The weight of a finding per level is a field of the selection
+  screen (default B 1, C 3, D 10); header, JSON (`summary.debtWeights`), HTML and console text
+  name the weights. New KPI *unused share*: the objects that did not run in percent of all
+  objects, in the total line, the JSON (`summary.unusedShare`), the HTML and the console text.
 - Several usage data sets. The new field *More usage data* takes further data sets, e.g. of
   other production systems. An object ran when it ran in one of them; executions are added
   up, the last use is the newest. The header lists every data set, the export names them all.

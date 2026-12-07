@@ -36,6 +36,12 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>B05</KEY>
+     <ENTRY>Debt score: weight of one finding per level</ENTRY>
+     <LENGTH>43</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>C01</KEY>
      <ENTRY>Type</ENTRY>
      <LENGTH>4</LENGTH>
@@ -510,6 +516,12 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>E14</KEY>
+     <ENTRY>Debt weights: no value below zero, and at least one above zero</ENTRY>
+     <LENGTH>62</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>H01</KEY>
      <ENTRY>ATC run</ENTRY>
      <LENGTH>7</LENGTH>
@@ -657,6 +669,18 @@
      <KEY>H26</KEY>
      <ENTRY>fixed</ENTRY>
      <LENGTH>5</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>H27</KEY>
+     <ENTRY>unused share</ENTRY>
+     <LENGTH>12</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>H28</KEY>
+     <ENTRY>Debt weights</ENTRY>
+     <LENGTH>12</LENGTH>
     </item>
     <item>
      <ID>I</ID>
@@ -842,6 +866,24 @@
      <KEY>P_USAGE</KEY>
      <ENTRY>        Usage data set (F4)</ENTRY>
      <LENGTH>35</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_WB</KEY>
+     <ENTRY>        Weight of a B finding</ENTRY>
+     <LENGTH>37</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_WC</KEY>
+     <ENTRY>        Weight of a C finding</ENTRY>
+     <LENGTH>37</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_WD</KEY>
+     <ENTRY>        Weight of a D finding</ENTRY>
+     <LENGTH>37</LENGTH>
     </item>
     <item>
      <ID>S</ID>

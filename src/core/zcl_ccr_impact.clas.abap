@@ -9,7 +9,14 @@ CLASS zcl_ccr_impact DEFINITION
   PUBLIC SECTION.
     INTERFACES zif_ccr_impact.
 
+    "! @parameter weights | Weight of a finding per level in the debt score; without it, or
+    "!                     with all three zero, ZIF_CCR_ASSESSOR=>DEBT_WEIGHT
+    METHODS constructor
+      IMPORTING weights TYPE zif_ccr_level_rules=>debt_weights OPTIONAL.
+
   PRIVATE SECTION.
+    DATA weights TYPE zif_ccr_level_rules=>debt_weights.
+
     "! A custom object counted for an SAP object
     TYPES: BEGIN OF counted_user,
              ref_object_type TYPE string,
@@ -38,6 +45,11 @@ ENDCLASS.
 
 
 CLASS zcl_ccr_impact IMPLEMENTATION.
+
+  METHOD constructor.
+    me->weights = COND #( WHEN weights IS INITIAL THEN zif_ccr_assessor=>debt_weight ELSE weights ).
+  ENDMETHOD.
+
 
   METHOD zif_ccr_impact~impacts_of.
     DATA users TYPE counted_users.
@@ -83,9 +95,9 @@ CLASS zcl_ccr_impact IMPLEMENTATION.
 
   METHOD weight_of.
     result = SWITCH #( level
-                       WHEN zif_ccr_level_rules=>level-b THEN zif_ccr_assessor=>debt_weight-b
-                       WHEN zif_ccr_level_rules=>level-c THEN zif_ccr_assessor=>debt_weight-c
-                       WHEN zif_ccr_level_rules=>level-d THEN zif_ccr_assessor=>debt_weight-d ).
+                       WHEN zif_ccr_level_rules=>level-b THEN weights-b
+                       WHEN zif_ccr_level_rules=>level-c THEN weights-c
+                       WHEN zif_ccr_level_rules=>level-d THEN weights-d ).
   ENDMETHOD.
 
 

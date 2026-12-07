@@ -67,7 +67,9 @@ Each finding of "Usage of APIs" names the SAP object it uses (attributes `REF_OB
 
 Two totals describe the system: the number of objects per level, and the same count for objects in use. The second one is the number that matters for planning.
 
-SAP Cloud ALM reports the same picture as KPIs, counted over the object types that carry logic ("focus object types", no data elements or domains): the clean core share is the part of the objects at level A or B, and a technical debt score weighs the findings. The report shows both: the debt score of an object is its findings weighted B 1, C 3, D 10 (the weights of this tool, not SAP's), summed per level in the summary; the total line gives the clean core share. Numbers close to Cloud ALM need the same object types and the same scope.
+SAP Cloud ALM reports the same picture as KPIs, counted over the object types that carry logic ("focus object types", no data elements or domains): the clean core share is the part of the objects at level A or B, and a technical debt score weighs the findings. The report shows both: the debt score of an object is its findings weighted B 1, C 3, D 10 (the weights of this tool, not SAP's), summed per level in the summary; the total line gives the clean core share and the unused share, the objects that did not run in percent of all objects. An object whose usage is unknown does not count as unused. Numbers close to Cloud ALM need the same object types and the same scope.
+
+The three weights are fields of the selection screen (*Debt score*). Change them to compare with a score that weighs differently; the header, the JSON file and the HTML page name the weights they were built with. Scores built with different weights cannot be compared, so keep one set per series of runs.
 
 Read a few findings by hand before trusting the totals. A call to a BAPI that SAP lists as classic API should show as information, a `SELECT` on an SAP table as warning, an `UPDATE` on an SAP table as error.
 
