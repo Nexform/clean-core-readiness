@@ -125,6 +125,8 @@ Without SAP GUI, or for an AI agent that can run a class: save a variant `CONSOL
 
 The popup of an object (double click) lists its clean core findings with the procedure each lies in (method, form or function module, read from the source) and whether that procedure ran in the usage data. A finding of a used object in a procedure that never ran gets the hint "Never ran: delete the procedure, do not remediate": deleting it removes the finding. For objects whose usage is unknown the columns stay empty.
 
+A double click on the usage of an object (the columns *Usage*, *Executions* or *Last used*) shows its entry points instead: what started its code in the usage data (a transaction, a report, a batch job, a remote function call, an OData service, a URL), how often and when last. This tells who is affected before a Retire, and what to test again after a fix. The JSON file has the ten entry points with the most executions per object.
+
 How to run ATC with the clean core variant and how to read the result by hand: [Clean Core Readiness: a short guide](docs/guide.md).
 
 ## Limits

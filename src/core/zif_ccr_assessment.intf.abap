@@ -37,6 +37,9 @@ INTERFACE zif_ccr_assessment PUBLIC.
   "! run costs one read of all its findings
   CONSTANTS trend_runs TYPE i VALUE 12.
 
+  "! The most entry points of one object in the export: those with the most executions
+  CONSTANTS export_entry_points TYPE i VALUE 10.
+
   "! Version of the tool, written into the exports
   CONSTANTS tool_version TYPE string VALUE `0.7.0`.
 
@@ -126,14 +129,25 @@ INTERFACE zif_ccr_assessment PUBLIC.
               places        TYPE places
     RETURNING VALUE(result) TYPE places.
 
+  "! How objects of the assessment were reached in the usage data sets: their entry points,
+  "! with the kind in words. Executions of the same entry point in several data sets are added
+  "! up, the last use is the newest.
+  "!
+  "! @parameter objects | The objects to read entry points for
+  "! @parameter result  | Per object the entry point with the most executions first
+  METHODS entry_points_of
+    IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
+    RETURNING VALUE(result) TYPE zif_ccr_assessor=>entry_point_list.
+
   "! The result for the export: what it rests on, the summary and every object.
   "!
   "! @parameter run        | The assessed ATC run
   "! @parameter data_sets  | The usage data sets: the export names them all, with the period
   "!                         from the earliest to the latest day and the days of the longest
   "! @parameter created_on | Date of the export
-  "! @parameter with_findings | Whether each object comes with its clean core findings: one
-  "!                            more read per object that has findings
+  "! @parameter with_findings | Whether each object comes with its clean core findings and
+  "!                            its entry points: one more read per object that has findings,
+  "!                            and one of the usage data per data set
   "! @parameter trend      | The points of TREND, when the export is to show them
   METHODS export_data
     IMPORTING run           TYPE zif_ccr_atc_reader=>run

@@ -44,6 +44,9 @@ INTERFACE zif_ccr_export PUBLIC.
            idle_procedures TYPE string_table,
            "! The clean core findings; empty when the export was asked to leave them out
            findings        TYPE findings,
+           "! How the object was reached, the entry point with the most executions first; empty
+           "! for an object that did not run and when the export was asked to leave them out
+           entry_points    TYPE zif_ccr_assessor=>entry_point_list,
          END OF object_detail.
   TYPES object_details TYPE SORTED TABLE OF object_detail WITH UNIQUE KEY object_type object_name.
 

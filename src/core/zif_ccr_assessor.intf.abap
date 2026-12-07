@@ -111,6 +111,21 @@ INTERFACE zif_ccr_assessor PUBLIC.
   "! One row per entry point
   TYPES service_calls TYPE STANDARD TABLE OF service_call WITH EMPTY KEY.
 
+  "! What started code of an object in the usage data: a transaction, a report, a job, a
+  "! service, a remote call. ROOT_TYPE is the code of the usage data, KIND says it in words;
+  "! EXECUTIONS are the runs of the procedures of the object under this entry point.
+  TYPES: BEGIN OF entry_point,
+           object_type TYPE zif_ccr_level_rules=>object_type,
+           object_name TYPE zif_ccr_level_rules=>object_name,
+           root_type   TYPE c LENGTH 1,
+           root_name   TYPE c LENGTH 60,
+           kind        TYPE c LENGTH 20,
+           executions  TYPE execution_count,
+           last_used   TYPE d,
+         END OF entry_point.
+  "! The entry points of an object together, the one with the most executions first
+  TYPES entry_point_list TYPE STANDARD TABLE OF entry_point WITH EMPTY KEY.
+
   "! UNKNOWN is the state of an object whose usage cannot be measured: usage data exists for
   "! classes, function groups and programs only. DERIVED is "used (derived)": an object whose
   "! usage cannot be measured, but a related object that uses it is in use.

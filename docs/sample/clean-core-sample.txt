@@ -10,11 +10,13 @@ CLAS ZCL_SALES_PRICING (package ZSALES, author DEV_ANNA)
   Level D: findings B 0, C 1, D 1; with a successor 0; in procedures that never ran 0; debt 13, potential 0
   Usage USED: 12044 executions, last used 2026-11-30
   Next step: REMEDIATE
+  Reached by: OData V4 service /SAP/OPU/ODATA4/SAP/ZUI_SALESORDER_O4/SRVD (12044)
 
 CLAS ZCL_SALES_ORDER (package ZSALES, author DEV_ANNA)
   Level C: findings B 1, C 2, D 0; with a successor 2; in procedures that never ran 0; debt 7, potential 6
   Usage USED: 45810 executions, last used 2026-11-30
   Next step: USE SUCCESSOR
+  Reached by: OData V4 service /SAP/OPU/ODATA4/SAP/ZUI_SALESORDER_O4/SRVD (31200), transaction ZSALES_MONITOR (14010), report ZSALES_RECALCULATE (600)
   - Level C, ZCL_SALES_ORDER===============CM003 line 14: uses TABL VBAK, successor I_SALESDOCUMENT
   - Level C, ZCL_SALES_ORDER===============CM003 line 31: uses TABL VBAP, successor I_SALESDOCUMENTITEM
 
@@ -22,6 +24,7 @@ CLAS ZCL_SALES_LEGACY_API (package ZSALES_LEGACY, author DEV_BEN)
   Level C: findings B 0, C 1, D 0; with a successor 0; in procedures that never ran 1; debt 3, potential 0
   Usage USED: 96 executions, last used 2026-11-17
   Next step: DELETE PROCEDURE
+  Reached by: batch job ZSALES_NIGHTLY_EXPORT (96)
   - Level C, ZCL_SALES_LEGACY_API==========CM001 line 2: uses FUNC WS_DOWNLOAD
   Never ran: ZCL_SALES_LEGACY_API=>EXPORT_TO_FILE
 
@@ -39,3 +42,4 @@ FUGR ZSALES_RFC (package ZSALES, author DEV_ANNA)
   Level B: findings B 1, C 0, D 0; with a successor 0; in procedures that never ran 0; debt 1, potential 0
   Usage USED: 310 executions, last used 2026-10-29
   Next step: NONE
+  Reached by: remote function call Z_SALES_GET_STATUS (310)

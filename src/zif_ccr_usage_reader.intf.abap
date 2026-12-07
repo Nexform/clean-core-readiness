@@ -45,6 +45,18 @@ INTERFACE zif_ccr_usage_reader PUBLIC.
     IMPORTING usage_id      TYPE susg_admin-usgid
     RETURNING VALUE(result) TYPE zif_ccr_assessor=>service_calls.
 
+  "! How the objects were reached in one usage data set: one row per object and entry point
+  "! (root type and root name of SUSG_I_DATA), with the executions of the procedures of the
+  "! object under it. KIND stays empty.
+  "!
+  "! @parameter usage_id | The data set, as listed by DATA_SETS
+  "! @parameter objects  | The objects to read entry points for; empty gives none
+  "! @parameter result   | One row per object and entry point
+  METHODS entry_points
+    IMPORTING usage_id      TYPE susg_admin-usgid
+              objects       TYPE zif_ccr_classifier=>object_keys
+    RETURNING VALUE(result) TYPE zif_ccr_assessor=>entry_point_list.
+
   "! Executions and last use of the procedures of objects in one usage data set: methods by
   "! class (CLASSNAME, global or local) and name (SUB_NAME), forms and function modules by name.
   "!

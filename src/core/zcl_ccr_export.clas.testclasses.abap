@@ -23,6 +23,7 @@ CLASS ltc_export DEFINITION FINAL FOR TESTING
     METHODS when_details_then_in_json FOR TESTING.
     METHODS when_brief_then_what_to_do FOR TESTING.
     METHODS when_brief_stranger_then_empty FOR TESTING.
+    METHODS when_seven_entries_then_five FOR TESTING.
     METHODS when_text_then_top_objects FOR TESTING.
     METHODS when_same_object_then_one_line FOR TESTING.
 
@@ -195,7 +196,11 @@ CLASS ltc_export IMPLEMENTATION.
         findings        = VALUE #( ( check_name = 'CL_YCM_CC_CHECK_API_USAGE' code = 'INTRNL_SUC' level = 'C'
                                      include = `ZCL_USED======================CM001` line = 12
                                      message = `Usage of table "BSEG"` sap_object_type = `TABL`
-                                     sap_object_name = `BSEG` successor = `I_JOURNALENTRY` ) ) ) ).
+                                     sap_object_name = `BSEG` successor = `I_JOURNALENTRY` ) )
+        entry_points    = VALUE #( ( root_type = 'T' root_name = 'ZSALES' kind = 'transaction' executions = 4500
+                                     last_used = '20261126' )
+                                   ( root_type = 'S' root_name = 'ZSALES_LIST' kind = 'report' executions = 81
+                                     last_used = '20261020' ) ) ) ).
   ENDMETHOD.
 
 
@@ -209,11 +214,14 @@ CLASS ltc_export IMPLEMENTATION.
       exp = `*"name":"ZCL_USED",*"package":"ZSALES","author":"DEV_ANNA","idleProcedures":["ZCL_USED=>OLD_WAY"],` &&
             `"findings":[{"check":"CL_YCM_CC_CHECK_API_USAGE","code":"INTRNL_SUC","level":"C",` &&
             `"include":"ZCL_USED======================CM001","line":12,"message":"Usage of table \"BSEG\"",` &&
-            `"sapObjectType":"TABL","sapObject":"BSEG","successor":"I_JOURNALENTRY"}]}*`
-      msg = `Package, author, idle procedures and findings of an object` ).
+            `"sapObjectType":"TABL","sapObject":"BSEG","successor":"I_JOURNALENTRY"}],` &&
+            `"entryPoints":[{"type":"T","kind":"transaction","name":"ZSALES","executions":4500,` &&
+            `"lastUsed":"2026-11-26"},{"type":"S","kind":"report","name":"ZSALES_LIST","executions":81,` &&
+            `"lastUsed":"2026-10-20"}]}*`
+      msg = `Package, author, idle procedures, findings and entry points of an object` ).
     cl_abap_unit_assert=>assert_char_cp(
       act = json
-      exp = `*"name":"ZCL_IDLE",*"package":"","author":"","idleProcedures":[],"findings":[]}*`
+      exp = `*"name":"ZCL_IDLE",*"package":"","author":"","idleProcedures":[],"findings":[],"entryPoints":[]}*`
       msg = `An object without details has the members, empty` ).
   ENDMETHOD.
 
@@ -232,9 +240,31 @@ CLASS ltc_export IMPLEMENTATION.
             |debt 6, potential 3\n| &&
             |  Usage USED: 4581 executions, last used 2026-11-26\n| &&
             |  Next step: USE SUCCESSOR\n| &&
+            |  Reached by: transaction ZSALES (4500), report ZSALES_LIST (81)\n| &&
             |  - Level C, ZCL_USED======================CM001 line 12: uses TABL BSEG, successor I_JOURNALENTRY\n| &&
             |  Never ran: ZCL_USED=>OLD_WAY\n|
-      msg = `What the object is, its level, its usage, the next step and where the findings are` ).
+      msg = `What the object is, its level, its usage, the next step, how it is reached, where the findings are` ).
+  ENDMETHOD.
+
+
+  METHOD when_seven_entries_then_five.
+    " ARRANGE seven reports reach ZCL_USED
+    DATA(report) = detailed_report( ).
+    report-details[ object_name = 'ZCL_USED' ]-entry_points = VALUE #(
+      FOR number = 1 UNTIL number > 7
+      ( root_type = 'S' root_name = |ZREPORT_{ number }| kind = 'report' executions = 100 - number ) ).
+
+    " ACT
+    DATA(brief) = cut->to_brief( report      = report
+                                 object_type = 'CLAS'
+                                 object_name = 'ZCL_USED' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_char_cp(
+      act = brief
+      exp = `*  Reached by: report ZREPORT_1 (99), report ZREPORT_2 (98), report ZREPORT_3 (97), ` &&
+            `report ZREPORT_4 (96), report ZREPORT_5 (95), and 2 more*`
+      msg = `The brief names five entry points and counts the rest` ).
   ENDMETHOD.
 
 
