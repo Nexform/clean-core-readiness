@@ -87,7 +87,7 @@ The tool is written in Standard ABAP because it reads ATC and SUSG objects that 
 - **Online:** clone this repository with abapGit into package `Z_CCR`.
 - **Offline:** download the repository as ZIP (Code, Download ZIP) and import it into an abapGit offline repository for package `Z_CCR`. Use this when the system cannot reach the internet.
 
-Then activate the objects. The package `Z_CCR_CORE` holds the logic and its ABAP Unit tests; run them once (in ADT: Run As, ABAP Unit Test on the package) to see that the installation is complete.
+Then activate the objects. The package `Z_CCR_CORE` holds the logic and its ABAP Unit tests; run them once (in ADT: Run As, ABAP Unit Test on the package) to see that the installation is complete. Run the unit tests of `ZCL_CCR_READER_TESTS` as well: they show that the SAP tables the tool reads have the fields it expects on your release.
 
 ## Usage
 
@@ -152,6 +152,7 @@ How to run ATC with the clean core variant and how to read the result by hand: [
 
 - The assessment is plain ABAP behind interfaces, covered by ABAP Unit (package `Z_CCR_CORE`): `ZCL_CCR_ASSESSMENT` runs it from the two readers to the result, and the rules lie in the classes it calls (levels, classification, proposal, procedures, comparison, impact, export). The unit tests also run off-stack in GitHub Actions, on every pull request; there the readers are test doubles, and `test/stubs` holds stand-ins for the SAP dictionary types of the reader interfaces.
 - ATC and SUSG are reached through two reader interfaces with one adapter each (`ZCL_CCR_ATC_READER`, `ZCL_CCR_USAGE_READER`), so the SAP internals stay in two classes. Every SAP table and API they use was first confirmed on a test system with a diagnostic program (see [Open points](docs/guide.md#open-points) in the guide).
+- The SQL of the two adapters is tested in the system: the test classes of `ZCL_CCR_READER_TESTS` run them against test doubles of the SAP tables (`CL_OSQL_TEST_ENVIRONMENT`), so they need no data of the system and change none. They cover the object list with subpackages, the package tree, function modules, the relations of classes, DDL sources, and usage per object, procedure and entry point. Not covered: reading the ATC result through its API, and the where-used lists.
 - User interface: the classic report `Z_CCR_READINESS` with ALV. It holds the selection screen, the value helps, the lists and the download, and no step of the assessment.
 
 ## Roadmap
