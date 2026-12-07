@@ -46,13 +46,12 @@ CLASS zcl_ccr_console DEFINITION
                 field         TYPE rsparams-selname
       RETURNING VALUE(result) TYPE i.
 
-    "! The run of the scope with its title and checked system, from the runs of the check
-    "! variant of the selection; only the ID when it is not among them.
-    METHODS run_of
+    "! The complete runs of the check variant of the selection: the run of the scope with its
+    "! title and checked system is among them, and the earlier runs of its run series.
+    METHODS runs_of
       IMPORTING selection     TYPE variant_values
-                result_id     TYPE zif_ccr_atc_reader=>run-result_id
                 atc_reader    TYPE REF TO zif_ccr_atc_reader
-      RETURNING VALUE(result) TYPE zif_ccr_atc_reader=>run.
+      RETURNING VALUE(result) TYPE zif_ccr_atc_reader=>run_list.
 
     "! The usage data sets among the available ones that the scope names.
     METHODS data_sets_of
@@ -81,13 +80,19 @@ CLASS zcl_ccr_console IMPLEMENTATION.
       out->write( `The packages of the variant hold no object of the object types.` ).
       RETURN.
     ENDIF.
-    DATA(report) = flow->export_data( run           = run_of( selection  = selection
-                                                              result_id  = scope-result_id
-                                                              atc_reader = atc_reader )
+    DATA(runs) = runs_of( selection  = selection
+                          atc_reader = atc_reader ).
+    DATA(run) = VALUE zif_ccr_atc_reader=>run( runs[ result_id = scope-result_id ]
+                                               DEFAULT VALUE #( result_id = scope-result_id ) ).
+    " a reader of its own for the earlier runs: the other one keeps the findings of this run
+    DATA(report) = flow->export_data( run           = run
                                       data_sets     = data_sets_of( usage_ids    = scope-usage_ids
                                                                     usage_reader = usage_reader )
                                       created_on    = sy-datum
-                                      with_findings = abap_true ).
+                                      with_findings = abap_true
+                                      trend         = flow->trend( run     = run
+                                                                   runs    = runs
+                                                                   history = NEW zcl_ccr_atc_reader( ) ) ).
     out->write( NEW zcl_ccr_export( )->zif_ccr_export~to_text( report ) ).
   ENDMETHOD.
 
@@ -146,13 +151,12 @@ CLASS zcl_ccr_console IMPLEMENTATION.
   ENDMETHOD.
 
 
-  METHOD run_of.
+  METHOD runs_of.
     DATA check_variant TYPE zif_ccr_atc_reader=>check_variant.
 
     DATA(variant_value) = VALUE rsparams-low( selection[ selname = selection_field-check_variant ]-low OPTIONAL ).
     check_variant = variant_value.
-    DATA(runs) = atc_reader->runs( check_variant ).
-    result = VALUE #( runs[ result_id = result_id ] DEFAULT VALUE #( result_id = result_id ) ).
+    result = atc_reader->runs( check_variant ).
   ENDMETHOD.
 
 

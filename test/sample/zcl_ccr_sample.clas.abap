@@ -24,6 +24,12 @@ CLASS zcl_ccr_sample DEFINITION
     CONSTANTS api_usage TYPE zif_ccr_level_rules=>check_name VALUE 'CL_YCM_CC_CHECK_API_USAGE'.
     CONSTANTS legacy_include TYPE zif_ccr_procedures=>include_name VALUE 'ZCL_SALES_LEGACY_API==========CM001'.
     CONSTANTS production TYPE zif_ccr_usage_reader=>data_set-usage_id VALUE '00000000000000000000000000000001'.
+    "! The runs of the sample run series: the assessed one and the two before it
+    CONSTANTS: BEGIN OF sample_run,
+                 september TYPE zif_ccr_atc_reader=>run-result_id VALUE '5A4D504C450000000000000000000901',
+                 october   TYPE zif_ccr_atc_reader=>run-result_id VALUE '5A4D504C450000000000000000001001',
+                 november  TYPE zif_ccr_atc_reader=>run-result_id VALUE '5A4D504C450000000000000000000001',
+               END OF sample_run.
 
     METHODS report
       RETURNING VALUE(result) TYPE zif_ccr_export=>report.
@@ -59,16 +65,20 @@ CLASS zcl_ccr_sample IMPLEMENTATION.
   METHOD report.
     DATA(flow) = CAST zif_ccr_assessment( NEW zcl_ccr_assessment( atc_reader   = me
                                                                   usage_reader = me ) ).
-    flow->assess( VALUE #( result_id = '5A4D504C450000000000000000000001'
+    flow->assess( VALUE #( result_id = sample_run-november
                            packages  = VALUE #( ( sign = 'I' option = 'CP' low = 'ZSALES*' ) )
                            usage_ids = VALUE #( ( production ) ) ) ).
+    DATA(runs) = zif_ccr_atc_reader~runs( 'ABAP_CLEAN_CORE_DEVELOPMENT' ).
+    DATA(run) = runs[ result_id = sample_run-november ].
     result = flow->export_data(
-      run           = VALUE #( result_id = '5A4D504C450000000000000000000001' title = 'Sample run (synthetic data)'
-                            checked_system = 'DEV' )
+      run           = run
       data_sets     = VALUE #( ( description = 'Production, snapshot' system_id = 'PRD' date_from = '20251201'
                               date_to = '20261130' days_available = 365 ) )
       created_on    = '20261206'
-      with_findings = abap_true ).
+      with_findings = abap_true
+      trend         = flow->trend( run     = run
+                                   runs    = runs
+                                   history = me ) ).
   ENDMETHOD.
 
 
@@ -119,6 +129,17 @@ CLASS zcl_ccr_sample IMPLEMENTATION.
                       ( object_type = 'DDLS' object_name = 'ZR_SALESORDER' code = 'INTRNL_SUC' kind = 'W' )
                       ( object_type = 'DDLS' object_name = 'ZI_SALESARCHIVE' code = 'INTRNL' kind = 'W' )
                       ( object_type = 'FUGR' object_name = 'ZSALES_RFC' code = 'RELINFO' kind = 'N' ) ).
+    " what was fixed since: the earlier runs of the series had findings that are gone now
+    IF result_id = sample_run-september OR result_id = sample_run-october.
+      INSERT VALUE #( object_type = 'CLAS' object_name = 'ZBP_C_SALESORDER' check_name = api_usage code = 'INTRNL'
+                      kind = 'W' ) INTO TABLE result.
+      INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_SALES_ORDER' check_name = api_usage code = 'NOAPI'
+                      kind = 'E' ) INTO TABLE result.
+    ENDIF.
+    IF result_id = sample_run-september.
+      INSERT VALUE #( object_type = 'FUGR' object_name = 'ZSALES_RFC' check_name = api_usage code = 'INTRNL'
+                      kind = 'W' ) INTO TABLE result.
+    ENDIF.
   ENDMETHOD.
 
 
@@ -182,7 +203,14 @@ CLASS zcl_ccr_sample IMPLEMENTATION.
   ENDMETHOD.
 
 
-  METHOD zif_ccr_atc_reader~runs ##NEEDED.
+  METHOD zif_ccr_atc_reader~runs.
+    result = VALUE #( run_series = 'ZSALES_MONTHLY' checked_system = 'DEV'
+                      ( result_id = sample_run-november title = 'Sample run (synthetic data)'
+                        scheduled_on = '20261130060000' )
+                      ( result_id = sample_run-october title = 'Sample run, October'
+                        scheduled_on = '20261031060000' )
+                      ( result_id = sample_run-september title = 'Sample run, September'
+                        scheduled_on = '20260930060000' ) ).
   ENDMETHOD.
 
 

@@ -26,6 +26,10 @@ All notable changes to this project are listed here. The format follows
   the highest debt (when there is more than one). The worklist has the column *Author*.
 - Sample output without a system: `docs/sample` holds the JSON and the HTML summary for a
   made-up package, built in CI from the real assessment and export classes.
+- Trend. For a run of an ATC run series, clean core share and debt score of the assessed
+  objects by each run of the series that ATC still keeps (at most 12): a line *Trend* in the
+  header, a table with bars in the HTML, `trend` in the JSON, a line in the console text. The
+  sample in `docs/sample` has a series of three runs.
 - Package depth. *By package*, the packages of the JSON file (`packageDepth`) and of the HTML
   page can be rolled up: a package deeper in the package tree counts in the package above it at
   the depth entered on the selection screen.

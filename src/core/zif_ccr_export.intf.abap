@@ -47,6 +47,16 @@ INTERFACE zif_ccr_export PUBLIC.
          END OF object_detail.
   TYPES object_details TYPE SORTED TABLE OF object_detail WITH UNIQUE KEY object_type object_name.
 
+  "! Clean core share and debt of the assessed objects by one run of the ATC run series
+  TYPES: BEGIN OF trend_point,
+           run_date   TYPE d,
+           run_title  TYPE string,
+           share      TYPE zif_ccr_assessor=>share_percent,
+           debt_score TYPE i,
+         END OF trend_point.
+  "! One point per run, oldest first; the last one is the assessed run
+  TYPES trend_points TYPE STANDARD TABLE OF trend_point WITH EMPTY KEY.
+
   TYPES: BEGIN OF report,
            context       TYPE report_context,
            summary       TYPE zif_ccr_assessor=>summary,
@@ -59,6 +69,8 @@ INTERFACE zif_ccr_export PUBLIC.
            "! stands for itself
            package_depth TYPE i,
            packages      TYPE zif_ccr_assessor=>package_summaries,
+           "! Empty when the run belongs to no run series or is the only run of it
+           trend         TYPE trend_points,
            assessments   TYPE zif_ccr_assessor=>assessments,
            details       TYPE object_details,
          END OF report.

@@ -33,6 +33,10 @@ INTERFACE zif_ccr_assessment PUBLIC.
          END OF place.
   TYPES places TYPE STANDARD TABLE OF place WITH EMPTY KEY.
 
+  "! The most runs of a run series a trend covers, the assessed run included: every earlier
+  "! run costs one read of all its findings
+  CONSTANTS trend_runs TYPE i VALUE 12.
+
   "! Version of the tool, written into the exports
   CONSTANTS tool_version TYPE string VALUE `0.7.0`.
 
@@ -74,6 +78,24 @@ INTERFACE zif_ccr_assessment PUBLIC.
               runs          TYPE zif_ccr_atc_reader=>run_list
     RETURNING VALUE(result) TYPE zif_ccr_atc_reader=>run.
 
+  "! How clean core share and debt of the assessed objects moved over the runs of the run
+  "! series: one point per run that checked the same system, up to the assessed run, the newest
+  "! TREND_RUNS of them. The objects, their packages and the debt weights are those of the
+  "! assessment; only the findings differ. A run without any clean core finding for the objects
+  "! is left out: it most likely checked other packages.
+  "!
+  "! @parameter run     | The assessed run
+  "! @parameter runs    | The complete runs of the check variant
+  "! @parameter history | A reader of its own for the earlier runs: the reader of the
+  "!                      assessment keeps the findings of the assessed run
+  "! @parameter result  | Oldest first, the assessed run last; empty without a run series and
+  "!                      without an earlier run to show
+  METHODS trend
+    IMPORTING run           TYPE zif_ccr_atc_reader=>run
+              runs          TYPE zif_ccr_atc_reader=>run_list
+              history       TYPE REF TO zif_ccr_atc_reader
+    RETURNING VALUE(result) TYPE zif_ccr_export=>trend_points.
+
   "! The changes since a previous run of the same objects.
   "!
   "! @parameter previous_findings | All findings of the previous run
@@ -112,11 +134,13 @@ INTERFACE zif_ccr_assessment PUBLIC.
   "! @parameter created_on | Date of the export
   "! @parameter with_findings | Whether each object comes with its clean core findings: one
   "!                            more read per object that has findings
+  "! @parameter trend      | The points of TREND, when the export is to show them
   METHODS export_data
     IMPORTING run           TYPE zif_ccr_atc_reader=>run
               data_sets     TYPE zif_ccr_usage_reader=>data_set_list
               created_on    TYPE d
               with_findings TYPE abap_bool DEFAULT abap_false
+              trend         TYPE zif_ccr_export=>trend_points OPTIONAL
     RETURNING VALUE(result) TYPE zif_ccr_export=>report.
 
 ENDINTERFACE.

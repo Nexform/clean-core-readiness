@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.27 ()               \   #*
+*#      |       __)    /        Version: 1.28 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -185,6 +185,12 @@
 *& Date           : 07/12/2026                                         *
 *& Change Request :                                                    *
 *&--------------------------------------------------------------------&*
+*& Description    : Trend over the runs of the ATC run series in the   *
+*&                  header, the JSON file and the HTML page            *
+*& Author         : George Drakos                                      *
+*& Date           : 07/12/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
 REPORT z_ccr_readiness.
 *&---------------------------------------------------------------------*
 *& GLOBAL DATA DECLARATION
@@ -327,6 +333,7 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
                 objects     TYPE zif_ccr_classifier=>object_keys
                 changelogs  TYPE zif_ccr_atc_reader=>changelog_list
                 weights     TYPE zif_ccr_level_rules=>debt_weights
+                trend       TYPE zif_ccr_export=>trend_points
                 comparison  TYPE comparison OPTIONAL.
 
   PRIVATE SECTION.
@@ -485,8 +492,19 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
                 summary       TYPE zif_ccr_assessor=>summary
                 changelogs    TYPE zif_ccr_atc_reader=>changelog_list
                 weights       TYPE zif_ccr_level_rules=>debt_weights
+                trend         TYPE zif_ccr_export=>trend_points
                 comparison    TYPE string
       RETURNING VALUE(result) TYPE REF TO cl_salv_form_layout_grid.
+
+    "! Writes the trend below a row: the number of runs, the date of the first, and clean core
+    "! share and debt score from the first run to the assessed one.
+    "!
+    "! @parameter result | The number of lines written: none without a trend
+    METHODS trend_line
+      IMPORTING trend         TYPE zif_ccr_export=>trend_points
+                grid          TYPE REF TO cl_salv_form_layout_grid
+                after_row     TYPE i
+      RETURNING VALUE(result) TYPE i.
 
     "! Writes the notes on the usage data below a row: both weaken a proposal to retire.
     "!
@@ -697,6 +715,12 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
     METHODS comparison_of
       IMPORTING atc_run       TYPE zif_ccr_atc_reader=>run
       RETURNING VALUE(result) TYPE lcl_alv=>comparison.
+
+    "! Clean core share and debt over the runs of the run series of the run; empty for a run
+    "! without a run series or without an earlier run in it. Reads every earlier run.
+    METHODS trend_of
+      IMPORTING atc_run       TYPE zif_ccr_atc_reader=>run
+      RETURNING VALUE(result) TYPE zif_ccr_export=>trend_points.
 
     "! Shows the result in the output chosen on the screen.
     METHODS show
@@ -1007,6 +1031,7 @@ CLASS lcl_alv IMPLEMENTATION.
                                            summary    = summary
                                            changelogs = changelogs
                                            weights    = weights
+                                           trend      = trend
                                            comparison = comparison_text( comparison ) ) ).
         alv->display( ).
       CATCH cx_salv_msg INTO DATA(failure).
@@ -1331,6 +1356,9 @@ CLASS lcl_alv IMPLEMENTATION.
                            text   = comparison ).
     ENDIF.
 
+    last_row += trend_line( trend     = trend
+                            grid      = result
+                            after_row = last_row ).
     last_row += note_lines( data_sets = data_sets
                             grid      = result
                             after_row = last_row ).
@@ -1369,6 +1397,24 @@ CLASS lcl_alv IMPLEMENTATION.
                                 && |{ data_set->days_available } days| ).
     ENDLOOP.
     result = lines( data_sets ).
+  ENDMETHOD.
+
+
+  METHOD trend_line.
+    IF trend IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA(first) = trend[ 1 ].
+    DATA(last) = trend[ lines( trend ) ].
+    grid->create_label( row    = after_row + 1
+                        column = 1
+                        text   = TEXT-h29 ).
+    grid->create_text( row    = after_row + 1
+                       column = 2
+                       text   = |{ lines( trend ) } { TEXT-h30 } { first-run_date DATE = USER }: { TEXT-h17 } | &&
+                                |{ first-share } % -> { last-share } %, { TEXT-h18 } { first-debt_score } -> | &&
+                                |{ last-debt_score }| ).
+    result = 1.
   ENDMETHOD.
 
 
@@ -1738,13 +1784,15 @@ CLASS lcl_application IMPLEMENTATION.
                                           flow->export_data( run           = atc_run
                                                              data_sets     = data_sets
                                                              created_on    = sy-datum
-                                                             with_findings = abap_true ) )
+                                                             with_findings = abap_true
+                                                             trend         = trend_of( atc_run ) ) )
                             file_name = |clean-core-{ atc_run-result_id }.json| ).
       WHEN output-html.
         lcl_download=>save( content   = NEW zcl_ccr_export( )->zif_ccr_export~to_html(
                                           flow->export_data( run        = atc_run
                                                              data_sets  = data_sets
-                                                             created_on = sy-datum ) )
+                                                             created_on = sy-datum
+                                                             trend      = trend_of( atc_run ) ) )
                             file_name = |clean-core-{ atc_run-result_id }.html| ).
       WHEN OTHERS.
         NEW lcl_alv( )->display( assessments = assessments
@@ -1756,6 +1804,7 @@ CLASS lcl_application IMPLEMENTATION.
                                  objects     = flow->assessed_objects( )
                                  changelogs  = atc_reader->changelogs( )
                                  weights     = selection-debt_weights
+                                 trend       = trend_of( atc_run )
                                  comparison  = comparison_of( atc_run ) ).
     ENDCASE.
   ENDMETHOD.
@@ -1771,6 +1820,14 @@ CLASS lcl_application IMPLEMENTATION.
       MESSAGE TEXT-e11 TYPE 'S' DISPLAY LIKE 'W'.
       CLEAR result.
     ENDIF.
+  ENDMETHOD.
+
+
+  METHOD trend_of.
+    " a reader of its own: the other one keeps the findings of the chosen run for the popup
+    result = flow->trend( run     = atc_run
+                          runs    = atc_reader->runs( selection-check_variant )
+                          history = NEW zcl_ccr_atc_reader( ) ).
   ENDMETHOD.
 
 

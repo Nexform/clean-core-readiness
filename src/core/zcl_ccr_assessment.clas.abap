@@ -178,6 +178,24 @@ CLASS zcl_ccr_assessment DEFINITION
                 places        TYPE zif_ccr_assessment=>places
       RETURNING VALUE(result) TYPE zif_ccr_classifier=>object_keys.
 
+    "! The runs of the run series of a run that checked the same system before it, the newest
+    "! first; empty for a run without a run series.
+    METHODS runs_before
+      IMPORTING run           TYPE zif_ccr_atc_reader=>run
+                runs          TYPE zif_ccr_atc_reader=>run_list
+      RETURNING VALUE(result) TYPE zif_ccr_atc_reader=>run_list.
+
+    "! The levels and findings per level of the assessed objects by the findings of a run.
+    METHODS levels_by
+      IMPORTING findings      TYPE zif_ccr_level_rules=>findings
+      RETURNING VALUE(result) TYPE zif_ccr_classifier=>object_levels.
+
+    "! Clean core share and debt of the assessed objects at the levels of one run.
+    METHODS trend_point_of
+      IMPORTING run           TYPE zif_ccr_atc_reader=>run
+                levels        TYPE zif_ccr_classifier=>object_levels
+      RETURNING VALUE(result) TYPE zif_ccr_export=>trend_point.
+
     "! A level other than A among the levels: the run has a clean core finding for the objects.
     METHODS has_finding
       IMPORTING object_levels TYPE zif_ccr_classifier=>object_levels
@@ -307,10 +325,64 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
   ENDMETHOD.
 
 
-  METHOD zif_ccr_assessment~changes_since.
+  METHOD zif_ccr_assessment~trend.
+    DATA(earlier_runs) = runs_before( run  = run
+                                      runs = runs ).
+    LOOP AT earlier_runs REFERENCE INTO DATA(earlier) TO zif_ccr_assessment=>trend_runs - 1.
+      DATA(levels) = levels_by( history->findings( earlier->result_id ) ).
+      IF has_finding( levels ) = abap_true.
+        " the runs come newest first, the trend reads oldest first
+        INSERT trend_point_of( run    = earlier->*
+                               levels = levels ) INTO result INDEX 1.
+      ENDIF.
+    ENDLOOP.
+    IF result IS INITIAL.
+      RETURN.
+    ENDIF.
+    INSERT trend_point_of( run    = run
+                           levels = levels_by( run_findings ) ) INTO TABLE result.
+  ENDMETHOD.
+
+
+  METHOD runs_before.
+    IF run-run_series IS INITIAL.
+      RETURN.
+    ENDIF.
+    LOOP AT runs REFERENCE INTO DATA(candidate)
+         WHERE     run_series      = run-run_series
+               AND checked_system  = run-checked_system
+               AND object_provider = run-object_provider
+               AND scheduled_on    < run-scheduled_on.
+      INSERT candidate->* INTO TABLE result.
+    ENDLOOP.
+    SORT result BY scheduled_on DESCENDING.
+  ENDMETHOD.
+
+
+  METHOD levels_by.
     DATA(classifier) = CAST zif_ccr_classifier( NEW zcl_ccr_classifier( level_rules ) ).
-    DATA(previous_levels) = classifier->classify( findings = previous_findings
-                                                  objects  = scope_objects ).
+    result = classifier->classify( findings = findings
+                                   objects  = scope_objects ).
+  ENDMETHOD.
+
+
+  METHOD trend_point_of.
+    " without usage every object counts the same: share and debt need the levels only
+    DATA(summary) = assessor->summarize( assessor->assess( object_levels = levels
+                                                           usages        = VALUE #( ) ) ).
+    " the time stamp starts with the date, whatever its decimals
+    DATA(scheduled_on) = |{ run-scheduled_on }|.
+    result = VALUE #( run_date   = COND #( WHEN strlen( scheduled_on ) >= 8 THEN scheduled_on(8) )
+                      run_title  = run-title
+                      share      = assessor->clean_core_share( summary )
+                      debt_score = REDUCE i( INIT sum = 0
+                                             FOR line IN summary
+                                             NEXT sum = sum + line-debt_score ) ).
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_assessment~changes_since.
+    DATA(previous_levels) = levels_by( previous_findings ).
     IF has_finding( previous_levels ) = abap_false.
       RETURN.
     ENDIF.
@@ -378,6 +450,7 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
                       debt_weights  = assessor->applied_weights( )
                       package_depth = package_depth
                       packages      = zif_ccr_assessment~packages_summary( )
+                      trend         = trend
                       assessments   = assessments
                       details       = details_of( with_findings ) ).
     result-context-tool_version   = zif_ccr_assessment=>tool_version.

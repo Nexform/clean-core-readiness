@@ -684,6 +684,18 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>H29</KEY>
+     <ENTRY>Trend</ENTRY>
+     <LENGTH>5</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>H30</KEY>
+     <ENTRY>runs since</ENTRY>
+     <LENGTH>10</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>K01</KEY>
      <ENTRY>Note</ENTRY>
      <LENGTH>4</LENGTH>

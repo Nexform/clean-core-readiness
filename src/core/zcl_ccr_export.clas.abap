@@ -149,6 +149,21 @@ CLASS zcl_ccr_export DEFINITION
       IMPORTING package       TYPE zif_ccr_assessor=>package_summary
       RETURNING VALUE(result) TYPE string.
 
+    METHODS trend_json
+      IMPORTING point         TYPE zif_ccr_export=>trend_point
+      RETURNING VALUE(result) TYPE string.
+
+    "! "5 runs since 2026-11-01: clean core share 88.2 % -> 91.6 %, debt score 410 -> 368";
+    "! empty without a trend.
+    METHODS trend_text
+      IMPORTING trend         TYPE zif_ccr_export=>trend_points
+      RETURNING VALUE(result) TYPE string.
+
+    "! One row per run with a bar for its debt score; empty without a trend.
+    METHODS html_trend
+      IMPORTING trend         TYPE zif_ccr_export=>trend_points
+      RETURNING VALUE(result) TYPE string.
+
     "! The packages with the highest debt; empty when the assessment has one package only.
     METHODS html_packages
       IMPORTING packages      TYPE zif_ccr_assessor=>package_summaries
@@ -198,6 +213,9 @@ CLASS zcl_ccr_export IMPLEMENTATION.
                                    ( member( key   = `packages`
                                              value = json_array( VALUE #( FOR package IN report-packages
                                                                           ( package_json( package ) ) ) ) ) )
+                                   ( member( key   = `trend`
+                                             value = json_array( VALUE #( FOR point IN report-trend
+                                                                          ( trend_json( point ) ) ) ) ) )
                                    ( member( key   = `objects`
                                              value = json_array( VALUE #(
                                                FOR assessment IN report-assessments
@@ -231,6 +249,48 @@ CLASS zcl_ccr_export IMPLEMENTATION.
                                              value = json_date( context-usage_to ) ) )
                                    ( member( key   = `days`
                                              value = json_number( context-usage_days ) ) ) ) ).
+  ENDMETHOD.
+
+
+  METHOD trend_json.
+    result = json_object( VALUE #( ( member( key = `date`           value = json_date( point-run_date ) ) )
+                                   ( member( key = `run`            value = json_text( point-run_title ) ) )
+                                   ( member( key = `cleanCoreShare` value = json_number( point-share ) ) )
+                                   ( member( key = `debtScore`      value = json_number( point-debt_score ) ) ) ) ).
+  ENDMETHOD.
+
+
+  METHOD trend_text.
+    IF trend IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA(first) = trend[ 1 ].
+    DATA(last) = trend[ lines( trend ) ].
+    result = |{ lines( trend ) } runs since { iso_date( first-run_date ) }: clean core share { first-share } % | &&
+             |-> { last-share } %, debt score { first-debt_score } -> { last-debt_score }|.
+  ENDMETHOD.
+
+
+  METHOD html_trend.
+    IF trend IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA(highest) = REDUCE i( INIT max = 1
+                              FOR listed IN trend
+                              NEXT max = nmax( val1 = max
+                                               val2 = listed-debt_score ) ).
+    result = |<h2>Trend over the ATC run series</h2><p>{ html_text( trend_text( trend ) ) }.</p><table>|
+          && html_row( cells  = VALUE #( ( `Run on` ) ( `Run` ) ( `Clean core share` ) ( `Debt score` ) ( `` ) )
+                       header = abap_true ).
+    LOOP AT trend REFERENCE INTO DATA(point).
+      DATA(width) = point->debt_score * 100 / highest.
+      result = result && html_row( VALUE #( ( iso_date( point->run_date ) )
+                                            ( html_text( point->run_title ) )
+                                            ( |{ point->share } %| )
+                                            ( |{ point->debt_score }| )
+                                            ( |<div class="bar" style="width:{ width }%"></div>| ) ) ).
+    ENDLOOP.
+    result = result && `</table>`.
   ENDMETHOD.
 
 
@@ -317,6 +377,9 @@ CLASS zcl_ccr_export IMPLEMENTATION.
           && |unused share { report-unused_share } %\n|
           && |Debt weights: B { report-debt_weights-b }, C { report-debt_weights-c }, |
           && |D { report-debt_weights-d }\n|.
+    IF report-trend IS NOT INITIAL.
+      result = result && |Trend: { trend_text( report-trend ) }\n|.
+    ENDIF.
     DATA(worklist) = worklist_of( assessments = report-assessments
                                   top_objects = text_objects ).
     result = result && |\nObjects in use with the highest debt (top { lines( worklist ) }):\n|.
@@ -469,6 +532,7 @@ CLASS zcl_ccr_export IMPLEMENTATION.
           && |{ iso_date( context-usage_from ) } to { iso_date( context-usage_to ) }, |
           && |{ context-usage_days } days.</p>|
           && html_tiles( report )
+          && html_trend( report-trend )
           && `<h2>Objects per level</h2>` && html_levels( report-summary )
           && `<h2>Next steps</h2>` && html_steps( report-assessments )
           && |<h2>Worklist: objects in use with the highest debt (top { top_objects })</h2>|
@@ -670,7 +734,8 @@ CLASS zcl_ccr_export IMPLEMENTATION.
           && `.tile b{display:block;font-size:24px}table{border-collapse:collapse;background:#fff;width:100%}`
           && `th,td{border:1px solid #d0d7de;padding:6px 10px;text-align:left;font-size:14px}th{background:#eaeef2}`
           && `.level{display:inline-block;min-width:20px;text-align:center;border-radius:4px;font-weight:bold}`
-          && `.A{background:#dafbe1}.B{background:#fff8c5}.C{background:#ffe2cc}.D{background:#ffd7d5}</style>`.
+          && `.A{background:#dafbe1}.B{background:#fff8c5}.C{background:#ffe2cc}.D{background:#ffd7d5}`
+          && `.bar{background:#57606a;height:10px;min-width:1px}</style>`.
   ENDMETHOD.
 
 ENDCLASS.
