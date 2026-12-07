@@ -66,9 +66,14 @@ CLASS zcl_ccr_sample IMPLEMENTATION.
   METHOD report.
     DATA(flow) = CAST zif_ccr_assessment( NEW zcl_ccr_assessment( atc_reader   = me
                                                                   usage_reader = me ) ).
-    flow->assess( VALUE #( result_id = sample_run-november
-                           packages  = VALUE #( ( sign = 'I' option = 'CP' low = 'ZSALES*' ) )
-                           usage_ids = VALUE #( ( production ) ) ) ).
+    TRY.
+        flow->assess( VALUE #( result_id = sample_run-november
+                               packages  = VALUE #( ( sign = 'I' option = 'CP' low = 'ZSALES*' ) )
+                               usage_ids = VALUE #( ( production ) ) ) ).
+      CATCH zcx_ccr_read_failure.
+        " the sample reads its findings from this class: there is nothing that can fail
+        RETURN.
+    ENDTRY.
     DATA(runs) = zif_ccr_atc_reader~runs( 'ABAP_CLEAN_CORE_DEVELOPMENT' ).
     DATA(run) = runs[ result_id = sample_run-november ].
     result = flow->export_data(

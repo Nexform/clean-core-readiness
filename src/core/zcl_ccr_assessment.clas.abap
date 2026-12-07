@@ -386,7 +386,12 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
     DATA(earlier_runs) = runs_before( run  = run
                                       runs = runs ).
     LOOP AT earlier_runs REFERENCE INTO DATA(earlier) TO zif_ccr_assessment=>trend_runs - 1.
-      DATA(levels) = levels_by( history->findings( earlier->result_id ) ).
+      TRY.
+          DATA(levels) = levels_by( history->findings( earlier->result_id ) ).
+        CATCH zcx_ccr_read_failure.
+          " the trend is shown without the run: the assessment of the chosen run does not need it
+          CONTINUE.
+      ENDTRY.
       IF has_finding( levels ) = abap_true.
         " the runs come newest first, the trend reads oldest first
         INSERT trend_point_of( run    = earlier->*

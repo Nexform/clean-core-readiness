@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.33 ()               \   #*
+*#      |       __)    /        Version: 1.34 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -786,6 +786,13 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
     METHODS checked_run
       RETURNING VALUE(result) TYPE zif_ccr_atc_reader=>run.
 
+    "! The assessment of the run with the selection of the screen; empty after a message when
+    "! the findings of the run cannot be read or the packages hold no object of the types.
+    METHODS assessed
+      IMPORTING atc_run       TYPE zif_ccr_atc_reader=>run
+                data_sets     TYPE zif_ccr_usage_reader=>data_set_list
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>assessments.
+
     "! The run checked this system: its system context names this system, and no object provider
     "! delivered its objects from elsewhere. A run without a system context counts as one of this
     "! system. The object list comes from TADIR of this system, so a run of another system would
@@ -801,8 +808,9 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
 
     "! The changes since the previous run on the screen, or without one since the run before
     "! this one in its run series; initial when there is none, when the run on the screen is
-    "! not a complete run of the check variant that checked this system, or when the previous
-    "! run has no clean core finding for the objects (it checked other packages).
+    "! not a complete run of the check variant that checked this system, when the previous
+    "! run has no clean core finding for the objects (it checked other packages), or after a
+    "! message when its findings cannot be read.
     METHODS comparison_of
       IMPORTING atc_run       TYPE zif_ccr_atc_reader=>run
       RETURNING VALUE(result) TYPE lcl_alv=>comparison.
@@ -1953,21 +1961,35 @@ CLASS lcl_application IMPLEMENTATION.
       RETURN.
     ENDIF.
 
-    DATA(assessments) = flow->assess( VALUE #( result_id     = atc_run-result_id
-                                               packages      = selection-packages
-                                               object_types  = selection-object_types
-                                               usage_ids     = VALUE #( FOR chosen_set IN data_sets
-                                                                        ( chosen_set-usage_id ) )
-                                               debt_weights  = selection-debt_weights
-                                               package_depth = selection-package_depth ) ).
+    DATA(assessments) = assessed( atc_run   = atc_run
+                                  data_sets = data_sets ).
     IF assessments IS INITIAL.
-      MESSAGE TEXT-e03 TYPE 'S' DISPLAY LIKE 'E'.
       RETURN.
     ENDIF.
 
     show( assessments = assessments
           atc_run     = atc_run
           data_sets   = data_sets ).
+  ENDMETHOD.
+
+
+  METHOD assessed.
+    TRY.
+        result = flow->assess( VALUE #( result_id     = atc_run-result_id
+                                        packages      = selection-packages
+                                        object_types  = selection-object_types
+                                        usage_ids     = VALUE #( FOR chosen_set IN data_sets
+                                                                 ( chosen_set-usage_id ) )
+                                        debt_weights  = selection-debt_weights
+                                        package_depth = selection-package_depth ) ).
+      CATCH zcx_ccr_read_failure INTO DATA(failure).
+        " said on the selection screen, with what the system gave as the reason
+        MESSAGE |{ TEXT-e19 } { failure->reason }| TYPE 'S' DISPLAY LIKE 'E'.
+        RETURN.
+    ENDTRY.
+    IF result IS INITIAL.
+      MESSAGE TEXT-e03 TYPE 'S' DISPLAY LIKE 'E'.
+    ENDIF.
   ENDMETHOD.
 
 
@@ -2070,7 +2092,13 @@ CLASS lcl_application IMPLEMENTATION.
     ENDIF.
     " a reader of its own: the other one keeps the findings of the chosen run for the popup
     DATA(previous_reader) = CAST zif_ccr_atc_reader( NEW zcl_ccr_atc_reader( ) ).
-    DATA(changes) = flow->changes_since( previous_reader->findings( previous_run-result_id ) ).
+    TRY.
+        DATA(changes) = flow->changes_since( previous_reader->findings( previous_run-result_id ) ).
+      CATCH zcx_ccr_read_failure.
+        " the worklist is shown all the same, without the comparison
+        MESSAGE TEXT-e20 TYPE 'S' DISPLAY LIKE 'W'.
+        RETURN.
+    ENDTRY.
     " a run without any clean core finding for these objects most likely checked other packages
     IF changes IS INITIAL.
       " said only when the user named the run

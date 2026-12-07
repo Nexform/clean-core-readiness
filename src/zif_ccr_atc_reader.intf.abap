@@ -96,11 +96,13 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
 
   "! All findings of one run, of every check of its variant.
   "!
-  "! @parameter result_id | The run, as listed by RUNS
-  "! @parameter result    | Its findings
+  "! @parameter result_id            | The run, as listed by RUNS
+  "! @parameter result               | Its findings
+  "! @raising   zcx_ccr_read_failure | The result of the run cannot be read
   METHODS findings
     IMPORTING result_id     TYPE satc_d_result_id
-    RETURNING VALUE(result) TYPE zif_ccr_level_rules=>findings.
+    RETURNING VALUE(result) TYPE zif_ccr_level_rules=>findings
+    RAISING   zcx_ccr_read_failure.
 
   "! The repository objects of the packages and of all their subpackages, without the objects
   "! the system generated.

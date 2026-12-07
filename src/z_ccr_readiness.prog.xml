@@ -506,7 +506,7 @@
      <ID>I</ID>
      <KEY>E06</KEY>
      <ENTRY>Enter the ATC run, the packages of the run and the usage data set</ENTRY>
-     <LENGTH>65</LENGTH>
+     <LENGTH>66</LENGTH>
     </item>
     <item>
      <ID>I</ID>
@@ -579,6 +579,18 @@
      <KEY>E18</KEY>
      <ENTRY>No authorization to display development objects (S_DEVELOP, activity 03)</ENTRY>
      <LENGTH>72</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>E19</KEY>
+     <ENTRY>The findings of the ATC run cannot be read.</ENTRY>
+     <LENGTH>43</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>E20</KEY>
+     <ENTRY>The findings of the previous ATC run cannot be read: no comparison</ENTRY>
+     <LENGTH>66</LENGTH>
     </item>
     <item>
      <ID>I</ID>
