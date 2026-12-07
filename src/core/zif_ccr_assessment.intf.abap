@@ -64,7 +64,7 @@ INTERFACE zif_ccr_assessment PUBLIC.
   CONSTANTS export_entry_points TYPE i VALUE 10.
 
   "! Version of the tool, written into the exports
-  CONSTANTS tool_version TYPE string VALUE `0.7.0`.
+  CONSTANTS tool_version TYPE string VALUE `1.0.0`.
 
   "! Findings and objects of the run, classified, then assessed with their usage, the calls of
   "! the services that expose CDS views, the views that read each other (from their DDL
@@ -73,11 +73,14 @@ INTERFACE zif_ccr_assessment PUBLIC.
   "! not run may be kept by it, one whose usage cannot be measured may be used (derived). The
   "! other methods answer for the assessment that ran last.
   "!
-  "! @parameter scope  | The run, its packages and object types, and the usage data sets
-  "! @parameter result | One row per object; empty when the packages hold no object of the types
+  "! @parameter scope                | The run, its packages and object types, and the usage data sets
+  "! @parameter result               | One row per object; empty when the packages hold no object of
+  "!                                   the types
+  "! @raising   zcx_ccr_read_failure | The findings of the run cannot be read: nothing is assessed
   METHODS assess
     IMPORTING scope         TYPE scope
-    RETURNING VALUE(result) TYPE zif_ccr_assessor=>assessments.
+    RETURNING VALUE(result) TYPE zif_ccr_assessor=>assessments
+    RAISING   zcx_ccr_read_failure.
 
   "! The objects of the assessment with their package.
   METHODS assessed_objects
@@ -108,7 +111,8 @@ INTERFACE zif_ccr_assessment PUBLIC.
   "! series: one point per run that checked the same system, up to the assessed run, the newest
   "! TREND_RUNS of them. The objects, their packages and the debt weights are those of the
   "! assessment; only the findings differ. A run without any clean core finding for the objects
-  "! is left out: it most likely checked other packages.
+  "! is left out: it most likely checked other packages. So is an earlier run whose findings
+  "! cannot be read any more: the trend is shown without it.
   "!
   "! @parameter run     | The assessed run
   "! @parameter runs    | The complete runs of the check variant

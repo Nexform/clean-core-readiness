@@ -54,6 +54,14 @@ CLASS zcl_ccr_console DEFINITION
                 atc_reader    TYPE REF TO zif_ccr_atc_reader
       RETURNING VALUE(result) TYPE string.
 
+    "! Assesses the scope. What keeps the assessment from a result, as a sentence for the
+    "! console: findings of the run that cannot be read, or packages without an object of the
+    "! object types. Empty when there is a result.
+    METHODS assess
+      IMPORTING flow          TYPE REF TO zif_ccr_assessment
+                scope         TYPE zif_ccr_assessment=>scope
+      RETURNING VALUE(result) TYPE string.
+
     "! The complete runs of the check variant of the selection: the run of the scope with its
     "! title and checked system is among them, and the earlier runs of its run series.
     METHODS runs_of
@@ -85,8 +93,10 @@ CLASS zcl_ccr_console IMPLEMENTATION.
     DATA(usage_reader) = CAST zif_ccr_usage_reader( NEW zcl_ccr_usage_reader( ) ).
     DATA(flow) = CAST zif_ccr_assessment( NEW zcl_ccr_assessment( atc_reader   = atc_reader
                                                                   usage_reader = usage_reader ) ).
-    IF flow->assess( scope ) IS INITIAL.
-      out->write( `The packages of the variant hold no object of the object types.` ).
+    obstacle = assess( flow  = flow
+                       scope = scope ).
+    IF obstacle IS NOT INITIAL.
+      out->write( obstacle ).
       RETURN.
     ENDIF.
     DATA(runs) = runs_of( selection  = selection
@@ -103,6 +113,17 @@ CLASS zcl_ccr_console IMPLEMENTATION.
                                                                    runs    = runs
                                                                    history = NEW zcl_ccr_atc_reader( ) ) ).
     out->write( NEW zcl_ccr_export( )->zif_ccr_export~to_text( report ) ).
+  ENDMETHOD.
+
+
+  METHOD assess.
+    TRY.
+        IF flow->assess( scope ) IS INITIAL.
+          result = `The packages of the variant hold no object of the object types.`.
+        ENDIF.
+      CATCH zcx_ccr_read_failure INTO DATA(failure).
+        result = |The findings of the ATC run cannot be read. { failure->reason }|.
+    ENDTRY.
   ENDMETHOD.
 
 

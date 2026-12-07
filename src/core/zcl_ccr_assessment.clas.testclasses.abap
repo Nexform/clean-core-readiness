@@ -23,6 +23,8 @@ CLASS ltd_atc_reader DEFINITION FINAL FOR TESTING.
     DATA given_ddl_sources TYPE zif_ccr_atc_reader=>ddl_source_list.
     DATA given_package_tree TYPE zif_ccr_atc_reader=>superpackage_list.
     DATA given_function_modules TYPE zif_ccr_atc_reader=>group_function_list.
+    "! What the system says when the findings cannot be read; empty: they can be read
+    DATA given_failure TYPE string.
 
     DATA asked_packages TYPE zif_ccr_atc_reader=>package_range.
     DATA asked_result_id TYPE zif_ccr_atc_reader=>run-result_id.
@@ -52,6 +54,9 @@ CLASS ltd_atc_reader IMPLEMENTATION.
   METHOD zif_ccr_atc_reader~findings.
     asked_result_id = result_id.
     finding_reads += 1.
+    IF given_failure IS NOT INITIAL.
+      RAISE EXCEPTION NEW zcx_ccr_read_failure( reason = given_failure ).
+    ENDIF.
     result = given_findings.
   ENDMETHOD.
 
@@ -120,6 +125,8 @@ CLASS ltd_run_history DEFINITION FINAL FOR TESTING.
     "! The findings of every run that GIVEN_RUNS does not name
     DATA given_other_runs TYPE zif_ccr_level_rules=>findings.
     DATA asked_runs TYPE STANDARD TABLE OF zif_ccr_atc_reader=>run-result_id WITH EMPTY KEY.
+    "! The runs whose findings cannot be read
+    DATA unreadable_runs TYPE STANDARD TABLE OF zif_ccr_atc_reader=>run-result_id WITH EMPTY KEY.
 
 ENDCLASS.
 
@@ -128,6 +135,9 @@ CLASS ltd_run_history IMPLEMENTATION.
 
   METHOD zif_ccr_atc_reader~findings.
     INSERT result_id INTO TABLE asked_runs.
+    IF line_exists( unreadable_runs[ table_line = result_id ] ).
+      RAISE EXCEPTION NEW zcx_ccr_read_failure( ).
+    ENDIF.
     result = given_other_runs.
     IF line_exists( given_runs[ result_id = result_id ] ).
       result = given_runs[ result_id = result_id ]-findings.
@@ -264,6 +274,8 @@ CLASS ltc_assessment DEFINITION FINAL FOR TESTING
     METHODS given_called_projection
       IMPORTING interface_view TYPE string.
 
+    "! Assesses run A001 for the packages ZSALES*; a test that makes the reader fail calls the
+    "! assessment itself
     METHODS assess
       RETURNING VALUE(result) TYPE zif_ccr_assessor=>assessments.
 
@@ -300,6 +312,7 @@ CLASS ltc_assessment DEFINITION FINAL FOR TESTING
     METHODS when_export_then_result FOR TESTING.
     METHODS when_weights_then_other_debt FOR TESTING.
     METHODS when_again_then_new_result FOR TESTING.
+    METHODS when_unreadable_then_failure FOR TESTING.
     METHODS when_two_sets_then_added_up FOR TESTING.
     METHODS when_ran_elsewhere_then_used FOR TESTING.
     METHODS when_two_sets_then_all_calls FOR TESTING.
@@ -348,7 +361,7 @@ CLASS ltc_assessment DEFINITION FINAL FOR TESTING
 
     METHODS when_modules_then_own_rows FOR TESTING.
     METHODS when_group_unknown_module_too FOR TESTING.
-    METHODS when_namespace_then_include FOR TESTING.
+    METHODS when_namespace_then_include FOR TESTING RAISING cx_static_check.
     METHODS when_no_group_then_no_rows FOR TESTING.
     METHODS when_weights_then_module_debt FOR TESTING.
     METHODS when_successor_text_then_names FOR TESTING.
@@ -357,6 +370,7 @@ CLASS ltc_assessment DEFINITION FINAL FOR TESTING
     METHODS when_stranger_then_no_report FOR TESTING.
 
     METHODS when_series_then_trend FOR TESTING.
+    METHODS when_week_unreadable_left_out FOR TESTING.
     METHODS when_no_series_then_no_trend FOR TESTING.
     METHODS when_first_run_then_no_trend FOR TESTING.
     METHODS when_other_packages_no_point FOR TESTING.
@@ -449,11 +463,15 @@ CLASS ltc_assessment IMPLEMENTATION.
 
 
   METHOD assess.
-    result = cut->assess( VALUE #( result_id     = '0000000000000000000000000000A001'
-                                   packages      = VALUE #( ( sign = 'I' option = 'CP' low = 'ZSALES*' ) )
-                                   usage_ids     = usage_ids
-                                   debt_weights  = debt_weights
-                                   package_depth = package_depth ) ).
+    TRY.
+        result = cut->assess( VALUE #( result_id     = '0000000000000000000000000000A001'
+                                       packages      = VALUE #( ( sign = 'I' option = 'CP' low = 'ZSALES*' ) )
+                                       usage_ids     = usage_ids
+                                       debt_weights  = debt_weights
+                                       package_depth = package_depth ) ).
+      CATCH zcx_ccr_read_failure INTO DATA(failure).
+        cl_abap_unit_assert=>fail( |The findings were not read: { failure->reason }| ).
+    ENDTRY.
   ENDMETHOD.
 
 
@@ -1192,6 +1210,32 @@ CLASS ltc_assessment IMPLEMENTATION.
   ENDMETHOD.
 
 
+  METHOD when_unreadable_then_failure.
+    " ARRANGE a first assessment, then the system cannot read the findings of the run
+    given_two_classes( ).
+    assess( ).
+    atc_reader->given_failure = `The result was deleted`.
+
+    " ACT
+    TRY.
+        cut->assess( VALUE #( result_id = '0000000000000000000000000000A001'
+                              packages  = VALUE #( ( sign = 'I' option = 'CP' low = 'ZSALES*' ) )
+                              usage_ids = usage_ids ) ).
+        cl_abap_unit_assert=>fail( `Findings that cannot be read must raise zcx_ccr_read_failure` ).
+      CATCH zcx_ccr_read_failure INTO DATA(failure).
+        " ASSERT
+        cl_abap_unit_assert=>assert_equals( act = failure->reason
+                                            exp = `The result was deleted`
+                                            msg = `The caller gets what the system said` ).
+    ENDTRY.
+    DATA(report) = cut->export_data( run        = VALUE #( )
+                                     data_sets  = VALUE #( )
+                                     created_on = '20261206' ).
+    cl_abap_unit_assert=>assert_initial( act = report-assessments
+                                         msg = `Nothing is assessed, and nothing is left of the assessment before` ).
+  ENDMETHOD.
+
+
   METHOD when_two_sets_then_added_up.
     " ARRANGE ZCL_RAN ran in the local data and in the data of production
     given_two_classes( ).
@@ -1612,6 +1656,27 @@ CLASS ltc_assessment IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( act = lines( history->asked_runs )
                                         exp = 2
                                         msg = `Only the earlier runs of the series are read` ).
+  ENDMETHOD.
+
+
+  METHOD when_week_unreadable_left_out.
+    " ARRANGE the findings of week 45 cannot be read any more
+    DATA(history) = given_three_weeks( ).
+    DATA(runs) = weekly_runs( ).
+    history->unreadable_runs = VALUE #( ( week_45 ) ).
+
+    " ACT
+    DATA(trend) = cut->trend( run     = runs[ title = 'Week 46' ]
+                              runs    = runs
+                              history = history ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals(
+      act = trend
+      exp = VALUE zif_ccr_export=>trend_points(
+              ( run_date = '20261101' run_title = `Week 44` share = 0 debt_score = 16 )
+              ( run_date = '20261115' run_title = `Week 46` share = 0 debt_score = 13 ) )
+      msg = `The trend is shown without the run that cannot be read` ).
   ENDMETHOD.
 
 

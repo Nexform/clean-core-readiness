@@ -5,6 +5,11 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-07
+
+First release with a stable hand-off: the JSON file keeps schema version 2 (members are only
+added from here on). Tested on one release, S/4HANA 2025 Private Edition.
+
 ### Added
 
 - CDS view stack. A CDS view that a CDS view in use reads (`FROM`, `JOIN`, projection, source
@@ -87,10 +92,18 @@ All notable changes to this project are listed here. The format follows
 - Findings popup: the column *Successor* shows the names only, each once, as the JSON file does.
 - Worklist: the columns *Usage* and *Related by* keep the width of their longest value. A
   value below the first page showed cut after a filter.
-
 - Narrow columns no longer show a cut header: *Related object*, *Check class*, *Uses SAP
   object* and *Breaks at upgrade* have a short text. `scripts/check-names.mjs` now reports a
   column header longer than 10 characters without one.
+- No short dump when the system cannot read the findings of an ATC run. The report stops with
+  a message that gives the reason of the system; `ZCL_CCR_CONSOLE` prints it. An earlier run
+  that cannot be read is left out of the trend, and a previous run that cannot be read is not
+  compared: the worklist is shown with a message. The ATC reader wraps the exception of the
+  ATC API in the new class `ZCX_CCR_READ_FAILURE`, which the core passes on.
+- HTML summary: the footer names the debt weights of the assessment. It named the default
+  weights also when other weights were entered.
+- Documentation and comments: the example in `docs/export.md` and two comments carry the
+  figures of the sample.
 
 ## [0.7.0] - 2026-11-29
 
@@ -279,4 +292,6 @@ Versions 0.3 to 0.6 were milestones without a release; their changes are listed 
 - `Z_CCR_READINESS`: the length of the selection texts in the program XML is the one the
   system writes (text plus 8), so abapGit shows no difference after a pull.
 
+[1.0.0]: https://github.com/Nexform/clean-core-readiness/releases/tag/v1.0.0
+[0.7.0]: https://github.com/Nexform/clean-core-readiness/releases/tag/v0.7.0
 [0.2.0]: https://github.com/Nexform/clean-core-readiness/releases/tag/v0.2.0

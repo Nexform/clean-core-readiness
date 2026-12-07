@@ -32,6 +32,7 @@ CLASS ltc_export DEFINITION FINAL FOR TESTING
       RETURNING VALUE(result) TYPE zif_ccr_export=>report.
     METHODS when_packages_then_by_debt FOR TESTING.
     METHODS when_depth_then_named FOR TESTING.
+    METHODS when_other_weights_then_named FOR TESTING.
     METHODS when_trend_then_shown FOR TESTING.
     METHODS when_no_trend_then_no_section FOR TESTING.
     METHODS when_one_package_no_table FOR TESTING.
@@ -117,6 +118,24 @@ CLASS ltc_export IMPLEMENTATION.
     cl_abap_unit_assert=>assert_char_cp( act = json
                                          exp = `*"packageDepth":2,"packages":[*`
                                          msg = `The file names the depth of its packages` ).
+  ENDMETHOD.
+
+
+  METHOD when_other_weights_then_named.
+    " ARRANGE the report was built with other weights than the default
+    DATA(report) = sample_report( ).
+    report-debt_weights = VALUE #( b = 2 c = 5 d = 20 ).
+
+    " ACT
+    DATA(html) = cut->to_html( report ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_char_cp( act = html
+                                         exp = `*Debt score: findings weighted B 2, C 5, D 20.*`
+                                         msg = `The footer names the weights of the report` ).
+    cl_abap_unit_assert=>assert_char_np( act = html
+                                         exp = `*B 1, C 3, D 10*`
+                                         msg = `and nowhere the default weights` ).
   ENDMETHOD.
 
 

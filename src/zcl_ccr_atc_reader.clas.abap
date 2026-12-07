@@ -335,8 +335,14 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
     DATA access TYPE REF TO if_satc_result_access.
     DATA atc_findings TYPE scit_rest.
 
-    access ?= NEW cl_satc_api_factory( )->create_result_access( result_id ).
-    access->get_findings( IMPORTING e_findings = atc_findings ).
+    TRY.
+        access ?= NEW cl_satc_api_factory( )->create_result_access( result_id ).
+        access->get_findings( IMPORTING e_findings = atc_findings ).
+      CATCH cx_satc_failure INTO DATA(failure).
+        " wrapped at the boundary: the core and the report know the exception of the tool only
+        RAISE EXCEPTION NEW zcx_ccr_read_failure( reason   = failure->get_text( )
+                                                  previous = failure ).
+    ENDTRY.
     last_findings = atc_findings.
 
     result = VALUE #( FOR atc_finding IN atc_findings
