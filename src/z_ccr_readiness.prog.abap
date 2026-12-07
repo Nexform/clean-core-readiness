@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.26 ()               \   #*
+*#      |       __)    /        Version: 1.27 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -175,6 +175,12 @@
 *&--------------------------------------------------------------------&*
 *& Description    : Debt weights per level on the selection screen;    *
 *&                  unused share in the header                         *
+*& Author         : George Drakos                                      *
+*& Date           : 07/12/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
+*& Description    : By package rolled up to a depth of the package     *
+*&                  tree                                               *
 *& Author         : George Drakos                                      *
 *& Date           : 07/12/2026                                         *
 *& Change Request :                                                    *
@@ -591,9 +597,11 @@ ENDCLASS.
 CLASS lcl_package_alv DEFINITION FINAL CREATE PUBLIC.
 
   PUBLIC SECTION.
+    "! @parameter depth | Depth of the package tree the packages are rolled up to; 0 for none
     METHODS display
       IMPORTING packages TYPE zif_ccr_assessor=>package_summaries
-                run      TYPE zif_ccr_atc_reader=>run.
+                run      TYPE zif_ccr_atc_reader=>run
+                depth    TYPE i.
 
   PRIVATE SECTION.
     TYPES package_rows TYPE STANDARD TABLE OF zif_ccr_assessor=>package_summary WITH EMPTY KEY.
@@ -626,6 +634,7 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
              "! Further usage data sets as single values; optional
              further_usage TYPE usage_range,
              debt_weights  TYPE zif_ccr_level_rules=>debt_weights,
+             package_depth TYPE i,
              output        TYPE c LENGTH 1,
            END OF screen_selection.
 
@@ -739,6 +748,8 @@ PARAMETERS p_impact RADIOBUTTON GROUP out.
 PARAMETERS p_pkg RADIOBUTTON GROUP out.
 PARAMETERS p_json RADIOBUTTON GROUP out.
 PARAMETERS p_html RADIOBUTTON GROUP out.
+" By package, JSON and HTML: packages deeper in the package tree count in the one above them
+PARAMETERS p_depth TYPE i DEFAULT 0.
 SELECTION-SCREEN END OF BLOCK b04.
 
 *&---------------------------------------------------------------------*
@@ -793,6 +804,7 @@ START-OF-SELECTION.
                                 debt_weights  = VALUE #( b = p_wb
                                                          c = p_wc
                                                          d = p_wd )
+                                package_depth = p_depth
                                 output        = COND #( WHEN p_impact = abap_true
                                                         THEN lcl_application=>output-impact
                                                         WHEN p_pkg = abap_true
@@ -1484,7 +1496,8 @@ CLASS lcl_package_alv IMPLEMENTATION.
                                 CHANGING  t_table      = rows ).
         alv->get_functions( )->set_all( ).
         alv->get_display_settings( )->set_striped_pattern( abap_true ).
-        alv->get_display_settings( )->set_list_header( |{ TEXT-t05 } { run-title }| ).
+        DATA(rolled_up) = COND string( WHEN depth > 0 THEN |, { TEXT-t06 } { depth }| ).
+        alv->get_display_settings( )->set_list_header( |{ TEXT-t05 } { run-title }{ rolled_up }| ).
         alv->get_columns( )->set_optimize( ).
         name_columns( alv->get_columns( ) ).
         alv->display( ).
@@ -1678,12 +1691,13 @@ CLASS lcl_application IMPLEMENTATION.
       RETURN.
     ENDIF.
 
-    DATA(assessments) = flow->assess( VALUE #( result_id    = atc_run-result_id
-                                               packages     = selection-packages
-                                               object_types = selection-object_types
-                                               usage_ids    = VALUE #( FOR chosen_set IN data_sets
-                                                                       ( chosen_set-usage_id ) )
-                                               debt_weights = selection-debt_weights ) ).
+    DATA(assessments) = flow->assess( VALUE #( result_id     = atc_run-result_id
+                                               packages      = selection-packages
+                                               object_types  = selection-object_types
+                                               usage_ids     = VALUE #( FOR chosen_set IN data_sets
+                                                                        ( chosen_set-usage_id ) )
+                                               debt_weights  = selection-debt_weights
+                                               package_depth = selection-package_depth ) ).
     IF assessments IS INITIAL.
       MESSAGE TEXT-e03 TYPE 'S' DISPLAY LIKE 'E'.
       RETURN.
@@ -1717,7 +1731,8 @@ CLASS lcl_application IMPLEMENTATION.
                      atc_run     = atc_run ).
       WHEN output-packages.
         NEW lcl_package_alv( )->display( packages = flow->packages_summary( )
-                                         run      = atc_run ).
+                                         run      = atc_run
+                                         depth    = selection-package_depth ).
       WHEN output-json.
         lcl_download=>save( content   = NEW zcl_ccr_export( )->zif_ccr_export~to_json(
                                           flow->export_data( run           = atc_run

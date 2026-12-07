@@ -66,6 +66,7 @@
       }
     ]
   },
+  "packageDepth": 0,
   "packages": [
     {
       "package": "ZSALES",

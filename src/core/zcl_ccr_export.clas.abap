@@ -152,6 +152,7 @@ CLASS zcl_ccr_export DEFINITION
     "! The packages with the highest debt; empty when the assessment has one package only.
     METHODS html_packages
       IMPORTING packages      TYPE zif_ccr_assessor=>package_summaries
+                depth         TYPE i
       RETURNING VALUE(result) TYPE string.
 
     "! The objects to retire that refer to each other, one row per cluster; empty without one.
@@ -192,6 +193,8 @@ CLASS zcl_ccr_export IMPLEMENTATION.
                                              value = usage_json( report-context ) ) )
                                    ( member( key   = `summary`
                                              value = summary_json( report ) ) )
+                                   ( member( key   = `packageDepth`
+                                             value = json_number( report-package_depth ) ) )
                                    ( member( key   = `packages`
                                              value = json_array( VALUE #( FOR package IN report-packages
                                                                           ( package_json( package ) ) ) ) ) )
@@ -472,7 +475,8 @@ CLASS zcl_ccr_export IMPLEMENTATION.
           && html_worklist( assessments = report-assessments
                             top_objects = top_objects )
           && html_clusters( report-assessments )
-          && html_packages( report-packages )
+          && html_packages( packages = report-packages
+                            depth    = report-package_depth )
           && |<p class="meta">Created on { iso_date( context-created_on ) } with { tool_name } |
           && |{ html_text( context-tool_version ) }. Debt score: findings weighted B 1, C 3, D 10. |
           && `Potential score: the debt of findings whose SAP object has a successor.</p>`
@@ -571,7 +575,10 @@ CLASS zcl_ccr_export IMPLEMENTATION.
     SORT by_debt BY debt_score DESCENDING objects DESCENDING package.
     DATA(shown) = COND string( WHEN lines( packages ) > top_packages
                                THEN | (top { top_packages } of { lines( packages ) })| ).
-    result = |<h2>Packages with the highest debt{ shown }</h2><table>|
+    DATA(rolled_up) = COND string( WHEN depth > 0
+                                   THEN |<p>Packages below depth { depth } of the package tree count in the | &&
+                                        |package above them at that depth.</p>| ).
+    result = |<h2>Packages with the highest debt{ shown }</h2>{ rolled_up }<table>|
           && html_row( cells  = VALUE #( ( `Package` ) ( `Objects` ) ( `Clean core share` ) ( `Debt` )
                                          ( `Potential` ) ( `Used` ) ( `Unknown` ) ( `Not used` ) )
                        header = abap_true ).

@@ -30,6 +30,7 @@ CLASS ltc_export DEFINITION FINAL FOR TESTING
     METHODS detailed_report
       RETURNING VALUE(result) TYPE zif_ccr_export=>report.
     METHODS when_packages_then_by_debt FOR TESTING.
+    METHODS when_depth_then_named FOR TESTING.
     METHODS when_one_package_no_table FOR TESTING.
     METHODS when_no_cluster_no_section FOR TESTING.
 
@@ -86,9 +87,33 @@ CLASS ltc_export IMPLEMENTATION.
       msg = `The package with the highest debt first` ).
     cl_abap_unit_assert=>assert_char_cp(
       act = json
-      exp = `*"packages":[{"package":"ZSALES","objects":4,"cleanCoreShare":50.0,"debtScore":17,` &&
+      exp = `*"packageDepth":0,"packages":[{"package":"ZSALES","objects":4,"cleanCoreShare":50.0,"debtScore":17,` &&
             `"potentialScore":3,"used":2,"unknown":1,"notUsed":1},{"package":"ZSTOCK",*`
       msg = `Every package with its figures` ).
+    cl_abap_unit_assert=>assert_char_np( act = html
+                                         exp = `*Packages below depth*`
+                                         msg = `No note on a roll-up without one` ).
+  ENDMETHOD.
+
+
+  METHOD when_depth_then_named.
+    " ARRANGE the packages are rolled up to depth 2
+    DATA(report) = sample_report( ).
+    report-package_depth = 2.
+    report-packages = VALUE #( ( package = 'ZSALES' objects = 4 debt_score = 17 )
+                               ( package = 'ZSTOCK' objects = 9 debt_score = 40 ) ).
+
+    " ACT
+    DATA(html) = cut->to_html( report ).
+    DATA(json) = cut->to_json( report ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_char_cp( act = html
+                                         exp = `*<p>Packages below depth 2 of the package tree count in*<table>*`
+                                         msg = `The page says that the packages are rolled up` ).
+    cl_abap_unit_assert=>assert_char_cp( act = json
+                                         exp = `*"packageDepth":2,"packages":[*`
+                                         msg = `The file names the depth of its packages` ).
   ENDMETHOD.
 
 
