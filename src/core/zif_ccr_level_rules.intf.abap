@@ -44,6 +44,14 @@ INTERFACE zif_ccr_level_rules PUBLIC.
                d    TYPE clean_core_level VALUE 'D',
              END OF level.
 
+  "! Weight of one finding per level in the debt score; all three zero stands for the default
+  "! weights, ZIF_CCR_ASSESSOR=>DEBT_WEIGHT
+  TYPES: BEGIN OF debt_weights,
+           b TYPE i,
+           c TYPE i,
+           d TYPE i,
+         END OF debt_weights.
+
   "! Returns the clean core level a finding stands for.
   "!
   "! @parameter finding | Finding of an ATC result

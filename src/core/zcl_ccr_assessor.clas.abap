@@ -10,7 +10,14 @@ CLASS zcl_ccr_assessor DEFINITION
   PUBLIC SECTION.
     INTERFACES zif_ccr_assessor.
 
+    "! @parameter weights | Weight of a finding per level in the debt score; without it, or
+    "!                     with all three zero, ZIF_CCR_ASSESSOR=>DEBT_WEIGHT
+    METHODS constructor
+      IMPORTING weights TYPE zif_ccr_level_rules=>debt_weights OPTIONAL.
+
   PRIVATE SECTION.
+    DATA weights TYPE zif_ccr_level_rules=>debt_weights.
+
     "! Object types whose usage can be measured
     CONSTANTS: BEGIN OF measured_type,
                  class          TYPE zif_ccr_level_rules=>object_type VALUE 'CLAS',
@@ -275,6 +282,16 @@ ENDCLASS.
 
 CLASS zcl_ccr_assessor IMPLEMENTATION.
 
+  METHOD constructor.
+    me->weights = COND #( WHEN weights IS INITIAL THEN zif_ccr_assessor=>debt_weight ELSE weights ).
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_assessor~applied_weights.
+    result = weights.
+  ENDMETHOD.
+
+
   METHOD zif_ccr_assessor~assess.
     LOOP AT object_levels REFERENCE INTO DATA(object_level).
       INSERT assessment_of( object_level = object_level->*
@@ -329,9 +346,9 @@ CLASS zcl_ccr_assessor IMPLEMENTATION.
                                                                 object_name = object_level-object_name ]
                                                         OPTIONAL ).
     result = CORRESPONDING #( object_level ).
-    result-debt_score  = object_level-findings_b * zif_ccr_assessor=>debt_weight-b
-                       + object_level-findings_c * zif_ccr_assessor=>debt_weight-c
-                       + object_level-findings_d * zif_ccr_assessor=>debt_weight-d.
+    result-debt_score  = object_level-findings_b * weights-b
+                       + object_level-findings_c * weights-c
+                       + object_level-findings_d * weights-d.
     result-executions  = usage-executions.
     result-last_used   = usage-last_used.
     result-usage_state = usage_state_of( object_type = object_level-object_type
@@ -817,6 +834,20 @@ CLASS zcl_ccr_assessor IMPLEMENTATION.
                             WHERE ( level = zif_ccr_level_rules=>level-a OR level = zif_ccr_level_rules=>level-b )
                             NEXT sum = sum + line-total ).
     result = clean * 100 / total.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_assessor~unused_share.
+    DATA(total) = REDUCE i( INIT sum = 0
+                            FOR line IN summary
+                            NEXT sum = sum + line-total ).
+    IF total = 0.
+      RETURN.
+    ENDIF.
+    DATA(not_used) = REDUCE i( INIT sum = 0
+                               FOR line IN summary
+                               NEXT sum = sum + line-not_used ).
+    result = not_used * 100 / total.
   ENDMETHOD.
 
 

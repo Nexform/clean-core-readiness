@@ -49,6 +49,7 @@ CLASS ltc_classifier DEFINITION FINAL FOR TESTING
     METHODS when_unlisted_then_ignored FOR TESTING.
     METHODS when_upgrade_then_counted FOR TESTING.
     METHODS when_successor_then_potential FOR TESTING.
+    METHODS when_weights_then_potential FOR TESTING.
 
 ENDCLASS.
 
@@ -251,6 +252,27 @@ CLASS ltc_classifier IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( act = object_level-potential_score
                                         exp = 13
                                         msg = `3 for the one at C, 10 for the one at D` ).
+  ENDMETHOD.
+
+
+  METHOD when_weights_then_potential.
+    " ARRANGE weights 2, 5 and 20; one finding at C and one at D name a successor
+    cut = NEW zcl_ccr_classifier( rules   = NEW ltd_level_rules( )
+                                  weights = VALUE #( b = 2 c = 5 d = 20 ) ).
+    DATA(successor_c) = finding_of( object_name = 'ZCL_SUC'
+                                    level       = zif_ccr_level_rules=>level-c ).
+    successor_c-check_name = 'SUCCESSOR'.
+    DATA(successor_d) = finding_of( object_name = 'ZCL_SUC'
+                                    level       = zif_ccr_level_rules=>level-d ).
+    successor_d-check_name = 'SUCCESSOR'.
+
+    " ACT
+    DATA(object_levels) = cut->classify( VALUE #( ( successor_c ) ( successor_d ) ) ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = object_levels[ object_name = 'ZCL_SUC' ]-potential_score
+                                        exp = 25
+                                        msg = `5 for the one at C, 20 for the one at D` ).
   ENDMETHOD.
 
 ENDCLASS.

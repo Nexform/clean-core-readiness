@@ -8,16 +8,20 @@ CLASS zcl_ccr_classifier DEFINITION
   PUBLIC SECTION.
     INTERFACES zif_ccr_classifier.
 
-    "! @parameter rules | Says which clean core level a single finding stands for
+    "! @parameter rules   | Says which clean core level a single finding stands for
+    "! @parameter weights | Weight of a finding per level in the potential score; without it,
+    "!                     or with all three zero, ZIF_CCR_ASSESSOR=>DEBT_WEIGHT
     METHODS constructor
-      IMPORTING rules TYPE REF TO zif_ccr_level_rules.
+      IMPORTING rules   TYPE REF TO zif_ccr_level_rules
+                weights TYPE zif_ccr_level_rules=>debt_weights OPTIONAL.
 
   PRIVATE SECTION.
     DATA rules TYPE REF TO zif_ccr_level_rules.
+    DATA weights TYPE zif_ccr_level_rules=>debt_weights.
 
     "! The object is a row of a sorted table: its key is write-protected, so the row is handed
     "! over as a reference and never as a whole to a CHANGING parameter.
-    "! Debt weight of a level: B 1, C 3, D 10
+    "! Debt weight of a level
     METHODS weight_of
       IMPORTING level         TYPE zif_ccr_level_rules=>clean_core_level
       RETURNING VALUE(result) TYPE i.
@@ -33,6 +37,7 @@ CLASS zcl_ccr_classifier IMPLEMENTATION.
 
   METHOD constructor.
     me->rules = rules.
+    me->weights = COND #( WHEN weights IS INITIAL THEN zif_ccr_assessor=>debt_weight ELSE weights ).
   ENDMETHOD.
 
 
@@ -73,9 +78,9 @@ CLASS zcl_ccr_classifier IMPLEMENTATION.
 
   METHOD weight_of.
     result = SWITCH #( level
-                       WHEN zif_ccr_level_rules=>level-b THEN zif_ccr_assessor=>debt_weight-b
-                       WHEN zif_ccr_level_rules=>level-c THEN zif_ccr_assessor=>debt_weight-c
-                       WHEN zif_ccr_level_rules=>level-d THEN zif_ccr_assessor=>debt_weight-d ).
+                       WHEN zif_ccr_level_rules=>level-b THEN weights-b
+                       WHEN zif_ccr_level_rules=>level-c THEN weights-c
+                       WHEN zif_ccr_level_rules=>level-d THEN weights-d ).
   ENDMETHOD.
 
 

@@ -11,6 +11,7 @@ CLASS ltc_impact DEFINITION FINAL FOR TESTING
     METHODS when_twice_then_object_once FOR TESTING.
     METHODS when_in_use_then_first FOR TESTING.
     METHODS when_successor_then_shown FOR TESTING.
+    METHODS when_weights_then_debt FOR TESTING.
 
 ENDCLASS.
 
@@ -101,6 +102,24 @@ CLASS ltc_impact IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( act = impacts[ 1 ]-successor
                                         exp = `I_COMPANYCODE`
                                         msg = `The successor of any of its findings` ).
+  ENDMETHOD.
+
+
+  METHOD when_weights_then_debt.
+    " ARRANGE weights 2, 5 and 20; a class at level B and one at level D read table BSEG
+    cut = NEW zcl_ccr_impact( VALUE #( b = 2 c = 5 d = 20 ) ).
+    DATA(uses) = VALUE zif_ccr_impact=>sap_object_uses(
+      ( object_type = 'CLAS' object_name = 'ZCL_ONE' level = 'B' ref_object_type = `TABL` ref_object_name = `BSEG` )
+      ( object_type = 'CLAS' object_name = 'ZCL_TWO' level = 'D' ref_object_type = `TABL` ref_object_name = `BSEG` ) ).
+
+    " ACT
+    DATA(impacts) = cut->impacts_of( uses        = uses
+                                     assessments = VALUE #( ) ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = impacts[ 1 ]-debt_score
+                                        exp = 22
+                                        msg = `2 for the use at B, 20 for the one at D` ).
   ENDMETHOD.
 
 ENDCLASS.

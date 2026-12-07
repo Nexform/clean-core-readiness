@@ -9,12 +9,14 @@ INTERFACE zif_ccr_assessment PUBLIC.
 
   "! What to assess: the ATC run, the packages it checked with the object types to take, and
   "! the usage data sets - one per production system or snapshot. An object ran when it ran in
-  "! one of them: executions are added up, the last use is the newest.
+  "! one of them: executions are added up, the last use is the newest. DEBT_WEIGHTS replace the
+  "! weights of the debt score; left empty, the default weights apply.
   TYPES: BEGIN OF scope,
            result_id    TYPE zif_ccr_atc_reader=>run-result_id,
            packages     TYPE zif_ccr_atc_reader=>package_range,
            object_types TYPE zif_ccr_atc_reader=>object_type_range,
            usage_ids    TYPE usage_ids,
+           debt_weights TYPE zif_ccr_level_rules=>debt_weights,
          END OF scope.
 
   "! A finding by its include and line, with its procedure and whether that ran

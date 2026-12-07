@@ -158,6 +158,7 @@ INTERFACE zif_ccr_assessor PUBLIC.
   "! Weight of one finding in the technical debt score: the worse the level, the more effort it
   "! stands for. This tool's weights, after the key figures of the custom code migration
   "! (software-heroes.com, "CCM - Calculate key figures"); SAP Cloud ALM computes its own score.
+  "! They are the default: weights of type ZIF_CCR_LEVEL_RULES=>DEBT_WEIGHTS can replace them.
   CONSTANTS: BEGIN OF debt_weight,
                b TYPE i VALUE 1,
                c TYPE i VALUE 3,
@@ -301,5 +302,18 @@ INTERFACE zif_ccr_assessor PUBLIC.
   METHODS clean_core_share
     IMPORTING summary       TYPE summary
     RETURNING VALUE(result) TYPE share_percent.
+
+  "! Unused share: the objects that did not run, in percent of all objects. Objects whose
+  "! usage is unknown do not count as unused.
+  "!
+  "! @parameter summary | Summary of the assessed objects
+  "! @parameter result  | Share in percent; 0 without objects
+  METHODS unused_share
+    IMPORTING summary       TYPE summary
+    RETURNING VALUE(result) TYPE share_percent.
+
+  "! The weights this assessor gives a finding per level in the debt score.
+  METHODS applied_weights
+    RETURNING VALUE(result) TYPE zif_ccr_level_rules=>debt_weights.
 
 ENDINTERFACE.

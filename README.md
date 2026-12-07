@@ -102,6 +102,7 @@ No ATC run yet? The two buttons at the top of the selection screen help: **How t
 | Object types | Default CLAS, INTF, PROG, FUGR, DDLS, BDEF, ENHO: the types that carry logic, as SAP Cloud ALM counts "focus object types" for its extensibility KPIs. Dictionary types carry no code and would all be level A |
 | Usage data set | F4 lists the usage data sets of `SUSG` with system and period |
 | More usage data | Further data sets as single values, e.g. of other production systems or older snapshots; F4 as above. An object ran when it ran in one of the data sets |
+| Weight of a B, C, D finding | The weight of one finding per level in the debt score; default 1, 3, 10 |
 
 ATC run, packages and usage data set are required; the report says so when one is missing.
 

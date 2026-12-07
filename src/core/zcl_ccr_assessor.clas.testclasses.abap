@@ -42,6 +42,9 @@ CLASS ltc_assessor DEFINITION FINAL FOR TESTING
     METHODS when_summarized_then_debt FOR TESTING.
     METHODS when_share_then_a_and_b FOR TESTING.
     METHODS when_no_objects_then_no_share FOR TESTING.
+    METHODS when_weights_then_debt FOR TESTING.
+    METHODS when_zero_weights_then_default FOR TESTING.
+    METHODS when_not_used_then_unused FOR TESTING.
     METHODS when_no_object_then_four_lines FOR TESTING.
 
     "! Assesses one behavior pool and hands back its row.
@@ -743,6 +746,55 @@ CLASS ltc_assessor IMPLEMENTATION.
     " ASSERT
     cl_abap_unit_assert=>assert_initial( act = share
                                          msg = `Without objects there is no share, and no division by zero` ).
+    cl_abap_unit_assert=>assert_initial( act = cut->unused_share( cut->summarize( VALUE #( ) ) )
+                                         msg = `The same for the unused share` ).
+  ENDMETHOD.
+
+
+  METHOD when_weights_then_debt.
+    " ARRANGE one finding at B, two at C, one at D; weights 2, 5 and 20
+    cut = NEW zcl_ccr_assessor( VALUE #( b = 2 c = 5 d = 20 ) ).
+    DATA(object_levels) = VALUE zif_ccr_classifier=>object_levels(
+      ( object_type = 'CLAS' object_name = 'ZCL_DEBT' level = zif_ccr_level_rules=>level-d
+        findings_b = 1 findings_c = 2 findings_d = 1 ) ).
+
+    " ACT
+    DATA(assessments) = cut->assess( object_levels = object_levels
+                                     usages        = VALUE #( ) ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessments[ object_name = 'ZCL_DEBT' ]-debt_score
+                                        exp = 32
+                                        msg = `1 x 2 + 2 x 5 + 1 x 20` ).
+    cl_abap_unit_assert=>assert_equals( act = cut->applied_weights( )
+                                        exp = VALUE zif_ccr_level_rules=>debt_weights( b = 2 c = 5 d = 20 )
+                                        msg = `The assessor names the weights it uses` ).
+  ENDMETHOD.
+
+
+  METHOD when_zero_weights_then_default.
+    " ARRANGE no weight at all, as a scope without weights has it
+    cut = NEW zcl_ccr_assessor( VALUE #( ) ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = cut->applied_weights( )
+                                        exp = VALUE zif_ccr_level_rules=>debt_weights( b = 1 c = 3 d = 10 )
+                                        msg = `All three zero stands for the default weights` ).
+  ENDMETHOD.
+
+
+  METHOD when_not_used_then_unused.
+    " ARRANGE 10 objects; 2 did not run, the usage of 3 is unknown
+    DATA(summary) = VALUE zif_ccr_assessor=>summary( ( level = 'A' total = 6 used = 4 unknown = 2 )
+                                                     ( level = 'C' total = 4 used = 1 unknown = 1 not_used = 2 ) ).
+
+    " ACT
+    DATA(share) = cut->unused_share( summary ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = share
+                                        exp = CONV zif_ccr_assessor=>share_percent( 20 )
+                                        msg = `2 of 10 objects did not run; unknown is not unused` ).
   ENDMETHOD.
 
 ENDCLASS.

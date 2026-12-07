@@ -171,6 +171,8 @@ CLASS ltc_assessment DEFINITION FINAL FOR TESTING
     DATA cut TYPE REF TO zif_ccr_assessment.
     "! The usage data sets of the assessment: the local data, unless a test adds one
     DATA usage_ids TYPE zif_ccr_assessment=>usage_ids.
+    "! The weights of the assessment: none, unless a test sets them
+    DATA debt_weights TYPE zif_ccr_level_rules=>debt_weights.
 
     METHODS setup.
 
@@ -219,6 +221,7 @@ CLASS ltc_assessment DEFINITION FINAL FOR TESTING
     METHODS when_summary_then_per_level FOR TESTING.
     METHODS when_export_then_context FOR TESTING.
     METHODS when_export_then_result FOR TESTING.
+    METHODS when_weights_then_other_debt FOR TESTING.
     METHODS when_again_then_new_result FOR TESTING.
     METHODS when_two_sets_then_added_up FOR TESTING.
     METHODS when_ran_elsewhere_then_used FOR TESTING.
@@ -308,9 +311,10 @@ CLASS ltc_assessment IMPLEMENTATION.
 
 
   METHOD assess.
-    result = cut->assess( VALUE #( result_id = '0000000000000000000000000000A001'
-                                   packages  = VALUE #( ( sign = 'I' option = 'CP' low = 'ZSALES*' ) )
-                                   usage_ids = usage_ids ) ).
+    result = cut->assess( VALUE #( result_id    = '0000000000000000000000000000A001'
+                                   packages     = VALUE #( ( sign = 'I' option = 'CP' low = 'ZSALES*' ) )
+                                   usage_ids    = usage_ids
+                                   debt_weights = debt_weights ) ).
   ENDMETHOD.
 
 
@@ -992,6 +996,42 @@ CLASS ltc_assessment IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( act = report-share
                                         exp = 0
                                         msg = `Clean core share: no object at level A or B` ).
+    cl_abap_unit_assert=>assert_equals( act = report-unused_share
+                                        exp = 50
+                                        msg = `Unused share: one of the two classes did not run` ).
+    cl_abap_unit_assert=>assert_equals( act = report-debt_weights
+                                        exp = VALUE zif_ccr_level_rules=>debt_weights( b = 1 c = 3 d = 10 )
+                                        msg = `Without weights in the scope the default weights apply` ).
+  ENDMETHOD.
+
+
+  METHOD when_weights_then_other_debt.
+    " ARRANGE a level C finding counts 5, a level D finding 20; ZCL_RAN has a second finding
+    " at level C, with a successor
+    given_two_classes( ).
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_RAN' check_name = api_usage code = 'INTRNL_SUC'
+                    kind = 'W' ) INTO TABLE atc_reader->given_findings.
+    debt_weights = VALUE #( b = 2 c = 5 d = 20 ).
+
+    " ACT
+    DATA(assessments) = assess( ).
+    DATA(report) = cut->export_data( run        = VALUE #( )
+                                     data_sets  = VALUE #( )
+                                     created_on = '20261206' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = assessments[ object_name = 'ZCL_RAN' ]-debt_score
+                                        exp = 10
+                                        msg = `Two findings at level C with the weight of the scope` ).
+    cl_abap_unit_assert=>assert_equals( act = assessments[ object_name = 'ZCL_RAN' ]-potential_score
+                                        exp = 5
+                                        msg = `The potential of the finding with a successor, same weight` ).
+    cl_abap_unit_assert=>assert_equals( act = assessments[ object_name = 'ZCL_IDLE' ]-debt_score
+                                        exp = 20
+                                        msg = `One finding at level D with the weight of the scope` ).
+    cl_abap_unit_assert=>assert_equals( act = report-debt_weights
+                                        exp = debt_weights
+                                        msg = `The export names the weights behind its scores` ).
   ENDMETHOD.
 
 

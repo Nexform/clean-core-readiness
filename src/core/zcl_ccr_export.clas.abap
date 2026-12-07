@@ -232,8 +232,16 @@ CLASS zcl_ccr_export IMPLEMENTATION.
 
 
   METHOD summary_json.
+    DATA(weights) = report-debt_weights.
     result = json_object( VALUE #( ( member( key   = `cleanCoreShare`
                                              value = json_number( report-share ) ) )
+                                   ( member( key   = `unusedShare`
+                                             value = json_number( report-unused_share ) ) )
+                                   ( member( key   = `debtWeights`
+                                             value = json_object( VALUE #(
+                                               ( member( key = `b` value = json_number( weights-b ) ) )
+                                               ( member( key = `c` value = json_number( weights-c ) ) )
+                                               ( member( key = `d` value = json_number( weights-d ) ) ) ) ) ) )
                                    ( member( key   = `levels`
                                              value = json_array( VALUE #( FOR line IN report-summary
                                                                           ( level_json( line ) ) ) ) ) ) ) ).
@@ -302,7 +310,10 @@ CLASS zcl_ccr_export IMPLEMENTATION.
     result = |Clean core readiness: ATC run { context-run_title }, checked system { context-checked_system }\n|
           && |Usage data { context-usage_description } ({ context-usage_system }), |
           && |{ iso_date( context-usage_from ) } to { iso_date( context-usage_to ) }\n|
-          && |{ lines( report-assessments ) } objects, clean core share { report-share } %\n|.
+          && |{ lines( report-assessments ) } objects, clean core share { report-share } %, |
+          && |unused share { report-unused_share } %\n|
+          && |Debt weights: B { report-debt_weights-b }, C { report-debt_weights-c }, |
+          && |D { report-debt_weights-d }\n|.
     DATA(worklist) = worklist_of( assessments = report-assessments
                                   top_objects = text_objects ).
     result = result && |\nObjects in use with the highest debt (top { lines( worklist ) }):\n|.
@@ -477,9 +488,11 @@ CLASS zcl_ccr_export IMPLEMENTATION.
                              NEXT sum = sum + 1 ).
     result = `<div class="tiles">`
           && |<div class="tile"><b>{ report-share } %</b>clean core share (A and B)</div>|
-          && |<div class="tile"><b>{ total-debt_score }</b>debt score</div>|
+          && |<div class="tile"><b>{ total-debt_score }</b>debt score (B { report-debt_weights-b }, |
+          && |C { report-debt_weights-c }, D { report-debt_weights-d })</div>|
           && |<div class="tile"><b>{ total-potential }</b>potential score</div>|
           && |<div class="tile"><b>{ total-total }</b>objects, { total-used } in use</div>|
+          && |<div class="tile"><b>{ report-unused_share } %</b>unused share</div>|
           && |<div class="tile"><b>{ retire }</b>to retire</div>|
           && `</div>`.
   ENDMETHOD.
