@@ -133,7 +133,8 @@
       "package": "ZSALES",
       "author": "DEV_ANNA",
       "idleProcedures": [],
-      "findings": []
+      "findings": [],
+      "entryPoints": []
     },
     {
       "type": "CLAS",
@@ -158,7 +159,16 @@
       "package": "ZSALES",
       "author": "DEV_ANNA",
       "idleProcedures": [],
-      "findings": []
+      "findings": [],
+      "entryPoints": [
+        {
+          "type": "4",
+          "kind": "OData V4 service",
+          "name": "/SAP/OPU/ODATA4/SAP/ZUI_SALESORDER_O4/SRVD",
+          "executions": 1820,
+          "lastUsed": "2026-11-28"
+        }
+      ]
     },
     {
       "type": "CLAS",
@@ -197,6 +207,15 @@
           "sapObject": "WS_DOWNLOAD",
           "successor": ""
         }
+      ],
+      "entryPoints": [
+        {
+          "type": "B",
+          "kind": "batch job",
+          "name": "ZSALES_NIGHTLY_EXPORT",
+          "executions": 96,
+          "lastUsed": "2026-11-17"
+        }
       ]
     },
     {
@@ -222,7 +241,8 @@
       "package": "ZSALES_LEGACY",
       "author": "DEV_BEN",
       "idleProcedures": [],
-      "findings": []
+      "findings": [],
+      "entryPoints": []
     },
     {
       "type": "CLAS",
@@ -270,6 +290,29 @@
           "sapObject": "VBAP",
           "successor": "I_SALESDOCUMENTITEM"
         }
+      ],
+      "entryPoints": [
+        {
+          "type": "4",
+          "kind": "OData V4 service",
+          "name": "/SAP/OPU/ODATA4/SAP/ZUI_SALESORDER_O4/SRVD",
+          "executions": 31200,
+          "lastUsed": "2026-11-30"
+        },
+        {
+          "type": "T",
+          "kind": "transaction",
+          "name": "ZSALES_MONITOR",
+          "executions": 14010,
+          "lastUsed": "2026-11-27"
+        },
+        {
+          "type": "S",
+          "kind": "report",
+          "name": "ZSALES_RECALCULATE",
+          "executions": 600,
+          "lastUsed": "2026-11-01"
+        }
       ]
     },
     {
@@ -295,7 +338,16 @@
       "package": "ZSALES",
       "author": "DEV_ANNA",
       "idleProcedures": [],
-      "findings": []
+      "findings": [],
+      "entryPoints": [
+        {
+          "type": "4",
+          "kind": "OData V4 service",
+          "name": "/SAP/OPU/ODATA4/SAP/ZUI_SALESORDER_O4/SRVD",
+          "executions": 12044,
+          "lastUsed": "2026-11-30"
+        }
+      ]
     },
     {
       "type": "CLAS",
@@ -320,7 +372,8 @@
       "package": "ZSALES",
       "author": "DEV_ANNA",
       "idleProcedures": [],
-      "findings": []
+      "findings": [],
+      "entryPoints": []
     },
     {
       "type": "CLAS",
@@ -345,7 +398,8 @@
       "package": "ZSALES",
       "author": "DEV_ANNA",
       "idleProcedures": [],
-      "findings": []
+      "findings": [],
+      "entryPoints": []
     },
     {
       "type": "DDLS",
@@ -370,7 +424,8 @@
       "package": "ZSALES",
       "author": "DEV_ANNA",
       "idleProcedures": [],
-      "findings": []
+      "findings": [],
+      "entryPoints": []
     },
     {
       "type": "DDLS",
@@ -395,7 +450,8 @@
       "package": "ZSALES",
       "author": "DEV_ANNA",
       "idleProcedures": [],
-      "findings": []
+      "findings": [],
+      "entryPoints": []
     },
     {
       "type": "DDLS",
@@ -420,7 +476,8 @@
       "package": "ZSALES",
       "author": "DEV_ANNA",
       "idleProcedures": [],
-      "findings": []
+      "findings": [],
+      "entryPoints": []
     },
     {
       "type": "DDLS",
@@ -445,7 +502,8 @@
       "package": "ZSALES",
       "author": "DEV_ANNA",
       "idleProcedures": [],
-      "findings": []
+      "findings": [],
+      "entryPoints": []
     },
     {
       "type": "DDLS",
@@ -470,7 +528,8 @@
       "package": "ZSALES",
       "author": "DEV_ANNA",
       "idleProcedures": [],
-      "findings": []
+      "findings": [],
+      "entryPoints": []
     },
     {
       "type": "DDLS",
@@ -495,7 +554,8 @@
       "package": "ZSALES",
       "author": "DEV_ANNA",
       "idleProcedures": [],
-      "findings": []
+      "findings": [],
+      "entryPoints": []
     },
     {
       "type": "FUGR",
@@ -520,7 +580,16 @@
       "package": "ZSALES",
       "author": "DEV_ANNA",
       "idleProcedures": [],
-      "findings": []
+      "findings": [],
+      "entryPoints": [
+        {
+          "type": "C",
+          "kind": "remote function call",
+          "name": "Z_SALES_GET_STATUS",
+          "executions": 310,
+          "lastUsed": "2026-10-29"
+        }
+      ]
     },
     {
       "type": "INTF",
@@ -545,7 +614,8 @@
       "package": "ZSALES",
       "author": "DEV_ANNA",
       "idleProcedures": [],
-      "findings": []
+      "findings": [],
+      "entryPoints": []
     },
     {
       "type": "PROG",
@@ -570,7 +640,8 @@
       "package": "ZSALES_LEGACY",
       "author": "DEV_BEN",
       "idleProcedures": [],
-      "findings": []
+      "findings": [],
+      "entryPoints": []
     },
     {
       "type": "PROG",
@@ -595,7 +666,8 @@
       "package": "ZSALES_LEGACY",
       "author": "DEV_BEN",
       "idleProcedures": [],
-      "findings": []
+      "findings": [],
+      "entryPoints": []
     }
   ]
 }

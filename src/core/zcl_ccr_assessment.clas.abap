@@ -141,10 +141,25 @@ CLASS zcl_ccr_assessment DEFINITION
       IMPORTING places        TYPE zif_ccr_assessment=>places
       RETURNING VALUE(result) TYPE string_table.
 
-    "! Package, author, idle procedures and - when asked for - the findings of every object.
+    "! Package, author, idle procedures and - when asked for - the findings and the entry
+    "! points of every object.
     METHODS details_of
       IMPORTING with_findings TYPE abap_bool
       RETURNING VALUE(result) TYPE zif_ccr_export=>object_details.
+
+    "! Gives the objects that ran their entry points with the most executions, at most
+    "! EXPORT_ENTRY_POINTS each.
+    METHODS add_entry_points
+      CHANGING details TYPE zif_ccr_export=>object_details.
+
+    "! The objects of the assessment with executions of their own.
+    METHODS objects_that_ran
+      RETURNING VALUE(result) TYPE zif_ccr_classifier=>object_keys.
+
+    "! The kind of an entry point in words, by its root type; the code itself when unknown.
+    METHODS kind_of
+      IMPORTING root_type     TYPE zif_ccr_assessor=>entry_point-root_type
+      RETURNING VALUE(result) TYPE zif_ccr_assessor=>entry_point-kind.
 
     "! The clean core findings of an object with the SAP object each one uses, in the order of
     "! include and line.
@@ -473,6 +488,60 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
   ENDMETHOD.
 
 
+  METHOD zif_ccr_assessment~entry_points_of.
+    LOOP AT usage_ids REFERENCE INTO DATA(usage_id).
+      DATA(entry_points) = usage_reader->entry_points( usage_id = usage_id->*
+                                                       objects  = objects ).
+      LOOP AT entry_points REFERENCE INTO DATA(entry_point).
+        IF NOT line_exists( result[ object_type = entry_point->object_type
+                                    object_name = entry_point->object_name
+                                    root_type   = entry_point->root_type
+                                    root_name   = entry_point->root_name ] ).
+          entry_point->kind = kind_of( entry_point->root_type ).
+          INSERT entry_point->* INTO TABLE result.
+          CONTINUE.
+        ENDIF.
+        DATA(total) = REF #( result[ object_type = entry_point->object_type
+                                     object_name = entry_point->object_name
+                                     root_type   = entry_point->root_type
+                                     root_name   = entry_point->root_name ] ).
+        total->executions += entry_point->executions.
+        total->last_used   = COND #( WHEN entry_point->last_used > total->last_used
+                                     THEN entry_point->last_used
+                                     ELSE total->last_used ).
+      ENDLOOP.
+    ENDLOOP.
+    SORT result BY object_type object_name executions DESCENDING root_type root_name.
+  ENDMETHOD.
+
+
+  METHOD kind_of.
+    " the fixed values of the root type in the usage data (domain SCMON_ROOTTYPE)
+    result = SWITCH #( root_type
+                       WHEN 'T' THEN `transaction`
+                       WHEN 'S' THEN `report`
+                       WHEN 'B' THEN `batch job`
+                       WHEN 'C' THEN `remote function call`
+                       WHEN 'U' THEN `URL`
+                       WHEN 'O' THEN `OData V2 service`
+                       WHEN '4' THEN `OData V4 service`
+                       WHEN 'V' THEN `update task`
+                       WHEN 'D' THEN `daemon`
+                       WHEN 'A' THEN `InA service`
+                       WHEN 'Q' THEN `SQL service`
+                       WHEN 'I' THEN `initial`
+                       ELSE root_type ).
+  ENDMETHOD.
+
+
+  METHOD objects_that_ran.
+    LOOP AT assessments REFERENCE INTO DATA(assessment) WHERE executions > 0.
+      INSERT VALUE #( object_type = assessment->object_type
+                      object_name = assessment->object_name ) INTO TABLE result.
+    ENDLOOP.
+  ENDMETHOD.
+
+
   METHOD details_of.
     LOOP AT assessments REFERENCE INTO DATA(assessment).
       DATA(object) = VALUE zif_ccr_classifier=>object_key(
@@ -488,6 +557,26 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
                       findings        = COND #( WHEN     with_findings = abap_true
                                                      AND assessment->level <> zif_ccr_level_rules=>level-a
                                                 THEN findings_of( assessment->* ) ) ) INTO TABLE result.
+    ENDLOOP.
+    IF with_findings = abap_true.
+      add_entry_points( CHANGING details = result ).
+    ENDIF.
+  ENDMETHOD.
+
+
+  METHOD add_entry_points.
+    " one read for all objects that ran; they come sorted, the most executions first
+    DATA(entry_points) = zif_ccr_assessment~entry_points_of( objects_that_ran( ) ).
+    LOOP AT entry_points REFERENCE INTO DATA(entry_point).
+      IF NOT line_exists( details[ object_type = entry_point->object_type
+                                   object_name = entry_point->object_name ] ).
+        CONTINUE.
+      ENDIF.
+      DATA(detail) = REF #( details[ object_type = entry_point->object_type
+                                     object_name = entry_point->object_name ] ).
+      IF lines( detail->entry_points ) < zif_ccr_assessment=>export_entry_points.
+        INSERT entry_point->* INTO TABLE detail->entry_points.
+      ENDIF.
     ENDLOOP.
   ENDMETHOD.
 

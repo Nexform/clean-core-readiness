@@ -11,7 +11,7 @@ The file comes from the ABAP report `Z_CCR_READINESS` (github.com/Nexform/clean-
 
 - **Levels.** A: released APIs only. B: classic APIs. C: internal SAP objects. D: not allowed (modifications, critical statements, objects without API). An object's level is the worst level among its clean core findings.
 - **Debt score.** Findings weighted by level with `summary.debtWeights`, by default B 1, C 3, D 10. These are the tool's own weights, not SAP's. Sums are comparable between files with the same weights, not with SAP Cloud ALM figures.
-- **Schema.** `schemaVersion` 2 has `packages`, and per object `package`, `author`, `idleProcedures`, `findings` and `retireCluster`. A file without `schemaVersion` is version 1 and has counts only.
+- **Schema.** `schemaVersion` 2 has `packages`, `trend`, and per object `package`, `author`, `idleProcedures`, `findings`, `entryPoints` and `retireCluster`. A file without `schemaVersion` is version 1 and has counts only.
 - **Usage.** `USED` is measured by SUSG. `DERIVED` means a related object that is in use uses it (`relatedBy` says how: a called service, a CDS view that reads it, a class that ran). `UNKNOWN` means the usage cannot be measured: it is never "not used". For an `UNKNOWN` object, `relatedBy` can give a reason: `ASSOCIATION` (a view in use only points to it), `LOCAL REFERRER` (only code in a local package refers to it), `NO CONSUMER` (nothing names it: review first, still do not delete without the owner). `NOT USED` means no execution in the period of the usage data (`usage.from` to `usage.to`). Usage data of less than a year can miss yearly jobs.
 - **Retire is a candidate, not a decision.** The owner of the code decides. Dynamic calls and references from configuration (BOPF, workflow) are not in the where-used index. Behavior pools go with their behavior definition (`RETIRE WITH BDEF`), BAdI classes with their enhancement implementation (`RETIRE WITH ENHO`). Objects with the same `retireCluster` above 0 refer to each other: they go together or not at all. `LOCAL REFERRER` on a Retire row names local test code that will break.
 - **Next step** is the tool's first action per object, in this order:
@@ -41,7 +41,7 @@ Use this when you can change ABAP code and run ATC in the system, for example th
    - `DELETE PROCEDURE`: delete only the procedures in `idleProcedures`, after you checked in the system that nothing calls them (where-used) and that they are not redefined or called dynamically. Ask the user before deleting a public method.
    - `USE SUCCESSOR`: replace the use of `sapObject` with `successor` at the given lines. A successor is rarely a drop-in: check field names, keys and authorization checks, and keep the behavior.
    - `REMEDIATE` without successor: stop and ask; there is no mechanical fix.
-4. **Verify.** Run the unit tests of the object, then ATC with the clean core check variant on the object. The findings you worked on must be gone and no new ones there.
+4. **Verify.** Run the unit tests of the object, then ATC with the clean core check variant on the object. The findings you worked on must be gone and no new ones there. Tell the user what to test by hand: `entryPoints[]` names the transactions, reports, jobs and services that reach the object, the most used first.
 5. **Measure.** After the next full ATC run, the user exports again and compares with the previous run in the report (*Compare with run*): the object shows `BETTER` and the fixed findings.
 
 Never retire (delete) an object in this loop. Retire needs the owner.

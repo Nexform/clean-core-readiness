@@ -146,8 +146,12 @@ CLASS ltd_usage_reader DEFINITION FINAL FOR TESTING.
     DATA second_id TYPE zif_ccr_usage_reader=>data_set-usage_id.
     DATA second_usages TYPE zif_ccr_assessor=>object_usages.
     DATA second_procedure_usages TYPE owner_usages.
+    DATA given_entry_points TYPE zif_ccr_assessor=>entry_point_list.
+    DATA second_entry_points TYPE zif_ccr_assessor=>entry_point_list.
 
     DATA asked_usage_id TYPE zif_ccr_usage_reader=>data_set-usage_id.
+    "! The object names of every call of ENTRY_POINTS, in the order of the calls
+    DATA entry_point_requests TYPE string_table.
     "! The object names of every call of USAGES, in the order of the calls
     DATA usage_requests TYPE string_table.
     DATA call_reads TYPE i.
@@ -177,6 +181,22 @@ CLASS ltd_usage_reader IMPLEMENTATION.
   METHOD zif_ccr_usage_reader~service_calls.
     call_reads += 1.
     result = given_calls.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_usage_reader~entry_points.
+    DATA(rows) = COND zif_ccr_assessor=>entry_point_list( WHEN second_id IS NOT INITIAL AND usage_id = second_id
+                                                          THEN second_entry_points
+                                                          ELSE given_entry_points ).
+    DATA(names) = ``.
+    LOOP AT objects REFERENCE INTO DATA(object).
+      names = |{ names } { object->object_name }|.
+      LOOP AT rows REFERENCE INTO DATA(given)
+           WHERE object_type = object->object_type AND object_name = object->object_name.
+        INSERT given->* INTO TABLE result.
+      ENDLOOP.
+    ENDLOOP.
+    INSERT condense( names ) INTO TABLE entry_point_requests.
   ENDMETHOD.
 
 
@@ -299,6 +319,16 @@ CLASS ltc_assessment DEFINITION FINAL FOR TESTING
     "! finding; in week 44 ZCL_RAN had two level C findings beside it.
     METHODS given_three_weeks
       RETURNING VALUE(result) TYPE REF TO ltd_run_history.
+
+    "! ZCL_RAN was reached by transaction ZSALES 30 times and by report ZSALES_LIST 400 times
+    METHODS given_two_entry_points.
+
+    METHODS when_entry_points_then_most FOR TESTING.
+    METHODS when_two_sets_entry_added_up FOR TESTING.
+    METHODS when_new_root_type_then_code FOR TESTING.
+    METHODS when_export_then_entry_points FOR TESTING.
+    METHODS when_no_findings_no_entry_read FOR TESTING.
+    METHODS when_many_entry_points_top_ten FOR TESTING.
 
     METHODS when_series_then_trend FOR TESTING.
     METHODS when_no_series_then_no_trend FOR TESTING.
@@ -1680,6 +1710,149 @@ CLASS ltc_assessment IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( act = report-trend
                                         exp = trend
                                         msg = `The export carries the trend it is given` ).
+  ENDMETHOD.
+
+
+  METHOD given_two_entry_points.
+    given_two_classes( ).
+    usage_reader->given_entry_points = VALUE #(
+      ( object_type = 'CLAS' object_name = 'ZCL_RAN' root_type = 'T' root_name = 'ZSALES' executions = 30
+        last_used = '20261001' )
+      ( object_type = 'CLAS' object_name = 'ZCL_RAN' root_type = 'S' root_name = 'ZSALES_LIST' executions = 400
+        last_used = '20261021' ) ).
+    assess( ).
+  ENDMETHOD.
+
+
+  METHOD when_entry_points_then_most.
+    " ARRANGE
+    given_two_entry_points( ).
+
+    " ACT
+    DATA(entry_points) = cut->entry_points_of( VALUE #( ( object_type = 'CLAS' object_name = 'ZCL_RAN' ) ) ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals(
+      act = entry_points
+      exp = VALUE zif_ccr_assessor=>entry_point_list(
+              ( object_type = 'CLAS' object_name = 'ZCL_RAN' root_type = 'S' root_name = 'ZSALES_LIST'
+                kind = 'report' executions = 400 last_used = '20261021' )
+              ( object_type = 'CLAS' object_name = 'ZCL_RAN' root_type = 'T' root_name = 'ZSALES'
+                kind = 'transaction' executions = 30 last_used = '20261001' ) )
+      msg = `The entry point with the most executions first, each with its kind in words` ).
+  ENDMETHOD.
+
+
+  METHOD when_two_sets_entry_added_up.
+    " ARRANGE the transaction also ran ZCL_RAN in production, and there a job did too
+    given_two_entry_points( ).
+    INSERT production_data INTO TABLE usage_ids.
+    usage_reader->second_id = production_data.
+    usage_reader->second_entry_points = VALUE #(
+      ( object_type = 'CLAS' object_name = 'ZCL_RAN' root_type = 'T' root_name = 'ZSALES' executions = 1000
+        last_used = '20261203' )
+      ( object_type = 'CLAS' object_name = 'ZCL_RAN' root_type = 'B' root_name = 'ZSALES_NIGHTLY' executions = 7
+        last_used = '20261202' ) ).
+    assess( ).
+
+    " ACT
+    DATA(entry_points) = cut->entry_points_of( VALUE #( ( object_type = 'CLAS' object_name = 'ZCL_RAN' ) ) ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals(
+      act = entry_points
+      exp = VALUE zif_ccr_assessor=>entry_point_list(
+              ( object_type = 'CLAS' object_name = 'ZCL_RAN' root_type = 'T' root_name = 'ZSALES'
+                kind = 'transaction' executions = 1030 last_used = '20261203' )
+              ( object_type = 'CLAS' object_name = 'ZCL_RAN' root_type = 'S' root_name = 'ZSALES_LIST'
+                kind = 'report' executions = 400 last_used = '20261021' )
+              ( object_type = 'CLAS' object_name = 'ZCL_RAN' root_type = 'B' root_name = 'ZSALES_NIGHTLY'
+                kind = 'batch job' executions = 7 last_used = '20261202' ) )
+      msg = `The same entry point of two data sets is one row: executions added, newest last use` ).
+  ENDMETHOD.
+
+
+  METHOD when_new_root_type_then_code.
+    " ARRANGE a root type this tool has no word for
+    given_two_classes( ).
+    usage_reader->given_entry_points = VALUE #(
+      ( object_type = 'CLAS' object_name = 'ZCL_RAN' root_type = 'X' root_name = 'SOMETHING_NEW' executions = 1 ) ).
+    assess( ).
+
+    " ACT
+    DATA(entry_points) = cut->entry_points_of( VALUE #( ( object_type = 'CLAS' object_name = 'ZCL_RAN' ) ) ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = entry_points[ 1 ]-kind
+                                        exp = 'X'
+                                        msg = `An unknown root type shows as its code` ).
+  ENDMETHOD.
+
+
+  METHOD when_export_then_entry_points.
+    " ARRANGE
+    given_two_entry_points( ).
+
+    " ACT
+    DATA(report) = cut->export_data( run           = VALUE #( )
+                                     data_sets     = VALUE #( )
+                                     created_on    = '20261206'
+                                     with_findings = abap_true ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals(
+      act = VALUE string_table( FOR entry_point IN report-details[ object_name = 'ZCL_RAN' ]-entry_points
+                                ( |{ entry_point-root_name }| ) )
+      exp = VALUE string_table( ( `ZSALES_LIST` ) ( `ZSALES` ) )
+      msg = `The object that ran comes with its entry points` ).
+    cl_abap_unit_assert=>assert_initial( act = report-details[ object_name = 'ZCL_IDLE' ]-entry_points
+                                         msg = `An object that did not run has none` ).
+    cl_abap_unit_assert=>assert_equals( act = usage_reader->entry_point_requests
+                                        exp = VALUE string_table( ( `ZCL_RAN` ) )
+                                        msg = `One read, for the objects that ran only` ).
+  ENDMETHOD.
+
+
+  METHOD when_no_findings_no_entry_read.
+    " ARRANGE
+    given_two_entry_points( ).
+
+    " ACT the export for the HTML page, without findings
+    DATA(report) = cut->export_data( run        = VALUE #( )
+                                     data_sets  = VALUE #( )
+                                     created_on = '20261206' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_initial( act = report-details[ object_name = 'ZCL_RAN' ]-entry_points
+                                         msg = `No entry points without the findings` ).
+    cl_abap_unit_assert=>assert_initial( act = usage_reader->entry_point_requests
+                                         msg = `and no read of them` ).
+  ENDMETHOD.
+
+
+  METHOD when_many_entry_points_top_ten.
+    " ARRANGE twelve reports ran ZCL_RAN, report 12 most often
+    given_two_classes( ).
+    usage_reader->given_entry_points = VALUE #(
+      FOR number = 1 UNTIL number > 12
+      ( object_type = 'CLAS' object_name = 'ZCL_RAN' root_type = 'S' root_name = |ZREPORT_{ number }|
+        executions = number * 10 ) ).
+    assess( ).
+
+    " ACT
+    DATA(report) = cut->export_data( run           = VALUE #( )
+                                     data_sets     = VALUE #( )
+                                     created_on    = '20261206'
+                                     with_findings = abap_true ).
+
+    " ASSERT
+    DATA(entry_points) = report-details[ object_name = 'ZCL_RAN' ]-entry_points.
+    cl_abap_unit_assert=>assert_equals( act = lines( entry_points )
+                                        exp = zif_ccr_assessment=>export_entry_points
+                                        msg = `The export keeps the entry points with the most executions` ).
+    cl_abap_unit_assert=>assert_equals( act = entry_points[ lines( entry_points ) ]-root_name
+                                        exp = 'ZREPORT_3'
+                                        msg = `Reports 12 down to 3: the two with the fewest executions are left out` ).
   ENDMETHOD.
 
 ENDCLASS.

@@ -260,6 +260,31 @@ CLASS zcl_ccr_sample IMPLEMENTATION.
   ENDMETHOD.
 
 
+  METHOD zif_ccr_usage_reader~entry_points.
+    DATA(all_entry_points) = VALUE zif_ccr_assessor=>entry_point_list(
+      ( object_type = 'CLAS' object_name = 'ZBP_C_SALESORDER' root_type = '4'
+        root_name = '/SAP/OPU/ODATA4/SAP/ZUI_SALESORDER_O4/SRVD' executions = 1820 last_used = '20261128' )
+      ( object_type = 'CLAS' object_name = 'ZCL_SALES_LEGACY_API' root_type = 'B' root_name = 'ZSALES_NIGHTLY_EXPORT'
+        executions = 96 last_used = '20261117' )
+      ( object_type = 'CLAS' object_name = 'ZCL_SALES_ORDER' root_type = '4'
+        root_name = '/SAP/OPU/ODATA4/SAP/ZUI_SALESORDER_O4/SRVD' executions = 31200 last_used = '20261130' )
+      ( object_type = 'CLAS' object_name = 'ZCL_SALES_ORDER' root_type = 'T' root_name = 'ZSALES_MONITOR'
+        executions = 14010 last_used = '20261127' )
+      ( object_type = 'CLAS' object_name = 'ZCL_SALES_ORDER' root_type = 'S' root_name = 'ZSALES_RECALCULATE'
+        executions = 600 last_used = '20261101' )
+      ( object_type = 'CLAS' object_name = 'ZCL_SALES_PRICING' root_type = '4'
+        root_name = '/SAP/OPU/ODATA4/SAP/ZUI_SALESORDER_O4/SRVD' executions = 12044 last_used = '20261130' )
+      ( object_type = 'FUGR' object_name = 'ZSALES_RFC' root_type = 'C' root_name = 'Z_SALES_GET_STATUS'
+        executions = 310 last_used = '20261029' ) ).
+    LOOP AT all_entry_points REFERENCE INTO DATA(entry_point).
+      IF line_exists( objects[ object_type = entry_point->object_type
+                               object_name = entry_point->object_name ] ).
+        INSERT entry_point->* INTO TABLE result.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+
   METHOD zif_ccr_usage_reader~service_calls.
     result = VALUE #( ( root_type = '4' root_name = '/SAP/OPU/ODATA4/SAP/ZUI_SALESORDER_O4/SRVD'
                         executions = 5230 last_used = '20261130' ) ).

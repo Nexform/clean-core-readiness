@@ -40,6 +40,8 @@ CLASS zcl_ccr_export DEFINITION
     CONSTANTS schema_version TYPE i VALUE 2.
     "! Number of objects in the plain text
     CONSTANTS text_objects TYPE i VALUE 10.
+    "! Number of entry points of an object that its brief names
+    CONSTANTS brief_entry_points_shown TYPE i VALUE 5.
 
     "! "key":value - VALUE is JSON already
     METHODS member
@@ -147,6 +149,16 @@ CLASS zcl_ccr_export DEFINITION
 
     METHODS package_json
       IMPORTING package       TYPE zif_ccr_assessor=>package_summary
+      RETURNING VALUE(result) TYPE string.
+
+    METHODS entry_point_json
+      IMPORTING entry_point   TYPE zif_ccr_assessor=>entry_point
+      RETURNING VALUE(result) TYPE string.
+
+    "! "  Reached by: transaction ZSALES (120), report ZSALES_LIST (4), and 3 more" with a line
+    "! break: the entry points with the most executions. Empty without an entry point.
+    METHODS brief_entry_points
+      IMPORTING entry_points  TYPE zif_ccr_assessor=>entry_point_list
       RETURNING VALUE(result) TYPE string.
 
     METHODS trend_json
@@ -351,7 +363,34 @@ CLASS zcl_ccr_export IMPLEMENTATION.
                                                                           ( json_text( procedure ) ) ) ) ) )
                                    ( member( key   = `findings`
                                              value = json_array( VALUE #( FOR finding IN detail-findings
-                                                                          ( finding_json( finding ) ) ) ) ) ) ) ).
+                                                                          ( finding_json( finding ) ) ) ) ) )
+                                   ( member( key   = `entryPoints`
+                                             value = json_array( VALUE #(
+                                               FOR entry_point IN detail-entry_points
+                                               ( entry_point_json( entry_point ) ) ) ) ) ) ) ).
+  ENDMETHOD.
+
+
+  METHOD entry_point_json.
+    DATA(e) = entry_point.
+    result = json_object( VALUE #( ( member( key = `type`       value = json_text( e-root_type ) ) )
+                                   ( member( key = `kind`       value = json_text( e-kind ) ) )
+                                   ( member( key = `name`       value = json_text( e-root_name ) ) )
+                                   ( member( key = `executions` value = json_number( e-executions ) ) )
+                                   ( member( key = `lastUsed`   value = json_date( e-last_used ) ) ) ) ).
+  ENDMETHOD.
+
+
+  METHOD brief_entry_points.
+    IF entry_points IS INITIAL.
+      RETURN.
+    ENDIF.
+    LOOP AT entry_points REFERENCE INTO DATA(entry_point) TO brief_entry_points_shown.
+      result = result && COND string( WHEN result IS NOT INITIAL THEN `, ` )
+            && |{ entry_point->kind } { entry_point->root_name } ({ entry_point->executions })|.
+    ENDLOOP.
+    DATA(more) = lines( entry_points ) - brief_entry_points_shown.
+    result = |  Reached by: { result }| && COND string( WHEN more > 0 THEN |, and { more } more| ) && |\n|.
   ENDMETHOD.
 
 
@@ -418,6 +457,7 @@ CLASS zcl_ccr_export IMPLEMENTATION.
           && COND string( WHEN a-related_by IS NOT INITIAL
                           THEN |; related by { a-related_by } { a-related_object }| )
           && |\n  Next step: { a-next_step }\n|
+          && brief_entry_points( detail-entry_points )
           && brief_findings( detail ).
   ENDMETHOD.
 

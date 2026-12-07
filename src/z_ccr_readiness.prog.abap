@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.28 ()               \   #*
+*#      |       __)    /        Version: 1.29 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -187,6 +187,12 @@
 *&--------------------------------------------------------------------&*
 *& Description    : Trend over the runs of the ATC run series in the   *
 *&                  header, the JSON file and the HTML page            *
+*& Author         : George Drakos                                      *
+*& Date           : 07/12/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
+*& Description    : Entry points of an object: double click on         *
+*&                  Usage, Executions or Last used; in the JSON file   *
 *& Author         : George Drakos                                      *
 *& Date           : 07/12/2026                                         *
 *& Change Request :                                                    *
@@ -405,6 +411,8 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
     DATA finding_list TYPE finding_rows.
     "! The object whose findings the popup shows
     DATA popup_object TYPE zif_ccr_assessor=>assessment.
+    "! The rows of the entry point popup - they live as long as the popup
+    DATA entry_point_list TYPE zif_ccr_assessor=>entry_point_list.
     DATA reader TYPE REF TO zif_ccr_atc_reader.
     "! The assessment the list shows: it finds the procedure of a finding and whether it ran
     DATA flow TYPE REF TO zif_ccr_assessment.
@@ -448,9 +456,16 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
     METHODS set_look
       IMPORTING alv TYPE REF TO cl_salv_table.
 
+    "! A double click on the usage of an object - Usage, Executions, Last used - shows how the
+    "! object is reached; anywhere else in the row, its findings.
     METHODS on_double_click
       FOR EVENT double_click OF cl_salv_events_table
-      IMPORTING row.
+      IMPORTING row column.
+
+    "! The entry points of an object in a popup: what started its code, how often and when
+    "! last. A message when the usage data has none for it.
+    METHODS show_entry_points
+      IMPORTING assessment TYPE zif_ccr_assessor=>assessment.
 
     METHODS on_object_click
       FOR EVENT link_click OF cl_salv_events_table
@@ -1163,7 +1178,43 @@ CLASS lcl_alv IMPLEMENTATION.
     IF NOT line_exists( rows[ row ] ).
       RETURN.
     ENDIF.
-    show_findings( CORRESPONDING #( rows[ row ] ) ).
+    IF column = 'USAGE_STATE' OR column = 'EXECUTIONS' OR column = 'LAST_USED'.
+      show_entry_points( CORRESPONDING #( rows[ row ] ) ).
+    ELSE.
+      show_findings( CORRESPONDING #( rows[ row ] ) ).
+    ENDIF.
+  ENDMETHOD.
+
+
+  METHOD show_entry_points.
+    entry_point_list = flow->entry_points_of( VALUE #( ( object_type = assessment-object_type
+                                                         object_name = assessment-object_name ) ) ).
+    IF entry_point_list IS INITIAL.
+      MESSAGE TEXT-e15 TYPE 'S'.
+      RETURN.
+    ENDIF.
+    TRY.
+        cl_salv_table=>factory( IMPORTING r_salv_table = DATA(popup)
+                                CHANGING  t_table      = entry_point_list ).
+        popup->set_screen_popup( start_column = 10
+                                 end_column   = 130
+                                 start_line   = 3
+                                 end_line     = 20 ).
+        popup->get_display_settings( )->set_list_header( |{ TEXT-t07 } { assessment-object_name }| ).
+        popup->get_display_settings( )->set_striped_pattern( abap_true ).
+        popup->get_columns( )->set_optimize( ).
+        name_columns( columns = popup->get_columns( )
+                      texts   = VALUE #( ( name = 'KIND'       text = TEXT-c67 )
+                                         ( name = 'ROOT_NAME'  text = TEXT-c68 )
+                                         ( name = 'EXECUTIONS' text = TEXT-c08 )
+                                         ( name = 'LAST_USED'  text = TEXT-c09 ) ) ).
+        popup->get_columns( )->get_column( 'OBJECT_TYPE' )->set_technical( abap_true ).
+        popup->get_columns( )->get_column( 'OBJECT_NAME' )->set_technical( abap_true ).
+        popup->get_columns( )->get_column( 'ROOT_TYPE' )->set_technical( abap_true ).
+        popup->display( ).
+      CATCH cx_salv_msg cx_salv_not_found INTO DATA(failure).
+        MESSAGE failure TYPE 'S' DISPLAY LIKE 'E'.
+    ENDTRY.
   ENDMETHOD.
 
 

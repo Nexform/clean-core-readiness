@@ -26,6 +26,10 @@ All notable changes to this project are listed here. The format follows
   the highest debt (when there is more than one). The worklist has the column *Author*.
 - Sample output without a system: `docs/sample` holds the JSON and the HTML summary for a
   made-up package, built in CI from the real assessment and export classes.
+- Entry points. A double click on *Usage*, *Executions* or *Last used* of an object shows how
+  it is reached in the usage data: transaction, report, batch job, remote function call, OData
+  service or URL, with executions and last use. The JSON file has the ten most used per object
+  (`entryPoints`), the brief of an object names five.
 - Trend. For a run of an ATC run series, clean core share and debt score of the assessed
   objects by each run of the series that ATC still keeps (at most 12): a line *Trend* in the
   header, a table with bars in the HTML, `trend` in the JSON, a line in the console text. The

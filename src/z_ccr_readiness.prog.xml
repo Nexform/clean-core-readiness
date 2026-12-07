@@ -438,6 +438,18 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>C67</KEY>
+     <ENTRY>Kind</ENTRY>
+     <LENGTH>4</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>C68</KEY>
+     <ENTRY>Name</ENTRY>
+     <LENGTH>4</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>E01</KEY>
      <ENTRY>The ATC run is not a complete run of this check variant</ENTRY>
      <LENGTH>55</LENGTH>
@@ -519,6 +531,12 @@
      <KEY>E14</KEY>
      <ENTRY>Debt weights: no value below zero, and at least one above zero</ENTRY>
      <LENGTH>62</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>E15</KEY>
+     <ENTRY>No entry point in the usage data: the object did not run, or its usage is not measured</ENTRY>
+     <LENGTH>86</LENGTH>
     </item>
     <item>
      <ID>I</ID>
@@ -825,6 +843,12 @@
      <KEY>T06</KEY>
      <ENTRY>package depth</ENTRY>
      <LENGTH>13</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>T07</KEY>
+     <ENTRY>Entry points of</ENTRY>
+     <LENGTH>15</LENGTH>
     </item>
     <item>
      <ID>R</ID>
