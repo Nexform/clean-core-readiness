@@ -205,6 +205,11 @@ CLASS zcl_ccr_atc_reader DEFINITION
       IMPORTING pools         TYPE pool_definition_list
       RETURNING VALUE(result) TYPE reference_list.
 
+    "! The function groups among the objects, each with the name of its main program.
+    METHODS groups_among
+      IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
+      RETURNING VALUE(result) TYPE group_program_list.
+
     "! Includes that call a function module of a function group of the list.
     METHODS function_references
       IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
@@ -703,12 +708,34 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
   ENDMETHOD.
 
 
+  METHOD zif_ccr_atc_reader~function_modules.
+    DATA(groups) = groups_among( objects ).
+    IF groups IS INITIAL.
+      RETURN.
+    ENDIF.
+    " TFDIR has the function modules of a main program with the number of their include
+    SELECT FROM @groups AS group_row
+      INNER JOIN tfdir AS function_module
+        ON function_module~pname = group_row~main_program
+      FIELDS group_row~object_name    AS function_group,
+             function_module~funcname AS function_module,
+             function_module~include  AS include_number
+      ORDER BY group_row~object_name, function_module~funcname
+      INTO CORRESPONDING FIELDS OF TABLE @result.
+  ENDMETHOD.
+
+
+  METHOD groups_among.
+    result = VALUE #( FOR checked IN objects
+                      WHERE ( object_type = function_group_type )
+                      ( object_type  = checked-object_type
+                        object_name  = checked-object_name
+                        main_program = main_program_of( checked-object_name ) ) ).
+  ENDMETHOD.
+
+
   METHOD function_references.
-    DATA(groups) = VALUE group_program_list( FOR checked IN objects
-                                             WHERE ( object_type = function_group_type )
-                                             ( object_type  = checked-object_type
-                                               object_name  = checked-object_name
-                                               main_program = main_program_of( checked-object_name ) ) ).
+    DATA(groups) = groups_among( objects ).
     IF groups IS INITIAL.
       RETURN.
     ENDIF.

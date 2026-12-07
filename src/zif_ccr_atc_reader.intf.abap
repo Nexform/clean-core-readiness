@@ -57,6 +57,15 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
          END OF ddl_source.
   TYPES ddl_source_list TYPE STANDARD TABLE OF ddl_source WITH EMPTY KEY.
 
+  "! A function module of a function group. INCLUDE_NUMBER is the number of its include in
+  "! the group: the include is named L, the name of the group, U and this number.
+  TYPES: BEGIN OF group_function,
+           function_group  TYPE zif_ccr_level_rules=>object_name,
+           function_module TYPE zif_ccr_level_rules=>object_name,
+           include_number  TYPE n LENGTH 2,
+         END OF group_function.
+  TYPES group_function_list TYPE STANDARD TABLE OF group_function WITH EMPTY KEY.
+
   "! A package with the package it lies in
   TYPES: BEGIN OF superpackage,
            package TYPE zif_ccr_classifier=>package_name,
@@ -164,6 +173,14 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
   METHODS ddl_sources
     IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
     RETURNING VALUE(result) TYPE ddl_source_list.
+
+  "! The function modules of the function groups among the objects.
+  "!
+  "! @parameter objects | Objects of any type - only function groups are looked at
+  "! @parameter result  | One row per function module
+  METHODS function_modules
+    IMPORTING objects       TYPE zif_ccr_classifier=>object_keys
+    RETURNING VALUE(result) TYPE group_function_list.
 
   "! The package tree, to count the objects of a package with those of the packages below it.
   "!

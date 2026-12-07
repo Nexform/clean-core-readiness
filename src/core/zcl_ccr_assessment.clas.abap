@@ -173,11 +173,45 @@ CLASS zcl_ccr_assessment DEFINITION
       IMPORTING assessment    TYPE zif_ccr_assessor=>assessment
       RETURNING VALUE(result) TYPE zif_ccr_export=>findings.
 
-    "! The names of the successors of a finding, each once. ATC gives them as one text with a
-    "! label in front, "Successors: A, B", and can name one twice.
-    METHODS successors_of
-      IMPORTING text          TYPE string
-      RETURNING VALUE(result) TYPE string.
+    "! Where the findings of a function group count: its function modules by the name of
+    "! their include, as the findings name it
+    TYPES: BEGIN OF module_include,
+             function_group  TYPE zif_ccr_level_rules=>object_name,
+             include         TYPE zif_ccr_procedures=>include_name,
+             function_module TYPE zif_ccr_level_rules=>object_name,
+           END OF module_include.
+    TYPES module_includes TYPE SORTED TABLE OF module_include WITH UNIQUE KEY function_group include.
+
+    CONSTANTS: BEGIN OF object_kind,
+                 function_group  TYPE zif_ccr_level_rules=>object_type VALUE 'FUGR',
+                 function_module TYPE zif_ccr_level_rules=>object_type VALUE 'FUNC',
+               END OF object_kind.
+
+    "! The function groups of the assessment.
+    METHODS assessed_groups
+      RETURNING VALUE(result) TYPE zif_ccr_classifier=>object_keys.
+
+    "! The name of the include of a function module: L, the name of the group and U with the
+    "! number, after the namespace of the group if it has one - /ACME/LORDERSU01.
+    METHODS include_of
+      IMPORTING module        TYPE zif_ccr_atc_reader=>group_function
+      RETURNING VALUE(result) TYPE zif_ccr_procedures=>include_name.
+
+    "! The levels of the function modules and, for the findings in no function module, of the
+    "! groups: the findings of the run counted where their include says.
+    METHODS module_levels
+      IMPORTING modules       TYPE zif_ccr_atc_reader=>group_function_list
+                groups        TYPE zif_ccr_classifier=>object_keys
+      RETURNING VALUE(result) TYPE zif_ccr_classifier=>object_levels.
+
+    "! One row of the function module list: a function module, or with an empty name the rest
+    "! of its group.
+    METHODS module_row
+      IMPORTING function_group  TYPE zif_ccr_level_rules=>object_name
+                function_module TYPE zif_ccr_level_rules=>object_name OPTIONAL
+                levels          TYPE zif_ccr_classifier=>object_levels
+                usages          TYPE zif_ccr_procedures=>procedure_usages
+      RETURNING VALUE(result)   TYPE zif_ccr_assessment=>function_module_row.
 
     "! Include and line of the findings of one object that stand for a level.
     METHODS clean_core_places
@@ -494,6 +528,123 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
   ENDMETHOD.
 
 
+  METHOD zif_ccr_assessment~function_modules.
+    DATA(groups) = assessed_groups( ).
+    DATA(modules) = atc_reader->function_modules( groups ).
+    IF modules IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA(levels) = module_levels( modules = modules
+                                  groups  = groups ).
+    DATA(usages) = procedure_usages_of( groups ).
+    LOOP AT modules REFERENCE INTO DATA(module).
+      INSERT module_row( function_group  = module->function_group
+                         function_module = module->function_module
+                         levels          = levels
+                         usages          = usages ) INTO TABLE result.
+    ENDLOOP.
+    " findings in the top include, in forms or in local classes belong to no function module
+    LOOP AT levels REFERENCE INTO DATA(rest)
+         WHERE object_type = object_kind-function_group AND level <> zif_ccr_level_rules=>level-a.
+      INSERT module_row( function_group = rest->object_name
+                         levels         = levels
+                         usages         = usages ) INTO TABLE result.
+    ENDLOOP.
+    SORT result BY debt_score DESCENDING function_group function_module.
+  ENDMETHOD.
+
+
+  METHOD assessed_groups.
+    LOOP AT scope_objects REFERENCE INTO DATA(object) WHERE object_type = object_kind-function_group.
+      INSERT object->* INTO TABLE result.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD include_of.
+    DATA(name) = condense( module-function_group ).
+    IF find( val = name
+             sub = `/` ) <> 0.
+      result = |L{ name }U{ module-include_number }|.
+      RETURN.
+    ENDIF.
+    " /ACME/ORDERS: nothing before the first slash, the namespace, then the name
+    SPLIT name AT `/` INTO DATA(nothing) DATA(namespace) DATA(group_name) ##NEEDED.
+    result = |/{ namespace }/L{ group_name }U{ module-include_number }|.
+  ENDMETHOD.
+
+
+  METHOD module_levels.
+    DATA includes TYPE module_includes.
+    DATA findings TYPE zif_ccr_level_rules=>findings.
+
+    DATA(objects) = groups.
+    LOOP AT modules REFERENCE INTO DATA(module).
+      INSERT VALUE #( function_group  = module->function_group
+                      include         = include_of( module->* )
+                      function_module = module->function_module ) INTO TABLE includes.
+      INSERT VALUE #( object_type = object_kind-function_module
+                      object_name = module->function_module ) INTO TABLE objects.
+    ENDLOOP.
+    DATA(places) = atc_reader->finding_places( ).
+    LOOP AT places REFERENCE INTO DATA(place) WHERE object_type = object_kind-function_group.
+      DATA(finding) = CORRESPONDING zif_ccr_level_rules=>finding( place->* ).
+      IF line_exists( includes[ function_group = place->object_name
+                                include        = place->include ] ).
+        finding-object_type = object_kind-function_module.
+        finding-object_name = includes[ function_group = place->object_name
+                                        include        = place->include ]-function_module.
+      ENDIF.
+      INSERT finding INTO TABLE findings.
+    ENDLOOP.
+    DATA(classifier) = CAST zif_ccr_classifier( NEW zcl_ccr_classifier( rules   = level_rules
+                                                                        weights = assessor->applied_weights( ) ) ).
+    result = classifier->classify( findings = findings
+                                   objects  = objects ).
+  ENDMETHOD.
+
+
+  METHOD module_row.
+    DATA usage TYPE zif_ccr_procedures=>procedure_usage.
+
+    DATA(is_module) = xsdbool( function_module IS NOT INITIAL ).
+    DATA(level) = COND zif_ccr_classifier=>object_level(
+      WHEN is_module = abap_true
+      THEN VALUE #( levels[ object_type = object_kind-function_module
+                            object_name = function_module ] OPTIONAL )
+      ELSE VALUE #( levels[ object_type = object_kind-function_group
+                            object_name = function_group ] OPTIONAL ) ).
+    DATA(weights) = assessor->applied_weights( ).
+    DATA(group) = VALUE zif_ccr_assessor=>assessment( assessments[ object_type = object_kind-function_group
+                                                                   object_name = function_group ] OPTIONAL ).
+    " a function module is matched by its name alone, as the procedures of a finding are
+    LOOP AT usages REFERENCE INTO DATA(ran) WHERE name = function_module AND name IS NOT INITIAL.
+      usage-executions += ran->executions.
+      usage-last_used   = COND #( WHEN ran->last_used > usage-last_used THEN ran->last_used ELSE usage-last_used ).
+    ENDLOOP.
+    result = VALUE #(
+      function_group  = function_group
+      function_module = function_module
+      package         = VALUE #( scope_objects[ object_type = object_kind-function_group
+                                                object_name = function_group ]-package OPTIONAL )
+      level           = level-level
+      findings_b      = level-findings_b
+      findings_c      = level-findings_c
+      findings_d      = level-findings_d
+      debt_score      = level-findings_b * weights-b + level-findings_c * weights-c + level-findings_d * weights-d
+      potential_score = level-potential_score
+      " a function module that did not run goes with its group when the usage of the group
+      " is unknown; the rest of a group has the usage of the group
+      usage_state     = COND #( WHEN usage-executions > 0 THEN zif_ccr_assessor=>usage_state-used
+                                WHEN is_module = abap_false THEN group-usage_state
+                                WHEN group-usage_state = zif_ccr_assessor=>usage_state-unknown
+                                THEN zif_ccr_assessor=>usage_state-unknown
+                                ELSE zif_ccr_assessor=>usage_state-not_used )
+      executions      = usage-executions
+      last_used       = usage-last_used ).
+  ENDMETHOD.
+
+
   METHOD zif_ccr_assessment~entry_points_of.
     LOOP AT usage_ids REFERENCE INTO DATA(usage_id).
       DATA(entry_points) = usage_reader->entry_points( usage_id = usage_id->*
@@ -627,14 +778,15 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
                         message         = detail->message
                         sap_object_type = detail->ref_object_type
                         sap_object_name = detail->ref_object_name
-                        successor       = successors_of( detail->successor ) ) INTO TABLE result.
+                        successor       = zif_ccr_assessment~successor_names( detail->successor ) )
+               INTO TABLE result.
       ENDIF.
     ENDLOOP.
     SORT result BY include line.
   ENDMETHOD.
 
 
-  METHOD successors_of.
+  METHOD zif_ccr_assessment~successor_names.
     DATA unique TYPE string_table.
 
     DATA(names) = text.
