@@ -26,6 +26,9 @@ All notable changes to this project are listed here. The format follows
   the highest debt (when there is more than one). The worklist has the column *Author*.
 - Sample output without a system: `docs/sample` holds the JSON and the HTML summary for a
   made-up package, built in CI from the real assessment and export classes.
+- Authorization and transaction. The report and `ZCL_CCR_CONSOLE` ask for the display of
+  development objects (`S_DEVELOP`, activity 03) before they read anything, as transaction ATC
+  does. Transaction `Z_CCR` starts the report.
 - By function module. New output: the function modules of the function groups in scope as
   objects of their own, each with its level, its findings and its own executions. The worklist
   still counts a function group as one object.

@@ -132,6 +132,8 @@ CLASS zcl_ccr_atc_reader DEFINITION
     "! ENHOBJ: the class of a BAdI implementation is an element of type CLAS used as USEO
     "! (probe 1.6)
     CONSTANTS badi_class_usage TYPE enhobj-elemusage VALUE 'USEO'.
+    "! Activity "display" of the authorization object S_DEVELOP
+    CONSTANTS display_activity TYPE c LENGTH 2 VALUE '03'.
     "! CROSS type of a call of a function module (probe 1.7)
     CONSTANTS function_call TYPE cross-type VALUE 'F'.
     CONSTANTS:
@@ -315,6 +317,17 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
         AND run_header~is_complete      = @abap_true
       ORDER BY run_header~scheduled_on_ts DESCENDING
       INTO TABLE @result.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_atc_reader~display_allowed.
+    AUTHORITY-CHECK OBJECT 'S_DEVELOP'
+                    ID 'DEVCLASS' DUMMY
+                    ID 'OBJTYPE' DUMMY
+                    ID 'OBJNAME' DUMMY
+                    ID 'P_GROUP' DUMMY
+                    ID 'ACTVT' FIELD display_activity.
+    result = xsdbool( sy-subrc = 0 ).
   ENDMETHOD.
 
 

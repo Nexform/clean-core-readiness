@@ -78,6 +78,7 @@ This rule is the proposal of this project, not an SAP rule. *Retire* marks a can
 - An ATC result of a run with the clean core check variant (`ABAP_CLEAN_CORE_DEVELOPMENT` or your own copy).
 - Usage data collected with `SCMON` and aggregated with `SUSG`, best imported from the production system.
 - [abapGit](https://abapgit.org) to install.
+- For the user who runs the tool: the authorization to display development objects (`S_DEVELOP`, activity 03), which transaction ATC also asks for. The tool shows findings and source of every package you enter, and refuses to run without it.
 
 The tool is written in Standard ABAP because it reads ATC and SUSG objects that are not released. It does not run in ABAP Cloud or in S/4HANA Cloud Public Edition. Development and testing happen on S/4HANA 2025 Private Edition.
 
@@ -90,7 +91,7 @@ Then activate the objects. The package `Z_CCR_CORE` holds the logic and its ABAP
 
 ## Usage
 
-Run the report `Z_CCR_READINESS`.
+Start transaction `Z_CCR`, or run the report `Z_CCR_READINESS`.
 
 No ATC run yet? The two buttons at the top of the selection screen help: **How to run ATC** lists the steps to create a run series with the clean core variant, and **Open transaction ATC** goes there. The report itself starts no ATC run.
 
