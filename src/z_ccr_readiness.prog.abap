@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.29 ()               \   #*
+*#      |       __)    /        Version: 1.30 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -193,6 +193,12 @@
 *&--------------------------------------------------------------------&*
 *& Description    : Entry points of an object: double click on         *
 *&                  Usage, Executions or Last used; in the JSON file   *
+*& Author         : George Drakos                                      *
+*& Date           : 07/12/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
+*& Description    : Brief of an object to the clipboard: double click  *
+*&                  on Proposal or Next step                           *
 *& Author         : George Drakos                                      *
 *& Date           : 07/12/2026                                         *
 *& Change Request :                                                    *
@@ -457,7 +463,8 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
       IMPORTING alv TYPE REF TO cl_salv_table.
 
     "! A double click on the usage of an object - Usage, Executions, Last used - shows how the
-    "! object is reached; anywhere else in the row, its findings.
+    "! object is reached; on what to do with it - Proposal, Next step - copies its brief to the
+    "! clipboard; anywhere else in the row, it shows its findings.
     METHODS on_double_click
       FOR EVENT double_click OF cl_salv_events_table
       IMPORTING row column.
@@ -465,6 +472,11 @@ CLASS lcl_alv DEFINITION FINAL CREATE PUBLIC.
     "! The entry points of an object in a popup: what started its code, how often and when
     "! last. A message when the usage data has none for it.
     METHODS show_entry_points
+      IMPORTING assessment TYPE zif_ccr_assessor=>assessment.
+
+    "! The brief of an object on the clipboard, for a ticket or an AI chat: what it is, its
+    "! level and usage, the next step, how it is reached and where its findings are.
+    METHODS copy_brief
       IMPORTING assessment TYPE zif_ccr_assessor=>assessment.
 
     METHODS on_object_click
@@ -607,7 +619,8 @@ ENDCLASS.
 *&----------------------------------------------------------------------*
 *&CLASS lcl_download DEFINITION
 *&----------------------------------------------------------------------*
-"! Saves a text as a file on the PC, UTF-8, after the user chose where.
+"! Saves a text as a file on the PC, UTF-8, after the user chose where, or puts it on the
+"! clipboard of the PC.
 CLASS lcl_download DEFINITION FINAL CREATE PUBLIC.
 
   PUBLIC SECTION.
@@ -617,7 +630,19 @@ CLASS lcl_download DEFINITION FINAL CREATE PUBLIC.
       IMPORTING content   TYPE string
                 file_name TYPE string.
 
+    "! Puts a text on the clipboard, one line per line feed.
+    "!
+    "! @parameter text   | The text
+    "! @parameter result | Whether the SAP GUI took it
+    CLASS-METHODS copy
+      IMPORTING text          TYPE string
+      RETURNING VALUE(result) TYPE abap_bool.
+
   PRIVATE SECTION.
+    "! A line of the clipboard: the frontend takes a table of character lines
+    TYPES clipboard_line TYPE c LENGTH 1024.
+    TYPES clipboard_lines TYPE STANDARD TABLE OF clipboard_line WITH EMPTY KEY.
+
     "! SAP code page of UTF-8
     CONSTANTS utf_8 TYPE abap_encoding VALUE '4110'.
 
@@ -1178,10 +1203,27 @@ CLASS lcl_alv IMPLEMENTATION.
     IF NOT line_exists( rows[ row ] ).
       RETURN.
     ENDIF.
-    IF column = 'USAGE_STATE' OR column = 'EXECUTIONS' OR column = 'LAST_USED'.
-      show_entry_points( CORRESPONDING #( rows[ row ] ) ).
+    CASE column.
+      WHEN 'USAGE_STATE' OR 'EXECUTIONS' OR 'LAST_USED'.
+        show_entry_points( CORRESPONDING #( rows[ row ] ) ).
+      WHEN 'PROPOSAL' OR 'NEXT_STEP'.
+        copy_brief( CORRESPONDING #( rows[ row ] ) ).
+      WHEN OTHERS.
+        show_findings( CORRESPONDING #( rows[ row ] ) ).
+    ENDCASE.
+  ENDMETHOD.
+
+
+  METHOD copy_brief.
+    DATA(brief) = NEW zcl_ccr_export( )->zif_ccr_export~to_brief(
+      report      = flow->object_report( object_type = assessment-object_type
+                                         object_name = assessment-object_name )
+      object_type = assessment-object_type
+      object_name = assessment-object_name ).
+    IF lcl_download=>copy( brief ) = abap_true.
+      MESSAGE |{ TEXT-m02 } { assessment-object_name }| TYPE 'S'.
     ELSE.
-      show_findings( CORRESPONDING #( rows[ row ] ) ).
+      MESSAGE TEXT-e16 TYPE 'S' DISPLAY LIKE 'E'.
     ENDIF.
   ENDMETHOD.
 
@@ -1728,6 +1770,19 @@ ENDCLASS.
 
 
 CLASS lcl_download IMPLEMENTATION.
+
+  METHOD copy.
+    DATA lines TYPE clipboard_lines.
+    DATA return_code TYPE i.
+
+    SPLIT text AT cl_abap_char_utilities=>newline INTO TABLE lines.
+    " the table is an exporting parameter of the method, so it is passed with IMPORTING
+    cl_gui_frontend_services=>clipboard_export( IMPORTING  data   = lines
+                                                CHANGING   rc     = return_code
+                                                EXCEPTIONS OTHERS = 1 ).
+    result = xsdbool( sy-subrc = 0 AND return_code = 0 ).
+  ENDMETHOD.
+
 
   METHOD save.
     DATA chosen_name TYPE string.

@@ -127,6 +127,8 @@ The popup of an object (double click) lists its clean core findings with the pro
 
 A double click on the usage of an object (the columns *Usage*, *Executions* or *Last used*) shows its entry points instead: what started its code in the usage data (a transaction, a report, a batch job, a remote function call, an OData service, a URL), how often and when last. This tells who is affected before a Retire, and what to test again after a fix. The JSON file has the ten entry points with the most executions per object.
 
+A double click on *Proposal* or *Next step* copies the brief of the object to the clipboard: what it is, its level and usage, the next step, how it is reached and where its findings are, as plain text for a ticket, a mail or an AI chat. It is the text that `ZCL_CCR_CONSOLE` prints per object.
+
 How to run ATC with the clean core variant and how to read the result by hand: [Clean Core Readiness: a short guide](docs/guide.md).
 
 ## Limits

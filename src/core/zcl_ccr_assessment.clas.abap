@@ -147,6 +147,12 @@ CLASS zcl_ccr_assessment DEFINITION
       IMPORTING with_findings TYPE abap_bool
       RETURNING VALUE(result) TYPE zif_ccr_export=>object_details.
 
+    "! Package, author and idle procedures of one object, and its findings when asked for.
+    METHODS detail_of
+      IMPORTING assessment    TYPE zif_ccr_assessor=>assessment
+                with_findings TYPE abap_bool
+      RETURNING VALUE(result) TYPE zif_ccr_export=>object_detail.
+
     "! Gives the objects that ran their entry points with the most executions, at most
     "! EXPORT_ENTRY_POINTS each.
     METHODS add_entry_points
@@ -542,25 +548,47 @@ CLASS zcl_ccr_assessment IMPLEMENTATION.
   ENDMETHOD.
 
 
+  METHOD zif_ccr_assessment~object_report.
+    IF NOT line_exists( assessments[ object_type = object_type
+                                     object_name = object_name ] ).
+      RETURN.
+    ENDIF.
+    DATA(assessment) = assessments[ object_type = object_type
+                                    object_name = object_name ].
+    DATA(detail) = detail_of( assessment    = assessment
+                              with_findings = abap_true ).
+    detail-entry_points = zif_ccr_assessment~entry_points_of( VALUE #( ( object_type = object_type
+                                                                         object_name = object_name ) ) ).
+    result = VALUE #( assessments = VALUE #( ( assessment ) )
+                      details     = VALUE #( ( detail ) ) ).
+  ENDMETHOD.
+
+
   METHOD details_of.
     LOOP AT assessments REFERENCE INTO DATA(assessment).
-      DATA(object) = VALUE zif_ccr_classifier=>object_key(
-        scope_objects[ object_type = assessment->object_type
-                       object_name = assessment->object_name ] OPTIONAL ).
-      INSERT VALUE #( object_type     = assessment->object_type
-                      object_name     = assessment->object_name
-                      package         = object-package
-                      author          = object-author
-                      idle_procedures = VALUE #( idle_objects[ object_type = assessment->object_type
-                                                               object_name = assessment->object_name
-                                                             ]-idle_procedures OPTIONAL )
-                      findings        = COND #( WHEN     with_findings = abap_true
-                                                     AND assessment->level <> zif_ccr_level_rules=>level-a
-                                                THEN findings_of( assessment->* ) ) ) INTO TABLE result.
+      INSERT detail_of( assessment    = assessment->*
+                        with_findings = with_findings ) INTO TABLE result.
     ENDLOOP.
     IF with_findings = abap_true.
       add_entry_points( CHANGING details = result ).
     ENDIF.
+  ENDMETHOD.
+
+
+  METHOD detail_of.
+    DATA(object) = VALUE zif_ccr_classifier=>object_key(
+      scope_objects[ object_type = assessment-object_type
+                     object_name = assessment-object_name ] OPTIONAL ).
+    result = VALUE #( object_type     = assessment-object_type
+                      object_name     = assessment-object_name
+                      package         = object-package
+                      author          = object-author
+                      idle_procedures = VALUE #( idle_objects[ object_type = assessment-object_type
+                                                               object_name = assessment-object_name
+                                                             ]-idle_procedures OPTIONAL )
+                      findings        = COND #( WHEN     with_findings = abap_true
+                                                     AND assessment-level <> zif_ccr_level_rules=>level-a
+                                                THEN findings_of( assessment ) ) ).
   ENDMETHOD.
 
 

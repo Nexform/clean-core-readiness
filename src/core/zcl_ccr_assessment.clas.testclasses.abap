@@ -330,6 +330,9 @@ CLASS ltc_assessment DEFINITION FINAL FOR TESTING
     METHODS when_no_findings_no_entry_read FOR TESTING.
     METHODS when_many_entry_points_top_ten FOR TESTING.
 
+    METHODS when_one_object_then_report FOR TESTING.
+    METHODS when_stranger_then_no_report FOR TESTING.
+
     METHODS when_series_then_trend FOR TESTING.
     METHODS when_no_series_then_no_trend FOR TESTING.
     METHODS when_first_run_then_no_trend FOR TESTING.
@@ -1853,6 +1856,63 @@ CLASS ltc_assessment IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( act = entry_points[ lines( entry_points ) ]-root_name
                                         exp = 'ZREPORT_3'
                                         msg = `Reports 12 down to 3: the two with the fewest executions are left out` ).
+  ENDMETHOD.
+
+
+  METHOD when_one_object_then_report.
+    " ARRANGE ZCL_RAN with a finding and two entry points; the other class ran too and has a
+    " finding as well
+    given_two_entry_points( ).
+    INSERT VALUE #( object_type = 'CLAS' object_name = 'ZCL_IDLE' executions = 5 last_used = '20261001' )
+           INTO TABLE usage_reader->given_usages.
+    assess( ).
+    CLEAR usage_reader->entry_point_requests.
+    atc_reader->given_details = VALUE #(
+      ( object_name = 'ZCL_RAN'
+        detail      = VALUE #( check_name = api_usage code = 'INTRNL' kind = 'W' sub_object = `ZCL_RAN====CM001`
+                               line = 7 ref_object_type = `TABL` ref_object_name = `BSEG` ) )
+      ( object_name = 'ZCL_IDLE'
+        detail      = VALUE #( check_name = api_usage code = 'NOAPI' kind = 'E' ) ) ).
+    CLEAR atc_reader->detail_requests.
+
+    " ACT
+    DATA(report) = cut->object_report( object_type = 'CLAS'
+                                       object_name = 'ZCL_RAN' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_equals( act = lines( report-assessments )
+                                        exp = 1
+                                        msg = `The assessment of the object alone` ).
+    DATA(detail) = report-details[ object_name = 'ZCL_RAN' ].
+    cl_abap_unit_assert=>assert_equals( act = detail-package
+                                        exp = 'ZSALES'
+                                        msg = `with its package` ).
+    cl_abap_unit_assert=>assert_equals( act = lines( detail-findings )
+                                        exp = 1
+                                        msg = `its findings` ).
+    cl_abap_unit_assert=>assert_equals( act = lines( detail-entry_points )
+                                        exp = 2
+                                        msg = `and its entry points` ).
+    cl_abap_unit_assert=>assert_equals( act = lines( atc_reader->detail_requests )
+                                        exp = 1
+                                        msg = `The findings of no other object are read` ).
+    cl_abap_unit_assert=>assert_equals( act = usage_reader->entry_point_requests
+                                        exp = VALUE string_table( ( `ZCL_RAN` ) )
+                                        msg = `nor the entry points of another object` ).
+  ENDMETHOD.
+
+
+  METHOD when_stranger_then_no_report.
+    " ARRANGE
+    given_two_entry_points( ).
+
+    " ACT
+    DATA(report) = cut->object_report( object_type = 'CLAS'
+                                       object_name = 'ZCL_ELSEWHERE' ).
+
+    " ASSERT
+    cl_abap_unit_assert=>assert_initial( act = report
+                                         msg = `Nothing for an object that is not assessed` ).
   ENDMETHOD.
 
 ENDCLASS.
