@@ -14,7 +14,7 @@
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
-      "identifier": "clean-core-readiness-mcp",
+      "identifier": "@nexform/clean-core-readiness-mcp",
       "version": "1.0.0",
       "transport": {
         "type": "stdio"

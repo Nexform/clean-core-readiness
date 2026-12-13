@@ -20,7 +20,7 @@ npm ci
 npm run build
 ```
 
-The server is then `mcp/dist/index.js`, and a client starts it with `node <repository>/mcp/dist/index.js`. The package `clean-core-readiness-mcp` is not on npm yet. Once it is, `npx -y clean-core-readiness-mcp` takes the place of `node <repository>/mcp/dist/index.js`, with the same environment; its version is the version of the report.
+The server is then `mcp/dist/index.js`, and a client starts it with `node <repository>/mcp/dist/index.js`. The package `@nexform/clean-core-readiness-mcp` is not on npm yet. Once it is, `npx -y @nexform/clean-core-readiness-mcp` takes the place of `node <repository>/mcp/dist/index.js`, with the same environment; its version is the version of the report.
 
 ## Configuration
 
