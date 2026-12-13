@@ -5,6 +5,24 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- MCP server. A read-only MCP server in `mcp/` answers an agent's questions about one or more
+  JSON exports, with figures it computes itself: `summary`, `list_objects`, `get_object`,
+  `retire_candidates`, `quick_wins`, `impact_by_sap_object`, `packages_and_trend`, `compare`
+  and `list_exports`. It loads the files of `CCR_FILES` once, checks each against the JSON
+  Schema, and connects to nothing. Every answer names the ATC run and the usage data it rests
+  on, with the warnings; an object with usage unknown is never reported as unused; an answer
+  with a Retire proposal says that the owner of the code decides. Authors are `AUTHOR-1`,
+  `AUTHOR-2`, ... unless `CCR_SHOW_AUTHORS=true`. TypeScript with the official MCP SDK v2, for
+  Node.js 20 or higher; its tests run in the new workflow `mcp` on Node.js 22 and 24.
+  Installation in VS Code, Claude Desktop, Claude Code and Eclipse: `docs/mcp.md`.
+- JSON Schema of the export. `docs/schema/clean-core-readiness.schema.json` (draft 2020-12)
+  describes schema version 2. CI checks the sample against it; `node scripts/check-schema.mjs
+  <file>` checks a file of yours.
+- Agent skill: when the MCP server is connected, the skill takes its figures from the tools
+  instead of reading the file.
+
 ## [1.0.0] - 2026-12-07
 
 First release with a stable hand-off: the JSON file keeps schema version 2 (members are only

@@ -1,6 +1,6 @@
 ---
 name: clean-core-readiness
-description: Read a JSON export of the Clean Core Readiness report (Z_CCR_READINESS) and turn it into a remediation plan for SAP custom code - what to retire, what to fix first, which SAP objects to replace - or work through it object by object. Use when the user shares a clean-core-*.json file, the console output of ZCL_CCR_CONSOLE, or asks about clean core levels A-D of their custom code.
+description: Read a JSON export of the Clean Core Readiness report (Z_CCR_READINESS) and turn it into a remediation plan for SAP custom code - what to retire, what to fix first, which SAP objects to replace - or work through it object by object. Use when the user shares a clean-core-*.json file, the console output of ZCL_CCR_CONSOLE, or asks about clean core levels A-D of their custom code, and when the MCP server clean-core-readiness is connected.
 ---
 
 # Clean Core Readiness: reading the export
@@ -30,6 +30,27 @@ The file comes from the ABAP report `Z_CCR_READINESS` (github.com/Nexform/clean-
 5. **Remediation backlog.** List the objects in use at level D, then C, ordered by `debtScore`. Objects with usage `UNKNOWN` come after the measured ones.
 6. **Upgrade risk.** List any object with `findingsUpgrade > 0`. It breaks at the next upgrade whatever its level.
 7. **Where the debt sits.** With more than one package, give the packages with the highest `debtScore` from `packages`.
+
+## With the MCP server
+
+When the MCP server `clean-core-readiness` is connected (`docs/mcp.md` of the repository), take the figures from its tools instead of reading the file. The server computes every figure: quote it, do not compute it again.
+
+| Step | Tool |
+|---|---|
+| 1. State the basis | Every answer carries `basis` (run, checked system, usage data) and `warnings`: name the basis and pass the warnings on |
+| 2. Headline figures | `summary` |
+| 3. Retire first | `retire_candidates`: by package, the objects of a cluster together, with the notice that the owner decides |
+| 4. Quick wins | `quick_wins` |
+| 5. Remediation backlog | `list_objects` with `level` `["D"]`, then `["C"]`, and `usage` `["USED", "DERIVED"]`; then `usage` `["UNKNOWN"]` |
+| 6. Upgrade risk | `list_objects` with `upgradeRisk` `true` |
+| 7. Where the debt sits | `packages_and_trend`; `impact_by_sap_object` for the SAP objects behind the debt |
+| One object (the loop) | `get_object`: findings, `idleProcedures`, `entryPoints` |
+| Measure | `compare` with the export before and the export after |
+
+- With several files, `list_exports` names them. Pass `export` (file name or run ID) to choose one; without it the tools use the newest.
+- Lists come a page at a time: `total` counts every match. Ask for the next page with `offset` before you call a list complete.
+- Authors appear as `AUTHOR-1`, `AUTHOR-2`, ... unless the server shows user names. Do not guess who they are.
+- An error comes back as plain text with the reason: tell the user, do not work around it.
 
 ## Working on one object (the loop)
 

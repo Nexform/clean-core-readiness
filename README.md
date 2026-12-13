@@ -136,6 +136,10 @@ A double click on *Proposal* or *Next step* copies the brief of the object to th
 
 How to run ATC with the clean core variant and how to read the result by hand: [Clean Core Readiness: a short guide](docs/guide.md).
 
+## MCP server
+
+The folder [`mcp`](mcp) holds a read-only MCP server for the JSON files. An agent in VS Code, Claude Desktop, Claude Code, Eclipse or another MCP client asks it about one or more exports (what to retire, the quick wins, the SAP objects behind the debt, what changed since the last run) and gets figures that the server computes. The server reads the files only: it does not connect to SAP. Installation, the nine tools and a note on privacy: [docs/mcp.md](docs/mcp.md).
+
 ## Limits
 
 - An ATC result does not list the objects it checked. The report takes the objects of the packages and object types you enter; they are the scope, and findings of objects outside them are left out. Enter the packages of the ATC run, or a part of them to assess that part.
@@ -173,6 +177,7 @@ How to run ATC with the clean core variant and how to read the result by hand: [
 | Scale: by package with a depth, by function module, debt weights, trend over a run series, entry points | Done |
 | Hand-off: JSON schema version 2, console class, brief of an object, agent skill | Done |
 | Authorization check, transaction `Z_CCR`, tests of the readers in the system, release 1.0 | Done |
+| JSON Schema of the export, MCP server for the JSON files | Done, not released yet |
 | A second system and release, with a compatibility table | After 1.0 |
 | A run of a central check system on a remote system | After 1.0 |
 | Background run with the result by mail | After 1.0 |
@@ -185,7 +190,7 @@ The report starts no ATC run and will not: transaction ATC does that, and the se
 
 Issues and pull requests are welcome. Reports from other releases (which ATC and SUSG objects exist there and how they behave) are especially useful.
 
-Before a pull request: `npm ci`, then `npm run lint` (abaplint and a check for names that abaplint accepts but the ABAP compiler refuses, `scripts/check-names.mjs`) and `npm test` (the ABAP Unit tests of `src/core`, off-stack), `npm run sample` when a rule or the export changes (CI checks that `docs/sample` is up to date), and `npm run schema` (the sample against the JSON Schema in [`docs/schema`](docs/schema/clean-core-readiness.schema.json); a new member of the export goes into the schema too). CI runs the same.
+Before a pull request: `npm ci`, then `npm run lint` (abaplint and a check for names that abaplint accepts but the ABAP compiler refuses, `scripts/check-names.mjs`) and `npm test` (the ABAP Unit tests of `src/core`, off-stack), `npm run sample` when a rule or the export changes (CI checks that `docs/sample` is up to date), and `npm run schema` (the sample against the JSON Schema in [`docs/schema`](docs/schema/clean-core-readiness.schema.json); a new member of the export goes into the schema too). For the MCP server: `npm ci`, `npm run build` and `npm test` in `mcp`. CI runs the same.
 
 ## License
 
