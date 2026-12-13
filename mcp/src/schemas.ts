@@ -8,7 +8,12 @@ const usage = z.enum(USAGES);
 const proposal = z.enum(PROPOSALS);
 const nextStep = z.enum(NEXT_STEPS);
 const count = z.number().int();
-const date = z.string().nullable();
+// YYYY-MM-DD or null. With the pattern, zod writes anyOf [string, null]; a plain nullable string
+// becomes the type array ["string", "null"], legal JSON Schema that some clients refuse
+const date = z
+  .string()
+  .regex(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)
+  .nullable();
 const text = z.string();
 
 // ---- input ----------------------------------------------------------------------------------

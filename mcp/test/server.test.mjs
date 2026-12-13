@@ -39,6 +39,23 @@ for (const mode of ["legacy", "auto"]) {
       assert.equal(tool.outputSchema?.type, "object", tool.name);
       assert.ok(tool.description.length > 80, tool.name);
     }
+    // one type per schema node: some clients refuse a type array such as ["string", "null"]
+    const typeArrays = [];
+    const walk = (node, path) => {
+      if (node !== null && typeof node === "object") {
+        if (Array.isArray(node.type)) {
+          typeArrays.push(path);
+        }
+        for (const [key, value] of Object.entries(node)) {
+          walk(value, `${path}.${key}`);
+        }
+      }
+    };
+    for (const tool of tools) {
+      walk(tool.inputSchema, `${tool.name}.input`);
+      walk(tool.outputSchema, `${tool.name}.output`);
+    }
+    assert.deepEqual(typeArrays, []);
     assert.equal(client.getServerVersion().name, "clean-core-readiness");
     assert.equal(client.getServerVersion().version, PACKAGE.version);
     assert.equal(client.getInstructions(), INSTRUCTIONS);
