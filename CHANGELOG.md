@@ -27,6 +27,13 @@ All notable changes to this project are listed here. The format follows
 - Agent skill: when the MCP server is connected, the skill takes its figures from the tools
   instead of reading the file.
 
+### Fixed
+
+- A wide package pattern in *Packages of the run*, such as `*`, ended the report with the runtime
+  error `DBSQL_STMNT_TOO_LARGE`: the packages and their subpackages went into one SELECT, and
+  the database takes at most 32767 values in one statement. The objects are now read in blocks
+  of 1000 packages.
+
 ## [1.0.0] - 2026-12-07
 
 First release with a stable hand-off: the JSON file keeps schema version 2 (members are only
