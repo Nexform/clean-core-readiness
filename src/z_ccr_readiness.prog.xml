@@ -12,6 +12,48 @@
    <TPOOL>
     <item>
      <ID>I</ID>
+     <KEY>A01</KEY>
+     <ENTRY>ATC run started for series</ENTRY>
+     <LENGTH>26</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>A02</KEY>
+     <ENTRY>Refresh shows its state.</ENTRY>
+     <LENGTH>24</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>A03</KEY>
+     <ENTRY>ATC run of series</ENTRY>
+     <LENGTH>17</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>A04</KEY>
+     <ENTRY>The ATC run is complete and entered as ATC run.</ENTRY>
+     <LENGTH>47</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>A05</KEY>
+     <ENTRY>Packages of the run taken from run series</ENTRY>
+     <LENGTH>41</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>A06</KEY>
+     <ENTRY>The packages differ from those of run series</ENTRY>
+     <LENGTH>44</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>A07</KEY>
+     <ENTRY>: objects that it did not check show as level A</ENTRY>
+     <LENGTH>47</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>B01</KEY>
      <ENTRY>ATC run and checked objects</ENTRY>
      <LENGTH>27</LENGTH>
@@ -25,8 +67,8 @@
     <item>
      <ID>I</ID>
      <KEY>B03</KEY>
-     <ENTRY>No ATC run yet?</ENTRY>
-     <LENGTH>15</LENGTH>
+     <ENTRY>Run ATC</ENTRY>
+     <LENGTH>7</LENGTH>
     </item>
     <item>
      <ID>I</ID>
@@ -594,6 +636,60 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>E21</KEY>
+     <ENTRY>Enter the check variant and the packages to check</ENTRY>
+     <LENGTH>49</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>E22</KEY>
+     <ENTRY>This name cannot be used for a run series (A-Z, 0-9 and _, not starting with $):</ENTRY>
+     <LENGTH>80</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>E23</KEY>
+     <ENTRY>No package found for the packages entered</ENTRY>
+     <LENGTH>41</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>E24</KEY>
+     <ENTRY>No authorization to schedule ATC runs (central or team run)</ENTRY>
+     <LENGTH>59</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>E25</KEY>
+     <ENTRY>ATC runs cannot be started from this report here: class ZCL_CCR_ATC_RUNNER is not active</ENTRY>
+     <LENGTH>88</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>E26</KEY>
+     <ENTRY>The ATC run series could not be started:</ENTRY>
+     <LENGTH>40</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>E27</KEY>
+     <ENTRY>The ATC run failed:</ENTRY>
+     <LENGTH>19</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>E28</KEY>
+     <ENTRY>Enter the name of the run series</ENTRY>
+     <LENGTH>32</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>E29</KEY>
+     <ENTRY>No complete run of this check variant in run series</ENTRY>
+     <LENGTH>51</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>H01</KEY>
      <ENTRY>ATC run</ENTRY>
      <LENGTH>7</LENGTH>
@@ -822,6 +918,48 @@
     </item>
     <item>
      <ID>I</ID>
+     <KEY>P03</KEY>
+     <ENTRY>Start ATC run</ENTRY>
+     <LENGTH>13</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>P04</KEY>
+     <ENTRY>Refresh</ENTRY>
+     <LENGTH>7</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>Q01</KEY>
+     <ENTRY>Run ATC</ENTRY>
+     <LENGTH>7</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>Q02</KEY>
+     <ENTRY>Run series</ENTRY>
+     <LENGTH>10</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>Q03</KEY>
+     <ENTRY>checks other packages, another check variant or an object set. Change it to the packages entered and start it?</ENTRY>
+     <LENGTH>110</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>Q04</KEY>
+     <ENTRY>The packages entered, with their subpackages, are</ENTRY>
+     <LENGTH>49</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>Q05</KEY>
+     <ENTRY>packages. Start the ATC run for all of them?</ENTRY>
+     <LENGTH>44</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
      <KEY>R01</KEY>
      <ENTRY>(other includes of the group)</ENTRY>
      <LENGTH>29</LENGTH>
@@ -929,6 +1067,12 @@
     </item>
     <item>
      <ID>S</ID>
+     <KEY>P_BACK</KEY>
+     <ENTRY>        Start in background</ENTRY>
+     <LENGTH>35</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
      <KEY>P_CHKV</KEY>
      <ENTRY>        Check variant</ENTRY>
      <LENGTH>29</LENGTH>
@@ -944,6 +1088,12 @@
      <KEY>P_FM</KEY>
      <ENTRY>        By function module</ENTRY>
      <LENGTH>34</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_FORE</KEY>
+     <ENTRY>        Start and wait</ENTRY>
+     <LENGTH>30</LENGTH>
     </item>
     <item>
      <ID>S</ID>
@@ -989,9 +1139,21 @@
     </item>
     <item>
      <ID>S</ID>
+     <KEY>P_SERIE</KEY>
+     <ENTRY>        Run series (F4)</ENTRY>
+     <LENGTH>31</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
      <KEY>P_USAGE</KEY>
      <ENTRY>        Usage data set (F4)</ENTRY>
      <LENGTH>35</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_WAIT</KEY>
+     <ENTRY>        Wait at most (minutes)</ENTRY>
+     <LENGTH>38</LENGTH>
     </item>
     <item>
      <ID>S</ID>

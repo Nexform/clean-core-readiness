@@ -115,6 +115,7 @@ CLASS zcl_ccr_atc_runner IMPLEMENTATION.
     IF series IS INSTANCE OF cl_satc_ci_cfg_series_pkg_slct.
       result-by_packages = abap_true.
       DATA(query) = CAST cl_satc_ci_cfg_series_pkg_slct( series ).
+      result-packages = CORRESPONDING #( query->range-package_name ).
       " a pattern counts as a name of its own: it differs from the single packages of a selection
       LOOP AT query->range-package_name ASSIGNING FIELD-SYMBOL(<option>).
         APPEND CONV zif_ccr_classifier=>package_name( <option>-low ) TO result-setup-packages.

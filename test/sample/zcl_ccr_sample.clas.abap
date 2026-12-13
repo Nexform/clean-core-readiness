@@ -120,6 +120,12 @@ CLASS zcl_ccr_sample IMPLEMENTATION.
   ENDMETHOD.
 
 
+  METHOD zif_ccr_atc_reader~packages.
+    " the made-up packages of the sample
+    result = VALUE #( ( CONV #( 'ZSALES' ) ) ( CONV #( 'ZSALES_LEGACY' ) ) ).
+  ENDMETHOD.
+
+
   METHOD zif_ccr_atc_reader~findings.
     result = VALUE #( check_name = api_usage
                       ( object_type = 'CLAS' object_name = 'ZCL_SALES_ORDER' code = 'INTRNL_SUC' kind = 'W' )

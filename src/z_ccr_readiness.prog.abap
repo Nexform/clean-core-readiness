@@ -3,7 +3,7 @@
 *#      |\\/\\//\|        -----------------------------------      #*
 *#      |        |       /      Report: Z_CCR_READINESS      \     #*
 *#      |  (*) (*)      /                                     \    #*
-*#      |       __)    /        Version: 1.35 ()               \   #*
+*#      |       __)    /        Version: 1.36 ()               \   #*
 *#     (C    _____\   /         Magic. Do not touch.            \  #*
 *#       \  (__(   --{-------------------------------------------} #*
 *#       |    /       \         Created By : George Drakos      /  #*
@@ -221,7 +221,17 @@
 *& Date           : 07/12/2026                                         *
 *& Change Request :                                                    *
 *&--------------------------------------------------------------------&*
+*& Description    : Block Run ATC: start the run series of the         *
+*&                  packages, in the background or waiting for it;     *
+*&                  packages of the run from its run series            *
+*& Author         : George Drakos                                      *
+*& Date           : 13/12/2026                                         *
+*& Change Request :                                                    *
+*&--------------------------------------------------------------------&*
 REPORT z_ccr_readiness.
+" the function code of the selection screen: a run that the report waited for goes on to the
+" assessment as if Execute had been pressed
+TABLES sscrfields.
 *&---------------------------------------------------------------------*
 *& GLOBAL DATA DECLARATION
 *&---------------------------------------------------------------------*
@@ -248,6 +258,9 @@ CLASS lcl_value_help DEFINITION FINAL CREATE PUBLIC.
     "! The same for the first of the further usage data sets.
     CLASS-METHODS choose_further_data_set.
 
+    "! Offers the run series that have complete runs of the check variant, newest run first.
+    CLASS-METHODS choose_series.
+
   PRIVATE SECTION.
     "! The value help reads its columns from the dictionary, so the ID column has a dictionary type
     TYPES hex_id TYPE sysuuid_c32.
@@ -259,6 +272,12 @@ CLASS lcl_value_help DEFINITION FINAL CREATE PUBLIC.
              checked_system TYPE satc_ac_sys-system_id,
            END OF run_value.
     TYPES run_values TYPE STANDARD TABLE OF run_value WITH EMPTY KEY.
+    TYPES: BEGIN OF series_value,
+             run_series   TYPE satc_ac_resulth-run_series_name,
+             title        TYPE satc_ac_resulth-title,
+             scheduled_on TYPE satc_ac_resulth-scheduled_on_ts,
+           END OF series_value.
+    TYPES series_values TYPE STANDARD TABLE OF series_value WITH EMPTY KEY.
     TYPES: BEGIN OF data_set_value,
              usage_id    TYPE hex_id,
              system_id   TYPE susg_admin-sysid,
@@ -276,10 +295,12 @@ CLASS lcl_value_help DEFINITION FINAL CREATE PUBLIC.
                  previous_run  TYPE dynpread-fieldname VALUE 'P_PREV',
                  data_set      TYPE dynpread-fieldname VALUE 'P_USAGE',
                  further_set   TYPE dynpread-fieldname VALUE 'S_MORE-LOW',
+                 series        TYPE dynpread-fieldname VALUE 'P_SERIE',
                END OF screen_field.
     CONSTANTS: BEGIN OF value_column,
                  run      TYPE dfies-fieldname VALUE 'RESULT_ID',
                  data_set TYPE dfies-fieldname VALUE 'USAGE_ID',
+                 series   TYPE dfies-fieldname VALUE 'RUN_SERIES',
                END OF value_column.
     CONSTANTS single_value TYPE ddbool_d VALUE 'S'.
 
@@ -305,8 +326,8 @@ ENDCLASS.
 *&----------------------------------------------------------------------*
 *&CLASS lcl_atc_guide DEFINITION
 *&----------------------------------------------------------------------*
-"! Help for users without an ATC run yet: the steps to run ATC with the clean core variant, and
-"! a jump to transaction ATC. The report itself starts no ATC run.
+"! Help for users who run ATC themselves: the steps to run ATC with the clean core variant, and
+"! a jump to transaction ATC. The block Run ATC starts the run from the report (LCL_ATC_START).
 CLASS lcl_atc_guide DEFINITION FINAL CREATE PUBLIC.
 
   PUBLIC SECTION.
@@ -332,6 +353,134 @@ CLASS lcl_atc_guide DEFINITION FINAL CREATE PUBLIC.
     CLASS-METHODS show_steps.
 
     CLASS-METHODS open_atc.
+
+ENDCLASS.
+
+*&----------------------------------------------------------------------*
+*&CLASS lcl_atc_start DEFINITION
+*&----------------------------------------------------------------------*
+"! Block Run ATC: stores the run series of the packages on the screen and starts it
+"! (ZIF_CCR_ATC_RUNNER). The series checks the packages with all their subpackages, each by
+"! itself. In the background the report returns at once and Refresh shows the state; in the
+"! foreground it waits for the run, enters it as ATC run and goes on to the assessment. A series
+"! that checks something else changes only after a question.
+CLASS lcl_atc_start DEFINITION FINAL CREATE PUBLIC.
+
+  PUBLIC SECTION.
+    CONSTANTS: BEGIN OF command,
+                 start   TYPE sy-ucomm VALUE 'ATC_START',
+                 refresh TYPE sy-ucomm VALUE 'ATC_STATE',
+               END OF command.
+    TYPES: BEGIN OF screen_input,
+             check_variant TYPE zif_ccr_series_rules=>check_variant,
+             packages      TYPE zif_ccr_atc_reader=>package_range,
+             series        TYPE zif_ccr_series_rules=>series_name,
+             foreground    TYPE abap_bool,
+             wait_minutes  TYPE i,
+             usage_id      TYPE sysuuid_c32,
+           END OF screen_input.
+    TYPES: BEGIN OF screen_output,
+             "! The name of the series to show on the screen; initial: the field stays as it is
+             series  TYPE zif_ccr_series_rules=>series_name,
+             "! A complete run to enter as ATC run; initial: none
+             run_id  TYPE sysuuid_c32,
+             "! Go on to the assessment, as with Execute
+             execute TYPE abap_bool,
+           END OF screen_output.
+
+    "! Reacts to the pushbuttons Start ATC run and Refresh; other commands are left alone.
+    CLASS-METHODS on_command
+      IMPORTING command       TYPE sy-ucomm
+                input         TYPE screen_input
+      RETURNING VALUE(result) TYPE screen_output.
+
+    "! The runner, created at run time: the report then activates also where the classes of the
+    "! ATC run series do not exist, and only the block Run ATC does not work. Initial when it
+    "! cannot be created.
+    CLASS-METHODS runner
+      RETURNING VALUE(result) TYPE REF TO zif_ccr_atc_runner.
+
+  PRIVATE SECTION.
+    CONSTANTS runner_class TYPE seoclsname VALUE 'ZCL_CCR_ATC_RUNNER'.
+    "! Seconds between two looks at the state of a run in the foreground
+    CONSTANTS poll_seconds TYPE i VALUE 10.
+    "! More packages than this: a question before the start, as a pattern such as * reaches
+    "! every package of the system
+    CONSTANTS many_packages TYPE i VALUE 1000.
+    "! Answers of POPUP_TO_CONFIRM
+    CONSTANTS yes_answer TYPE c LENGTH 1 VALUE '1'.
+    CONSTANTS no_button TYPE c LENGTH 1 VALUE '2'.
+
+    CLASS-DATA created_runner TYPE REF TO zif_ccr_atc_runner.
+    "! The run started last in this session, for Refresh
+    CLASS-DATA last_start TYPE zif_ccr_atc_runner=>started_run.
+
+    CLASS-METHODS start
+      IMPORTING input         TYPE screen_input
+      RETURNING VALUE(result) TYPE screen_output.
+
+    "! A runner exists, check variant and packages are entered, and the user may schedule a
+    "! central or a team run. Gives a message otherwise.
+    CLASS-METHODS can_start
+      IMPORTING input         TYPE screen_input
+      RETURNING VALUE(result) TYPE abap_bool.
+
+    "! The name on the screen, or the proposed one when the field is empty; initial after a
+    "! message when the name cannot be used.
+    CLASS-METHODS series_name
+      IMPORTING input         TYPE screen_input
+      RETURNING VALUE(result) TYPE zif_ccr_series_rules=>series_name.
+
+    "! The check variant and the packages with all their subpackages; no package after a message.
+    CLASS-METHODS wanted_setup
+      IMPORTING input         TYPE screen_input
+      RETURNING VALUE(result) TYPE zif_ccr_series_rules=>series_setup.
+
+    "! After the questions: starts the series and follows it in the background or the foreground.
+    CLASS-METHODS launched
+      IMPORTING input         TYPE screen_input
+                name          TYPE zif_ccr_series_rules=>series_name
+                setup         TYPE zif_ccr_series_rules=>series_setup
+      RETURNING VALUE(result) TYPE screen_output.
+
+    "! Asks before a series that checks something else changes, and before a start with very
+    "! many packages.
+    CLASS-METHODS start_confirmed
+      IMPORTING name          TYPE zif_ccr_series_rules=>series_name
+                setup         TYPE zif_ccr_series_rules=>series_setup
+      RETURNING VALUE(result) TYPE abap_bool.
+
+    CLASS-METHODS confirmed
+      IMPORTING question      TYPE string
+      RETURNING VALUE(result) TYPE abap_bool.
+
+    "! Stores and starts the series, as a central run when the user may start one.
+    CLASS-METHODS started
+      IMPORTING name          TYPE zif_ccr_series_rules=>series_name
+                setup         TYPE zif_ccr_series_rules=>series_setup
+      RETURNING VALUE(result) TYPE abap_bool.
+
+    "! Waits for the run started last, at most the minutes on the screen within the limits of
+    "! ZIF_CCR_SERIES_RULES, and goes on to the assessment when it is complete and a usage data
+    "! set is entered.
+    CLASS-METHODS waited
+      IMPORTING input         TYPE screen_input
+      RETURNING VALUE(result) TYPE screen_output.
+
+    "! The state of the run started last, as a message; the run to enter once it is complete.
+    CLASS-METHODS outcome_of
+      IMPORTING status        TYPE zif_ccr_atc_runner=>run_status
+      RETURNING VALUE(result) TYPE screen_output.
+
+    "! The state of the run started last, if it belongs to the series on the screen; else the
+    "! newest complete run of that series.
+    CLASS-METHODS refresh
+      IMPORTING input         TYPE screen_input
+      RETURNING VALUE(result) TYPE screen_output.
+
+    CLASS-METHODS newest_run
+      IMPORTING input         TYPE screen_input
+      RETURNING VALUE(result) TYPE screen_output.
 
 ENDCLASS.
 
@@ -768,10 +917,33 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
     METHODS user_may_display
       RETURNING VALUE(result) TYPE abap_bool.
 
-    "! Run, packages and usage data set are entered and the debt weights make a score: none
-    "! below zero, one above. Gives a message otherwise.
+    "! Run and usage data set are entered and the debt weights make a score: none below zero,
+    "! one above. Gives a message otherwise. The packages may come from the run series.
     METHODS selection_is_complete
       RETURNING VALUE(result) TYPE abap_bool.
+
+    "! The packages of the run: those on the screen, or without any those of its run series.
+    "! Warns when the packages on the screen differ from those of the series. False after a
+    "! message when there are none.
+    METHODS packages_known
+      IMPORTING atc_run       TYPE zif_ccr_atc_reader=>run
+      RETURNING VALUE(result) TYPE abap_bool.
+
+    "! The run series of the run as stored now, if it is a package query of the check variant;
+    "! initial otherwise.
+    METHODS series_of_run
+      IMPORTING atc_run       TYPE zif_ccr_atc_reader=>run
+      RETURNING VALUE(result) TYPE zif_ccr_atc_runner=>stored_series.
+
+    "! The packages on the screen reach other packages than the series, subpackages included.
+    METHODS differs_from_series
+      IMPORTING series        TYPE zif_ccr_atc_runner=>stored_series
+      RETURNING VALUE(result) TYPE abap_bool.
+
+    "! The packages of a range with all their subpackages, as names.
+    METHODS names_of
+      IMPORTING packages      TYPE zif_ccr_atc_reader=>package_range
+      RETURNING VALUE(result) TYPE zif_ccr_series_rules=>package_names.
 
     "! The chosen run, if it is a complete run of the check variant; initial otherwise.
     METHODS chosen_run
@@ -834,16 +1006,14 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
 
 ENDCLASS.
 
+" what the block Run ATC puts on the screen after one of its pushbuttons
+DATA atc_output TYPE lcl_atc_start=>screen_output.
+
 *&---------------------------------------------------------------------*
 *& SELECTION SCREEN DESIGN
 *&---------------------------------------------------------------------*
-SELECTION-SCREEN BEGIN OF BLOCK b03 WITH FRAME TITLE TEXT-b03.
-SELECTION-SCREEN PUSHBUTTON /1(30) sc_steps USER-COMMAND atc_steps.
-SELECTION-SCREEN PUSHBUTTON 33(30) sc_atc USER-COMMAND atc_open.
-SELECTION-SCREEN END OF BLOCK b03.
-
 " no field is OBLIGATORY: a pushbutton would then only work once every field is filled in,
-" and the ATC help is needed before there is a run to enter
+" and the block Run ATC is needed before there is a run to enter
 SELECTION-SCREEN BEGIN OF BLOCK b01 WITH FRAME TITLE TEXT-b01.
 PARAMETERS p_chkv TYPE satc_ac_resulth-chk_profile_name DEFAULT 'ABAP_CLEAN_CORE_DEVELOPMENT'.
 PARAMETERS p_run TYPE sysuuid_c32.
@@ -851,6 +1021,20 @@ PARAMETERS p_prev TYPE sysuuid_c32.
 SELECT-OPTIONS s_pack FOR package_name.
 SELECT-OPTIONS s_type FOR object_type.
 SELECTION-SCREEN END OF BLOCK b01.
+
+" starts the run series of check variant and packages above; the new run fills ATC run
+SELECTION-SCREEN BEGIN OF BLOCK b03 WITH FRAME TITLE TEXT-b03.
+" 16 characters, as the series table has them (the results have room for 30)
+PARAMETERS p_serie TYPE satc_ci_cfg_srie-name.
+PARAMETERS p_back RADIOBUTTON GROUP run DEFAULT 'X' ##NEEDED.
+PARAMETERS p_fore RADIOBUTTON GROUP run.
+" ZIF_CCR_SERIES_RULES=>WAIT_MINUTES: 30 by default, at most 55
+PARAMETERS p_wait TYPE i DEFAULT 30.
+SELECTION-SCREEN PUSHBUTTON /1(30) sc_start USER-COMMAND atc_start.
+SELECTION-SCREEN PUSHBUTTON 33(30) sc_state USER-COMMAND atc_state.
+SELECTION-SCREEN PUSHBUTTON /1(30) sc_steps USER-COMMAND atc_steps.
+SELECTION-SCREEN PUSHBUTTON 33(30) sc_atc USER-COMMAND atc_open.
+SELECTION-SCREEN END OF BLOCK b03.
 
 SELECTION-SCREEN BEGIN OF BLOCK b02 WITH FRAME TITLE TEXT-b02.
 PARAMETERS p_usage TYPE sysuuid_c32.
@@ -881,7 +1065,9 @@ SELECTION-SCREEN END OF BLOCK b04.
 *&---------------------------------------------------------------------*
 INITIALIZATION.
   sc_steps = TEXT-p01.
-  sc_atc  = TEXT-p02.
+  sc_atc   = TEXT-p02.
+  sc_start = TEXT-p03.
+  sc_state = TEXT-p04.
   " object types that carry code; other types have no clean core finding and would all be level A
   s_type[] = VALUE #( sign   = 'I'
                       option = 'EQ'
@@ -898,6 +1084,24 @@ INITIALIZATION.
 *&---------------------------------------------------------------------*
 AT SELECTION-SCREEN.
   lcl_atc_guide=>on_command( sy-ucomm ).
+  atc_output = lcl_atc_start=>on_command( command = sy-ucomm
+                                          input   = VALUE #( check_variant = p_chkv
+                                                             packages      = s_pack[]
+                                                             series        = p_serie
+                                                             foreground    = p_fore
+                                                             wait_minutes  = p_wait
+                                                             usage_id      = p_usage ) ).
+  IF atc_output-series IS NOT INITIAL.
+    p_serie = atc_output-series.
+  ENDIF.
+  IF atc_output-run_id IS NOT INITIAL.
+    " the new run is compared with the run before it in its series
+    p_run = atc_output-run_id.
+    CLEAR p_prev.
+  ENDIF.
+  IF atc_output-execute = abap_true.
+    sscrfields-ucomm = 'ONLI'.
+  ENDIF.
 
 *&---------------------------------------------------------------------*
 *& AT SELECTION SCREEN ON VALUE REQUESTS (F4)
@@ -913,6 +1117,9 @@ AT SELECTION-SCREEN ON VALUE-REQUEST FOR p_usage.
 
 AT SELECTION-SCREEN ON VALUE-REQUEST FOR s_more-low.
   lcl_value_help=>choose_further_data_set( ).
+
+AT SELECTION-SCREEN ON VALUE-REQUEST FOR p_serie.
+  lcl_value_help=>choose_series( ).
 
 *&---------------------------------------------------------------------*
 *& EXECUTABLE CODE
@@ -998,6 +1205,25 @@ CLASS lcl_value_help IMPLEMENTATION.
                                             description = data_set-description ) ).
     offer( EXPORTING value_column = value_column-data_set
                      screen_field = screen_field
+           CHANGING  values       = values ).
+  ENDMETHOD.
+
+
+  METHOD choose_series.
+    DATA values TYPE series_values.
+
+    DATA(atc_reader) = CAST zif_ccr_atc_reader( NEW zcl_ccr_atc_reader( ) ).
+    " the runs come newest first: the first run of a series is its newest
+    DATA(runs) = atc_reader->runs( check_variant_on_screen( ) ).
+    LOOP AT runs INTO DATA(run) WHERE run_series IS NOT INITIAL.
+      IF NOT line_exists( values[ run_series = run-run_series ] ).
+        INSERT VALUE #( run_series   = run-run_series
+                        title        = run-title
+                        scheduled_on = run-scheduled_on ) INTO TABLE values.
+      ENDIF.
+    ENDLOOP.
+    offer( EXPORTING value_column = value_column-series
+                     screen_field = screen_field-series
            CHANGING  values       = values ).
   ENDMETHOD.
 
@@ -1095,6 +1321,221 @@ CLASS lcl_atc_guide IMPLEMENTATION.
       CATCH cx_sy_authorization_error.
         MESSAGE TEXT-e07 TYPE 'S' DISPLAY LIKE 'E'.
     ENDTRY.
+  ENDMETHOD.
+
+ENDCLASS.
+
+*&----------------------------------------------------------------------*
+*&CLASS lcl_atc_start IMPLEMENTATION
+*&----------------------------------------------------------------------*
+CLASS lcl_atc_start IMPLEMENTATION.
+
+  METHOD on_command.
+    CASE command.
+      WHEN lcl_atc_start=>command-start.
+        result = start( input ).
+      WHEN lcl_atc_start=>command-refresh.
+        result = refresh( input ).
+      WHEN OTHERS.
+        RETURN.
+    ENDCASE.
+  ENDMETHOD.
+
+
+  METHOD runner.
+    IF created_runner IS NOT BOUND.
+      TRY.
+          CREATE OBJECT created_runner TYPE (runner_class).
+        CATCH cx_sy_create_object_error ##NO_HANDLER.
+          " stays initial: the caller says what this means for it
+      ENDTRY.
+    ENDIF.
+    result = created_runner.
+  ENDMETHOD.
+
+
+  METHOD start.
+    IF can_start( input ) = abap_false.
+      RETURN.
+    ENDIF.
+    " the name goes to the screen even when the start stops later: a proposal to keep or change
+    result-series = series_name( input ).
+    IF result-series IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA(setup) = wanted_setup( input ).
+    IF setup-packages IS NOT INITIAL.
+      result = VALUE #( BASE launched( input = input
+                                       name  = result-series
+                                       setup = setup )
+                        series = result-series ).
+    ENDIF.
+  ENDMETHOD.
+
+
+  METHOD launched.
+    IF start_confirmed( name  = name
+                        setup = setup ) = abap_false.
+      RETURN.
+    ENDIF.
+    IF started( name  = name
+                setup = setup ) = abap_false.
+      RETURN.
+    ENDIF.
+    IF input-foreground = abap_true.
+      result = waited( input ).
+    ELSE.
+      MESSAGE |{ TEXT-a01 } { last_start-series } ({ last_start-job_name }). { TEXT-a02 }| TYPE 'S'.
+    ENDIF.
+  ENDMETHOD.
+
+
+  METHOD can_start.
+    IF runner( ) IS NOT BOUND.
+      MESSAGE TEXT-e25 TYPE 'S' DISPLAY LIKE 'E'.
+    ELSEIF input-check_variant IS INITIAL OR input-packages IS INITIAL.
+      MESSAGE TEXT-e21 TYPE 'S' DISPLAY LIKE 'E'.
+    ELSEIF runner( )->may_schedule( ) IS INITIAL.
+      MESSAGE TEXT-e24 TYPE 'S' DISPLAY LIKE 'E'.
+    ELSE.
+      result = abap_true.
+    ENDIF.
+  ENDMETHOD.
+
+
+  METHOD series_name.
+    DATA(rules) = CAST zif_ccr_series_rules( NEW zcl_ccr_series_rules( ) ).
+    result = input-series.
+    IF result IS INITIAL.
+      result = rules->proposed_name( input-packages[ 1 ]-low ).
+    ENDIF.
+    IF rules->name_problem_of( result ) IS NOT INITIAL.
+      MESSAGE |{ TEXT-e22 } { result }| TYPE 'S' DISPLAY LIKE 'E'.
+      CLEAR result.
+    ENDIF.
+  ENDMETHOD.
+
+
+  METHOD wanted_setup.
+    DATA(atc_reader) = CAST zif_ccr_atc_reader( NEW zcl_ccr_atc_reader( ) ).
+    result = VALUE #( check_variant = input-check_variant
+                      packages      = VALUE #( FOR package IN atc_reader->packages( input-packages )
+                                               ( package ) ) ).
+    IF result-packages IS INITIAL.
+      MESSAGE TEXT-e23 TYPE 'S' DISPLAY LIKE 'E'.
+    ENDIF.
+  ENDMETHOD.
+
+
+  METHOD start_confirmed.
+    TRY.
+        DATA(stored) = runner( )->series_of( name ).
+      CATCH zcx_ccr_run_failure INTO DATA(failure).
+        MESSAGE |{ TEXT-e26 } { failure->reason }| TYPE 'S' DISPLAY LIKE 'E'.
+        RETURN.
+    ENDTRY.
+    DATA(rules) = CAST zif_ccr_series_rules( NEW zcl_ccr_series_rules( ) ).
+    DATA(change) = rules->change_of( found  = stored-found
+                                     stored = stored-setup
+                                     wanted = setup ).
+    result = abap_true.
+    IF change = zif_ccr_series_rules=>change-changed.
+      result = confirmed( |{ TEXT-q02 } { name } { TEXT-q03 }| ).
+    ENDIF.
+    IF result = abap_true AND lines( setup-packages ) > many_packages.
+      result = confirmed( |{ TEXT-q04 } { lines( setup-packages ) } { TEXT-q05 }| ).
+    ENDIF.
+  ENDMETHOD.
+
+
+  METHOD confirmed.
+    DATA answer TYPE c LENGTH 1.
+
+    CALL FUNCTION 'POPUP_TO_CONFIRM'
+      EXPORTING
+        titlebar              = TEXT-q01
+        text_question         = question
+        text_button_1         = TEXT-k04
+        text_button_2         = TEXT-k05
+        default_button        = no_button
+        display_cancel_button = abap_false
+      IMPORTING
+        answer                = answer
+      EXCEPTIONS
+        OTHERS                = 1.
+    result = xsdbool( sy-subrc = 0 AND answer = yes_answer ).
+  ENDMETHOD.
+
+
+  METHOD started.
+    DATA(permissions) = runner( )->may_schedule( ).
+    TRY.
+        last_start = runner( )->start( name    = name
+                                       setup   = setup
+                                       central = permissions-central ).
+        result = abap_true.
+      CATCH zcx_ccr_run_failure INTO DATA(failure).
+        MESSAGE |{ TEXT-e26 } { failure->reason }| TYPE 'S' DISPLAY LIKE 'E'.
+    ENDTRY.
+  ENDMETHOD.
+
+
+  METHOD waited.
+    DATA(rules) = CAST zif_ccr_series_rules( NEW zcl_ccr_series_rules( ) ).
+    DATA(limit) = rules->wait_limit( input-wait_minutes ) * 60.
+    DATA(seconds) = 0.
+    DATA(status) = runner( )->status_of( last_start ).
+    WHILE ( status-state = zif_ccr_atc_runner=>run_state-waiting
+            OR status-state = zif_ccr_atc_runner=>run_state-running )
+          AND seconds < limit.
+      cl_progress_indicator=>progress_indicate(
+        i_text               = |{ TEXT-a03 } { last_start-series }: { status-state }, { seconds DIV 60 } min|
+        i_output_immediately = abap_true ).
+      WAIT UP TO poll_seconds SECONDS.
+      seconds = seconds + poll_seconds.
+      status = runner( )->status_of( last_start ).
+    ENDWHILE.
+    result = outcome_of( status ).
+    result-execute = xsdbool( result-run_id IS NOT INITIAL AND input-usage_id IS NOT INITIAL ).
+  ENDMETHOD.
+
+
+  METHOD outcome_of.
+    CASE status-state.
+      WHEN zif_ccr_atc_runner=>run_state-complete.
+        result-run_id = |{ status-result_id }|.
+        MESSAGE TEXT-a04 TYPE 'S'.
+      WHEN zif_ccr_atc_runner=>run_state-failed.
+        MESSAGE |{ TEXT-e27 } { status-reason }| TYPE 'S' DISPLAY LIKE 'E'.
+      WHEN OTHERS.
+        MESSAGE |{ TEXT-a03 } { last_start-series }: { status-state }. { TEXT-a02 }| TYPE 'S'.
+    ENDCASE.
+  ENDMETHOD.
+
+
+  METHOD refresh.
+    IF last_start IS NOT INITIAL AND last_start-series = input-series AND runner( ) IS BOUND.
+      result = outcome_of( runner( )->status_of( last_start ) ).
+    ELSE.
+      result = newest_run( input ).
+    ENDIF.
+  ENDMETHOD.
+
+
+  METHOD newest_run.
+    IF input-series IS INITIAL.
+      MESSAGE TEXT-e28 TYPE 'S' DISPLAY LIKE 'E'.
+      RETURN.
+    ENDIF.
+    DATA(atc_reader) = CAST zif_ccr_atc_reader( NEW zcl_ccr_atc_reader( ) ).
+    " the runs come newest first
+    DATA(runs) = atc_reader->runs( CONV #( input-check_variant ) ).
+    LOOP AT runs INTO DATA(run) WHERE run_series = input-series.
+      result-run_id = |{ run-result_id }|.
+      MESSAGE TEXT-a04 TYPE 'S'.
+      RETURN.
+    ENDLOOP.
+    MESSAGE |{ TEXT-e29 } { input-series }| TYPE 'S' DISPLAY LIKE 'E'.
   ENDMETHOD.
 
 ENDCLASS.
@@ -1952,7 +2393,7 @@ CLASS lcl_application IMPLEMENTATION.
     ENDIF.
 
     DATA(atc_run) = checked_run( ).
-    IF atc_run IS INITIAL.
+    IF atc_run IS INITIAL OR packages_known( atc_run ) = abap_false.
       RETURN.
     ENDIF.
 
@@ -2003,7 +2444,7 @@ CLASS lcl_application IMPLEMENTATION.
 
 
   METHOD selection_is_complete.
-    IF selection-run_id IS INITIAL OR selection-packages IS INITIAL OR selection-usage_id IS INITIAL.
+    IF selection-run_id IS INITIAL OR selection-usage_id IS INITIAL.
       MESSAGE TEXT-e06 TYPE 'S' DISPLAY LIKE 'E'.
       RETURN.
     ENDIF.
@@ -2014,6 +2455,57 @@ CLASS lcl_application IMPLEMENTATION.
       RETURN.
     ENDIF.
     result = abap_true.
+  ENDMETHOD.
+
+
+  METHOD packages_known.
+    DATA(series) = series_of_run( atc_run ).
+    IF selection-packages IS INITIAL AND series-packages IS NOT INITIAL.
+      selection-packages = series-packages.
+      MESSAGE |{ TEXT-a05 } { atc_run-run_series }| TYPE 'S'.
+    ELSEIF series-packages IS NOT INITIAL AND differs_from_series( series ) = abap_true.
+      " the list is shown all the same: the user may have meant a part of the series
+      MESSAGE |{ TEXT-a06 } { atc_run-run_series }{ TEXT-a07 }| TYPE 'S' DISPLAY LIKE 'W'.
+    ENDIF.
+    result = xsdbool( selection-packages IS NOT INITIAL ).
+    IF result = abap_false.
+      MESSAGE TEXT-e06 TYPE 'S' DISPLAY LIKE 'E'.
+    ENDIF.
+  ENDMETHOD.
+
+
+  METHOD series_of_run.
+    DATA(atc_runner) = lcl_atc_start=>runner( ).
+    IF atc_run-run_series IS INITIAL OR atc_runner IS NOT BOUND.
+      RETURN.
+    ENDIF.
+    TRY.
+        DATA(stored) = atc_runner->series_of( CONV #( atc_run-run_series ) ).
+      CATCH zcx_ccr_run_failure.
+        " the packages on the screen count, as without a series
+        RETURN.
+    ENDTRY.
+    " a series changed to another variant may check other packages than this run did
+    IF stored-by_packages = abap_true AND stored-setup-check_variant = selection-check_variant.
+      result = stored.
+    ENDIF.
+  ENDMETHOD.
+
+
+  METHOD differs_from_series.
+    DATA(rules) = CAST zif_ccr_series_rules( NEW zcl_ccr_series_rules( ) ).
+    DATA(change) = rules->change_of(
+                     found  = abap_true
+                     stored = VALUE #( check_variant = series-setup-check_variant
+                                       packages      = names_of( series-packages ) )
+                     wanted = VALUE #( check_variant = series-setup-check_variant
+                                       packages      = names_of( selection-packages ) ) ).
+    result = xsdbool( change = zif_ccr_series_rules=>change-changed ).
+  ENDMETHOD.
+
+
+  METHOD names_of.
+    result = VALUE #( FOR package IN atc_reader->packages( packages ) ( package ) ).
   ENDMETHOD.
 
 

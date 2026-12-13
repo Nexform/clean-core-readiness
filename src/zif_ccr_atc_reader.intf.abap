@@ -19,6 +19,8 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
   TYPES run_list TYPE STANDARD TABLE OF run WITH EMPTY KEY.
   TYPES check_variant TYPE satc_ac_resulth-chk_profile_name.
   TYPES package_range TYPE RANGE OF devclass.
+  "! Package names, each once
+  TYPES package_list TYPE SORTED TABLE OF devclass WITH UNIQUE KEY table_line.
   TYPES:
     "! One finding of an object with what its remediation needs: where it is and which SAP
     "! object it uses, with the successor of that object if SAP names one
@@ -114,6 +116,14 @@ INTERFACE zif_ccr_atc_reader PUBLIC.
     IMPORTING packages      TYPE package_range
               object_types  TYPE object_type_range OPTIONAL
     RETURNING VALUE(result) TYPE zif_ccr_classifier=>object_keys.
+
+  "! The packages of a range with all packages below them, as OBJECTS takes them.
+  "!
+  "! @parameter packages | Packages and patterns; empty gives no package
+  "! @parameter result   | The packages that exist, each once
+  METHODS packages
+    IMPORTING packages      TYPE package_range
+    RETURNING VALUE(result) TYPE package_list.
 
   "! The findings of one object in the run that FINDINGS read last, with their details.
   "!
