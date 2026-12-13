@@ -79,6 +79,8 @@ The JSON holds no source code: object names, figures and, per finding, the messa
 
 Schema version 2 is the format of release 1.0, and it stays: a later release may add members, and it does not rename or remove a member or change what one means. A reader should ignore members it does not know. A change that would break a reader gets a new `schemaVersion`.
 
+The JSON Schema of version 2 is [`schema/clean-core-readiness.schema.json`](schema/clean-core-readiness.schema.json) (draft 2020-12). It requires every member that release 1.0 writes and allows members it does not list. `level`, `usage`, `proposal` and `nextStep` have a closed set of values: a new value there would need a new `schemaVersion`. `relatedBy` and the type of an entry point are open. CI checks the sample against the schema. To check your own file: `npm ci`, then `node scripts/check-schema.mjs <file>`; it reads the file and writes nothing.
+
 ## HTML summary
 
 The page shows:

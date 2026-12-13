@@ -185,7 +185,7 @@ The report starts no ATC run and will not: transaction ATC does that, and the se
 
 Issues and pull requests are welcome. Reports from other releases (which ATC and SUSG objects exist there and how they behave) are especially useful.
 
-Before a pull request: `npm ci`, then `npm run lint` (abaplint and a check for names that abaplint accepts but the ABAP compiler refuses, `scripts/check-names.mjs`) and `npm test` (the ABAP Unit tests of `src/core`, off-stack), `npm run sample` when a rule or the export changes (CI checks that `docs/sample` is up to date). CI runs the same.
+Before a pull request: `npm ci`, then `npm run lint` (abaplint and a check for names that abaplint accepts but the ABAP compiler refuses, `scripts/check-names.mjs`) and `npm test` (the ABAP Unit tests of `src/core`, off-stack), `npm run sample` when a rule or the export changes (CI checks that `docs/sample` is up to date), and `npm run schema` (the sample against the JSON Schema in [`docs/schema`](docs/schema/clean-core-readiness.schema.json); a new member of the export goes into the schema too). CI runs the same.
 
 ## License
 
