@@ -1,4 +1,4 @@
-import { RETIRE_NOTICE, basisOf, warningsOf } from "../basis.js";
+import { RETIRE_NOTICE, basisOf, noticeFirst, warningsOf } from "../basis.js";
 import type { Context } from "../context.js";
 import { RETIRE_PROPOSALS, byTypeAndName, compareText, isRetireCandidate, type ExportObject } from "../model.js";
 import { nameMatcher } from "../pattern.js";
@@ -94,7 +94,7 @@ export function retireCandidates(context: Context, input: RetireCandidatesInput)
   const page = pageOf(packages, input.limit, input.offset, 20, 100);
   return {
     basis: basisOf(loaded),
-    warnings,
+    warnings: noticeFirst(warnings, { notice: RETIRE_NOTICE }),
     notice: RETIRE_NOTICE,
     totals: {
       objects: listed.length,

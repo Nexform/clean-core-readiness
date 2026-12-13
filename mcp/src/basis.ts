@@ -77,3 +77,11 @@ export function findingsWarning(objects: readonly ExportObject[]): string | unde
 export function retireNotice(objects: readonly { proposal: string }[]): { notice?: string } {
   return objects.some((object) => RETIRE_PROPOSALS.includes(object.proposal as never)) ? { notice: RETIRE_NOTICE } : {};
 }
+
+/**
+ * The warnings with the notice as the first one. Clients pass warnings on more reliably than other members
+ * or the server instructions, which some clients do not give to the model.
+ */
+export function noticeFirst(warnings: readonly string[], notice: { notice?: string }): string[] {
+  return notice.notice === undefined ? [...warnings] : [notice.notice, ...warnings];
+}
