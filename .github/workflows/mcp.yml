@@ -1,0 +1,45 @@
+name: mcp
+
+# Builds the MCP server in mcp/ and runs its tests: every tool on docs/sample, a synthetic export
+# of 10,000 objects made in the test, the errors, and the built server over stdio. The build
+# copies the JSON Schema of docs/schema into mcp/dist.
+#
+# Runs for every pull request and for every commit that reaches main, without a "paths" filter
+# like the other two workflows, so that it can become a required check: a required check that
+# does not run blocks the merge for good. The check names are "mcp (22)" and "mcp (24)".
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  mcp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    defaults:
+      run:
+        working-directory: mcp
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: mcp/package-lock.json
+      - name: Install the dependencies of the server
+        run: npm ci
+      - name: Build (TypeScript, and the schema from docs/schema)
+        run: npm run build
+      - name: Run the tests
+        run: npm test
