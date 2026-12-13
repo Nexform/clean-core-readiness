@@ -138,7 +138,7 @@ How to run ATC with the clean core variant and how to read the result by hand: [
 
 ## MCP server
 
-The folder [`mcp`](mcp) holds a read-only MCP server for the JSON files. An agent in VS Code, Claude Desktop, Claude Code, Eclipse or another MCP client asks it about one or more exports (what to retire, the quick wins, the SAP objects behind the debt, what changed since the last run) and gets figures that the server computes. The server reads the files only: it does not connect to SAP. Installation, the nine tools and a note on privacy: [docs/mcp.md](docs/mcp.md).
+The folder [`mcp`](mcp) holds a read-only MCP server for the JSON files. An agent in VS Code, Claude Desktop, Claude Code, Eclipse or another MCP client asks it about one or more exports (what to retire, the quick wins, the SAP objects behind the debt, what changed since the last run) and gets figures that the server computes. The server reads the files only: it does not connect to SAP. It is on npm as [`@nexform/clean-core-readiness-mcp`](https://www.npmjs.com/package/@nexform/clean-core-readiness-mcp): a client starts it with `npx -y @nexform/clean-core-readiness-mcp`. Installation, the nine tools and a note on privacy: [docs/mcp.md](docs/mcp.md).
 
 ## Limits
 
@@ -177,7 +177,7 @@ The folder [`mcp`](mcp) holds a read-only MCP server for the JSON files. An agen
 | Scale: by package with a depth, by function module, debt weights, trend over a run series, entry points | Done |
 | Hand-off: JSON schema version 2, console class, brief of an object, agent skill | Done |
 | Authorization check, transaction `Z_CCR`, tests of the readers in the system, release 1.0 | Done |
-| JSON Schema of the export, MCP server for the JSON files | Done, not released yet |
+| JSON Schema of the export, MCP server for the JSON files (on npm) | Done |
 | A second system and release, with a compatibility table | After 1.0 |
 | A run of a central check system on a remote system | After 1.0 |
 | Background run with the result by mail | After 1.0 |

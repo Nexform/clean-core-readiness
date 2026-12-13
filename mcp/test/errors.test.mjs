@@ -150,7 +150,7 @@ test("warnings about the usage data: less than a year, the checked system itself
   const warnings = summary(contextOf([writeExport(folder, "weak.json", data)]), {}).warnings;
   assert.deepEqual(warnings, [
     "The usage data covers 200 days, less than a year: jobs that run once a year or at year end can be missing, so the Retire list is weak.",
-    "The usage data comes from the checked system DEV itself. Usage of a development or test system says little about production, so the Retire list is weak.",
+    "The usage data comes from the checked system DEV itself. If DEV is not a production system, its usage says little about production, so the Retire list is weak.",
   ]);
 });
 
