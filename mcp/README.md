@@ -6,24 +6,30 @@ The server reads export files only. It does not connect to SAP and changes nothi
 
 Installation in VS Code, Claude Desktop, Claude Code and Eclipse, the privacy note and the check with the MCP Inspector: [docs/mcp.md](https://github.com/Nexform/clean-core-readiness/blob/main/docs/mcp.md).
 
-## Build
-
-Node.js 20 or higher.
-
-```sh
-cd mcp
-npm ci
-npm run build
-```
-
 ## Start
 
-An MCP client starts the server with the command `node <repository>/mcp/dist/index.js` and this environment:
+Node.js 20 or higher. An MCP client starts the server from npm with `npx -y @nexform/clean-core-readiness-mcp` and this environment:
 
 | Variable | Value |
 |---|---|
-| `CCR_FILES` | One or more JSON exports, or a folder with `clean-core-*.json` files. Separate several with `;` on Windows and `:` elsewhere. Use absolute paths. |
+| `CCR_FILES` | One or more JSON exports (any file name), or a folder with `clean-core-*.json` files. Separate several with `;` on Windows and `:` elsewhere. Use absolute paths. |
 | `CCR_SHOW_AUTHORS` | `true` shows the user names of the authors. By default they are `AUTHOR-1`, `AUTHOR-2`, ..., in the order they first appear: tool results go to the provider of the model, and the author is personal data. |
+
+In VS Code with GitHub Copilot, `.mcp.json` at the root of the folder you open:
+
+```json
+{
+  "mcpServers": {
+    "clean-core-readiness": {
+      "command": "npx",
+      "args": ["-y", "@nexform/clean-core-readiness-mcp"],
+      "env": { "CCR_FILES": "C:\\exports\\clean-core-2026-12.json" }
+    }
+  }
+}
+```
+
+Then open the chat in **Agent** mode and ask; the server starts with the first message.
 
 The files are loaded once, at start: restart the server after a new export. Each file is checked against the JSON Schema of schema version 2 ([`docs/schema`](https://github.com/Nexform/clean-core-readiness/blob/main/docs/schema/clean-core-readiness.schema.json)). A file that fails is listed by `list_exports` with the reason; the others load. A file of release 0.7 (no `schemaVersion`) gives counts only.
 
@@ -45,12 +51,18 @@ Every tool except `compare` and `list_exports` takes `export`: a file name or a 
 
 Every answer names its basis (ATC run, checked system, usage data) and its warnings, for example usage data of less than a year or of the checked system itself. An object with usage `UNKNOWN` is never reported as unused. An answer that lists Retire candidates says that the owner of the code decides.
 
-## Test
+## Build and test
+
+From a clone of the repository:
 
 ```sh
+cd mcp
+npm ci
 npm run build
 npm test
 ```
+
+A client then starts the build with `node <repository>/mcp/dist/index.js` in place of `npx`.
 
 The tests run every tool on [`docs/sample`](https://github.com/Nexform/clean-core-readiness/blob/main/docs/sample/clean-core-sample.json), on a synthetic export of 10,000 objects made in the test, and on broken files; they start the built server over stdio. CI runs them on Node.js 22 and 24 (workflow `mcp`).
 

@@ -50,8 +50,10 @@ export function warningsOf(loaded: LoadedExport): string[] {
   const usageSystems = data.usage.system.split(" + ").map((system) => system.trim().toUpperCase());
   if (checked !== "" && usageSystems.includes(checked)) {
     warnings.push(
-      `The usage data comes from the checked system ${data.run.checkedSystem} itself. Usage of a ` +
-        "development or test system says little about production, so the Retire list is weak.",
+      // the file does not say what kind of system it is: name the case, not the kind
+      `The usage data comes from the checked system ${data.run.checkedSystem} itself. If ` +
+        `${data.run.checkedSystem} is not a production system, its usage says little about production, ` +
+        "so the Retire list is weak.",
     );
   }
   return [...warnings, ...loaded.loadWarnings];

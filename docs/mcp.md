@@ -12,7 +12,9 @@ The server reads export files and nothing else. It does not connect to SAP, and 
 
 ## Installation
 
-From a clone of this repository, or from its ZIP (Code, Download ZIP):
+The server is on npm as [`@nexform/clean-core-readiness-mcp`](https://www.npmjs.com/package/@nexform/clean-core-readiness-mcp). A client starts it with `npx -y @nexform/clean-core-readiness-mcp`: the first start downloads it (the computer needs the internet once; SAP does not), later starts use the copy npm keeps and take a newer version when there is one. Its version is the version of the report.
+
+From a clone of this repository or its ZIP (Code, Download ZIP) instead, for a computer without npm access or to try a change:
 
 ```sh
 cd mcp
@@ -20,7 +22,31 @@ npm ci
 npm run build
 ```
 
-The server is then `mcp/dist/index.js`, and a client starts it with `node <repository>/mcp/dist/index.js`. The package `@nexform/clean-core-readiness-mcp` is not on npm yet. Once it is, `npx -y @nexform/clean-core-readiness-mcp` takes the place of `node <repository>/mcp/dist/index.js`, with the same environment; its version is the version of the report.
+Then the command is `node` with the argument `<repository>/mcp/dist/index.js` in place of `npx` and its arguments, with the same environment.
+
+## First time in VS Code
+
+1. Install [Node.js](https://nodejs.org) 20 or higher (`node --version`) and VS Code with GitHub Copilot.
+2. Run the report in SAP and save the JSON export (*Output: JSON file*) on your computer.
+3. Open a folder in VS Code (File, Open Folder) and create `.mcp.json` at its root:
+
+   ```json
+   {
+     "mcpServers": {
+       "clean-core-readiness": {
+         "command": "npx",
+         "args": ["-y", "@nexform/clean-core-readiness-mcp"],
+         "env": { "CCR_FILES": "C:\\exports\\clean-core-2026-12.json" }
+       }
+     }
+   }
+   ```
+
+   `CCR_FILES` is the path of the export (any file name) or of a folder with `clean-core-*.json` files.
+4. Trust the folder when VS Code asks, then reload the window (`Developer: Reload Window`).
+5. Open the chat, choose **Agent**, and ask, for example, "What is the clean core share and what is it based on?". The server starts with this first message. Allow it when VS Code asks.
+
+After a new export, restart the server: `MCP: List Servers`, `clean-core-readiness`, Restart Server.
 
 ## Configuration
 
@@ -37,7 +63,7 @@ In the JSON of a client configuration, a Windows path needs double backslashes (
 
 ## Clients
 
-The examples use `C:\dev\clean-core-readiness` for the repository and `C:\dev\clean-core-exports` for the exports. On macOS and Linux, use the paths of your system.
+The examples start the server from npm and use `C:\dev\clean-core-exports` for the exports. On macOS and Linux, use the paths of your system. To start a build of the repository instead, replace `npx` and its arguments with `node` and the path of `mcp/dist/index.js`.
 
 ### VS Code with GitHub Copilot
 
@@ -47,8 +73,8 @@ The examples use `C:\dev\clean-core-readiness` for the repository and `C:\dev\cl
 {
   "mcpServers": {
     "clean-core-readiness": {
-      "command": "node",
-      "args": ["C:\\dev\\clean-core-readiness\\mcp\\dist\\index.js"],
+      "command": "npx",
+      "args": ["-y", "@nexform/clean-core-readiness-mcp"],
       "env": { "CCR_FILES": "C:\\dev\\clean-core-exports" }
     }
   }
@@ -59,7 +85,7 @@ The examples use `C:\dev\clean-core-readiness` for the repository and `C:\dev\cl
 2. Open the chat and choose **Agent**. **Ask** does not call tools, and a custom agent calls only the tools in its own list.
 3. Ask a question. The server starts with the first message of the chat session; VS Code may ask whether you trust the server and, with manual permissions, before each tool call. All tools of the server only read.
 
-The log of the server is under `MCP: List Servers` → `clean-core-readiness` → `Show Output`. It shows `Server 'clean-core-readiness' is running` once the server started.
+The log of the server is under `MCP: List Servers` → `clean-core-readiness` → `Show Output`. It shows `Server 'clean-core-readiness' is running` once the server started, and, depending on how VS Code starts the server, the lines the server writes (`[server stderr] ... loaded <file>: schema version 2, <n> objects`).
 
 Older versions of VS Code read `.vscode/mcp.json`, with the same entry under `servers` instead of `mcpServers` and `"type": "stdio"` added. If a server in `.vscode/mcp.json` fails with `has no installed config to restart`, move the entry to `.mcp.json` as above, and keep only one of the two files, so that the server is not listed twice.
 
@@ -73,8 +99,8 @@ Older versions of VS Code read `.vscode/mcp.json`, with the same entry under `se
    {
      "mcpServers": {
        "clean-core-readiness": {
-         "command": "node",
-         "args": ["C:\\dev\\clean-core-readiness\\mcp\\dist\\index.js"],
+         "command": "npx",
+         "args": ["-y", "@nexform/clean-core-readiness-mcp"],
          "env": { "CCR_FILES": "C:\\dev\\clean-core-exports" }
        }
      }
@@ -83,13 +109,17 @@ Older versions of VS Code read `.vscode/mcp.json`, with the same entry under `se
 
 4. Start Claude Desktop again.
 
+On Windows, if Claude Desktop cannot start `npx`, use `"command": "cmd"` with `"args": ["/c", "npx", "-y", "@nexform/clean-core-readiness-mcp"]`.
+
 An organization can turn local MCP servers off for Claude Desktop; then the server does not start.
 
 ### Claude Code
 
 ```sh
-claude mcp add --env CCR_FILES=C:\dev\clean-core-exports --transport stdio clean-core-readiness -- node C:\dev\clean-core-readiness\mcp\dist\index.js
+claude mcp add --env CCR_FILES=C:\dev\clean-core-exports --transport stdio clean-core-readiness -- npx -y @nexform/clean-core-readiness-mcp
 ```
+
+On native Windows (not WSL), Claude Code starts `npx` through `cmd`: put `cmd /c` before `npx` in the command above.
 
 By default the server is yours, in the current project only. `--scope user` adds it to all your projects; `--scope project` writes it into `.mcp.json` at the root of the project, for everyone who works there, and Claude Code asks for approval the first time it starts there:
 
@@ -98,8 +128,8 @@ By default the server is yours, in the current project only. `--scope user` adds
   "mcpServers": {
     "clean-core-readiness": {
       "type": "stdio",
-      "command": "node",
-      "args": ["C:\\dev\\clean-core-readiness\\mcp\\dist\\index.js"],
+      "command": "npx",
+      "args": ["-y", "@nexform/clean-core-readiness-mcp"],
       "env": { "CCR_FILES": "C:\\dev\\clean-core-exports" }
     }
   }
@@ -121,8 +151,8 @@ Needs Eclipse 2024-09 or higher with the GitHub Copilot plugin. With Copilot Bus
      "servers": {
        "clean-core-readiness": {
          "type": "stdio",
-         "command": "node",
-         "args": ["C:\\dev\\clean-core-readiness\\mcp\\dist\\index.js"],
+         "command": "npx",
+         "args": ["-y", "@nexform/clean-core-readiness-mcp"],
          "env": { "CCR_FILES": "C:\\dev\\clean-core-exports" }
        }
      }
@@ -133,7 +163,7 @@ Needs Eclipse 2024-09 or higher with the GitHub Copilot plugin. With Copilot Bus
 
 ### Other clients
 
-Any MCP client that starts a local server over stdio works: the command is `node`, the argument the path of `mcp/dist/index.js`, and the environment `CCR_FILES`.
+Any MCP client that starts a local server over stdio works: the command is `npx` with the arguments `-y @nexform/clean-core-readiness-mcp` (or `node` with the path of `mcp/dist/index.js`), and the environment `CCR_FILES`.
 
 ## Tools
 
@@ -172,8 +202,7 @@ The answers of the tools go to the provider of the model that your client uses. 
 The [MCP Inspector](https://github.com/modelcontextprotocol/inspector) calls the tools without an agent. It needs Node.js 22.23 or higher.
 
 ```sh
-cd mcp
-npx @modelcontextprotocol/inspector -e CCR_FILES=<path to an export> node dist/index.js
+npx @modelcontextprotocol/inspector -e CCR_FILES=<path to an export> npx -y @nexform/clean-core-readiness-mcp
 ```
 
 The browser opens. Connect, then Tools, List Tools: nine tools. Call `summary` and compare it with the header of the report for the same run: clean core share, objects per level and usage, debt and potential score.
@@ -181,16 +210,17 @@ The browser opens. Connect, then Tools, List Tools: nine tools. Call `summary` a
 Without the browser:
 
 ```sh
-npx @modelcontextprotocol/inspector --cli -e CCR_FILES=<path to an export> node dist/index.js --method tools/call --tool-name summary
+npx @modelcontextprotocol/inspector --cli -e CCR_FILES=<path to an export> npx -y @nexform/clean-core-readiness-mcp --method tools/call --tool-name summary
 ```
 
 ## When it does not work
 
-- **Where the reasons are:** the server writes what it loaded and what failed to its error output (stderr), which most clients show in the log of the server. Some do not, for example the Copilot agent in VS Code. `list_exports` lists the loaded files and those that failed, with the reason, in every client.
+- **Where the reasons are:** the server writes what it loaded and what failed to its error output (stderr), which most clients show in the log of the server. Some do not, or not always. `list_exports` lists the loaded files and those that failed, with the reason, in every client.
 - **Schema check failed:** the message names the members that fail, for example `/objects/17/usage: must be one of USED, DERIVED, UNKNOWN, NOT USED`. An export of release 1.0 passes. In the root of the repository, `npm ci` and then `node scripts/check-schema.mjs <file>` show the same lines.
 - **Schema version 1:** the file comes from release 0.7 and gives counts only. Export again with release 1.0 or later.
 - **A new export is missing:** the server loads the files at start; restart it.
-- **The server does not start:** check `node --version` (20 or higher) and the path of `dist/index.js`; run `npm run build` in `mcp` after every pull.
+- **The server does not start:** check `node --version` (20 or higher). With `npx`: the first start needs access to the npm registry (behind a proxy, `npm config set proxy` and `https-proxy`). With a build of the repository: check the path of `dist/index.js`, and run `npm run build` in `mcp` after every pull.
+- **An export is not loaded:** `CCR_FILES` points to a folder, and the file name does not start with `clean-core-` and end with `.json`. Rename the file, or point `CCR_FILES` to the file itself.
 - **VS Code: `Cannot start an MCP server before the session runtime has been created`:** Start was pressed before the chat had a session. Send a message in the chat in **Agent** mode; the server starts with it.
 - **VS Code: `has no installed config to restart`:** the server is in `.vscode/mcp.json`. Move it to `.mcp.json` at the root of the workspace (see [VS Code with GitHub Copilot](#vs-code-with-github-copilot)).
 - **PowerShell: `npm.ps1 cannot be loaded because running scripts is disabled`:** the execution policy blocks the npm script. Use `npm.cmd` and `npx.cmd` in place of `npm` and `npx`, or run the commands in `cmd`.
