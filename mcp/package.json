@@ -1,0 +1,36 @@
+{
+  "name": "clean-core-readiness-mcp",
+  "version": "0.1.0",
+  "description": "Read-only MCP server for the JSON exports of Clean Core Readiness (report Z_CCR_READINESS)",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "clean-core-readiness-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Nexform/clean-core-readiness.git",
+    "directory": "mcp"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.5.0",
+    "ajv": "^8.20.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.5.0",
+    "@types/node": "^22.20.8",
+    "typescript": "^6.0.3"
+  }
+}

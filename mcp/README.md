@@ -1,0 +1,59 @@
+# Clean Core Readiness: MCP server
+
+A read-only MCP server for the JSON exports of the report `Z_CCR_READINESS` ([Clean Core Readiness](https://github.com/Nexform/clean-core-readiness)). An agent asks it about thousands of objects without loading the whole file, and the server computes every figure.
+
+The server reads export files only. It does not connect to SAP and changes nothing.
+
+## Build
+
+Node.js 20 or higher.
+
+```sh
+cd mcp
+npm ci
+npm run build
+```
+
+## Start
+
+An MCP client starts the server with the command `node <repository>/mcp/dist/index.js` and this environment:
+
+| Variable | Value |
+|---|---|
+| `CCR_FILES` | One or more JSON exports, or a folder with `clean-core-*.json` files. Separate several with `;` on Windows and `:` elsewhere. Use absolute paths. |
+| `CCR_SHOW_AUTHORS` | `true` shows the user names of the authors. By default they are `AUTHOR-1`, `AUTHOR-2`, ..., in the order they first appear: tool results go to the provider of the model, and the author is personal data. |
+
+The files are loaded once, at start: restart the server after a new export. Each file is checked against the JSON Schema of schema version 2 ([`docs/schema`](../docs/schema/clean-core-readiness.schema.json)). A file that fails is listed by `list_exports` with the reason; the others load. A file of release 0.7 (no `schemaVersion`) gives counts only.
+
+## Tools
+
+| Tool | Answers |
+|---|---|
+| `summary` | The basis, the warnings, clean core share, unused share, debt weights, and per level the objects, debt score and potential score |
+| `list_objects` | Objects by level, usage, proposal, next step, type, package, author, upgrade risk or name; by debt score, potential score, executions or name; a page at a time |
+| `get_object` | Every member of one object: findings, procedures that never ran, entry points, related object, retire cluster |
+| `retire_candidates` | The objects proposed for retirement, by package, each retire cluster together |
+| `quick_wins` | Objects in use with the next step *Delete procedure*, then *Use successor* |
+| `impact_by_sap_object` | One row per SAP object that custom code uses, as the report's *Impact by SAP object* |
+| `packages_and_trend` | The packages by debt score, and the trend over the ATC run series |
+| `compare` | Two exports of the same checked system: level before and after, findings fixed and new |
+| `list_exports` | The loaded files, the one used by default, and the files that failed |
+
+Every tool except `compare` and `list_exports` takes `export`: a file name or a run ID. Without it, the tools use the newest export by `createdOn`.
+
+Every answer names its basis (ATC run, checked system, usage data) and its warnings, for example usage data of less than a year or of the checked system itself. An object with usage `UNKNOWN` is never reported as unused. An answer that lists Retire candidates says that the owner of the code decides.
+
+## Test
+
+```sh
+npm run build
+npm test
+```
+
+The tests run every tool on [`docs/sample`](../docs/sample/clean-core-sample.json), on a synthetic export of 10,000 objects made in the test, and on broken files; they start the built server over stdio. CI runs them on Node.js 22 and 24 (workflow `mcp`).
+
+To try the server by hand, the [MCP Inspector](https://github.com/modelcontextprotocol/inspector) needs Node.js 22.23 or higher:
+
+```sh
+npx @modelcontextprotocol/inspector -e CCR_FILES=<path to an export> node dist/index.js
+```
