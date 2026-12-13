@@ -18,7 +18,7 @@ const validate = ajv.compile(JSON.parse(readFileSync(schemaPath, "utf8")));
 
 // The report saves UTF-8; a byte order mark in front is not part of the JSON.
 function readExport(path) {
-  return JSON.parse(readFileSync(path, "utf8").replace(/^﻿/, ""));
+  return JSON.parse(readFileSync(path, "utf8").replace(/^\uFEFF/, ""));
 }
 
 // "/objects/17/usage: must be equal to one of the allowed values", at most 20 lines
