@@ -102,6 +102,9 @@ CLASS zcl_ccr_atc_reader DEFINITION
     DATA texts TYPE message_texts.
 
     CONSTANTS whole_object TYPE tadir-pgmid VALUE 'R3TR'.
+    "! Packages in one SELECT of the objects: the database takes at most 32767 values in one
+    "! statement, and a pattern such as * reaches tens of thousands of packages
+    CONSTANTS packages_per_select TYPE i VALUE 1000.
     "! Names of the local packages: $TMP and every other package that starts with $
     CONSTANTS local_packages TYPE c LENGTH 2 VALUE '$%'.
     "! Generation flag of an object that was not generated (domain GENFLAG). X (generated,
@@ -156,6 +159,12 @@ CLASS zcl_ccr_atc_reader DEFINITION
       IMPORTING check         TYPE seoclsname
                 code          TYPE sci_errc
       RETURNING VALUE(result) TYPE message_text.
+
+    "! Adds the objects of one block of packages, as OBJECTS selects them.
+    METHODS objects_of_block
+      IMPORTING block        TYPE zif_ccr_atc_reader=>package_range
+                object_types TYPE zif_ccr_atc_reader=>object_type_range
+      CHANGING  objects      TYPE zif_ccr_classifier=>object_keys.
 
     "! The packages of the range and, level by level, all packages below them.
     METHODS with_subpackages
@@ -983,24 +992,38 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
       RETURN.
     ENDIF.
 
-    DATA(package_range) = VALUE zif_ccr_atc_reader=>package_range(
-                                  FOR package_name IN with_subpackages( packages )
-                                  ( sign   = 'I'
-                                    option = 'EQ'
-                                    low    = package_name ) ).
-    IF package_range IS INITIAL.
-      RETURN.
+    " a wide pattern reaches tens of thousands of packages, more values than the database takes
+    " in one statement, so the packages are read in blocks
+    DATA block TYPE zif_ccr_atc_reader=>package_range.
+    LOOP AT with_subpackages( packages ) INTO DATA(package_name).
+      INSERT VALUE #( sign   = 'I'
+                      option = 'EQ'
+                      low    = package_name ) INTO TABLE block.
+      IF lines( block ) = packages_per_select.
+        objects_of_block( EXPORTING block        = block
+                                    object_types = object_types
+                          CHANGING  objects      = result ).
+        CLEAR block.
+      ENDIF.
+    ENDLOOP.
+    IF block IS NOT INITIAL.
+      objects_of_block( EXPORTING block        = block
+                                  object_types = object_types
+                        CHANGING  objects      = result ).
     ENDIF.
+  ENDMETHOD.
 
+
+  METHOD objects_of_block.
+    " each object lies in one package, so the blocks add no object twice
     SELECT FROM tadir
       FIELDS object, obj_name, devclass, author
       WHERE pgmid     = @whole_object
         AND object   IN @object_types
-        AND devclass IN @package_range
+        AND devclass IN @block
         AND delflag   = @abap_false
         AND genflag   = @not_generated
-      ORDER BY object, obj_name
-      INTO TABLE @result.
+      APPENDING TABLE @objects.
   ENDMETHOD.
 
 
