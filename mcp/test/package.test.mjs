@@ -19,6 +19,15 @@ test("the version of the package is the version of the report", () => {
   assert.equal(lock.packages[""].version, PACKAGE.version);
 });
 
+test("the package is public under the scope of the npm organization nexform", () => {
+  assert.equal(PACKAGE.name, "@nexform/clean-core-readiness-mcp");
+  // a scoped package is published as private unless its access is public
+  assert.deepEqual(PACKAGE.publishConfig, { access: "public" });
+  // the command stays without the scope
+  assert.deepEqual(PACKAGE.bin, { "clean-core-readiness-mcp": "dist/index.js" });
+  assert.equal(json("../package-lock.json").name, PACKAGE.name);
+});
+
 test("server.json names the npm package with the same name and version", () => {
   const server = json("../server.json");
   assert.equal(server.name, PACKAGE.mcpName);

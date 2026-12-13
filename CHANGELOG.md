@@ -17,7 +17,7 @@ All notable changes to this project are listed here. The format follows
   `AUTHOR-2`, ... unless `CCR_SHOW_AUTHORS=true`. TypeScript with the official MCP SDK v2, for
   Node.js 20 or higher; its tests run in the new workflow `mcp` on Node.js 22 and 24.
   Installation in VS Code, Claude Desktop, Claude Code and Eclipse: `docs/mcp.md`. Ready for
-  npm as `clean-core-readiness-mcp` and for the MCP Registry as
+  npm as `@nexform/clean-core-readiness-mcp` (scope of the npm organization `nexform`) and for the MCP Registry as
   `io.github.Nexform/clean-core-readiness`, with the version of the report.
 - JSON Schema of the export. `docs/schema/clean-core-readiness.schema.json` (draft 2020-12)
   describes schema version 2. CI checks the sample against it; `node scripts/check-schema.mjs
