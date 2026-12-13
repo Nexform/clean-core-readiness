@@ -230,6 +230,12 @@ test("get_object: procedures that never ran, a Retire notice, unknown objects", 
   assert.throws(() => getObject(context, { type: "CLAS", name: "ZCL_NONE" }), /list_objects with a name pattern/);
 });
 
+test("retire_candidates: the notice also when no object is a candidate", () => {
+  const result = retireCandidates(context, { package: "ZNONE*" });
+  assert.equal(result.totals.objects, 0);
+  assert.equal(result.notice, RETIRE_NOTICE);
+});
+
 test("retire_candidates: by package, the cluster together, the notice", () => {
   const result = retireCandidates(context, {});
   assert.equal(result.notice, RETIRE_NOTICE);

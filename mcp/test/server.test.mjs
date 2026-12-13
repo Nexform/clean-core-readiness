@@ -59,6 +59,9 @@ for (const mode of ["legacy", "auto"]) {
     assert.equal(client.getServerVersion().name, "clean-core-readiness");
     assert.equal(client.getServerVersion().version, PACKAGE.version);
     assert.equal(client.getInstructions(), INSTRUCTIONS);
+    // the client is told to pass the notice on word for word and not to guess the kind of system
+    assert.match(INSTRUCTIONS, /repeat it word for word/);
+    assert.match(INSTRUCTIONS, /do not guess what kind of system/);
   });
 
   test(`${mode}: every tool answers with structured content and the same JSON as text`, { timeout: 30_000 }, async (t) => {

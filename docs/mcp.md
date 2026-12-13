@@ -41,13 +41,12 @@ The examples use `C:\dev\clean-core-readiness` for the repository and `C:\dev\cl
 
 ### VS Code with GitHub Copilot
 
-`.vscode/mcp.json` in your workspace:
+`.mcp.json` at the root of your workspace:
 
 ```json
 {
-  "servers": {
+  "mcpServers": {
     "clean-core-readiness": {
-      "type": "stdio",
       "command": "node",
       "args": ["C:\\dev\\clean-core-readiness\\mcp\\dist\\index.js"],
       "env": { "CCR_FILES": "C:\\dev\\clean-core-exports" }
@@ -56,7 +55,13 @@ The examples use `C:\dev\clean-core-readiness` for the repository and `C:\dev\cl
 }
 ```
 
-Save the file. VS Code starts the server when the chat needs it, and may ask first whether you trust it. Ask in the chat; Copilot picks the tools that fit the question.
+1. Save the file and reload the window (`Developer: Reload Window`). The workspace must be trusted (`Workspaces: Manage Workspace Trust`).
+2. Open the chat and choose **Agent**. **Ask** does not call tools, and a custom agent calls only the tools in its own list.
+3. Ask a question. The server starts with the first message of the chat session; VS Code may ask whether you trust the server and, with manual permissions, before each tool call. All tools of the server only read.
+
+The log of the server is under `MCP: List Servers` → `clean-core-readiness` → `Show Output`. It shows `Server 'clean-core-readiness' is running` once the server started.
+
+Older versions of VS Code read `.vscode/mcp.json`, with the same entry under `servers` instead of `mcpServers` and `"type": "stdio"` added. If a server in `.vscode/mcp.json` fails with `has no installed config to restart`, move the entry to `.mcp.json` as above, and keep only one of the two files, so that the server is not listed twice.
 
 ### Claude Desktop
 
@@ -181,11 +186,14 @@ npx @modelcontextprotocol/inspector --cli -e CCR_FILES=<path to an export> node 
 
 ## When it does not work
 
-- **Where the reasons are:** the server writes what it loaded and what failed to its error output (stderr), which the client shows in the log of the server. `list_exports` lists the files that failed, with the reason.
+- **Where the reasons are:** the server writes what it loaded and what failed to its error output (stderr), which most clients show in the log of the server. Some do not, for example the Copilot agent in VS Code. `list_exports` lists the loaded files and those that failed, with the reason, in every client.
 - **Schema check failed:** the message names the members that fail, for example `/objects/17/usage: must be one of USED, DERIVED, UNKNOWN, NOT USED`. An export of release 1.0 passes. In the root of the repository, `npm ci` and then `node scripts/check-schema.mjs <file>` show the same lines.
 - **Schema version 1:** the file comes from release 0.7 and gives counts only. Export again with release 1.0 or later.
 - **A new export is missing:** the server loads the files at start; restart it.
 - **The server does not start:** check `node --version` (20 or higher) and the path of `dist/index.js`; run `npm run build` in `mcp` after every pull.
+- **VS Code: `Cannot start an MCP server before the session runtime has been created`:** Start was pressed before the chat had a session. Send a message in the chat in **Agent** mode; the server starts with it.
+- **VS Code: `has no installed config to restart`:** the server is in `.vscode/mcp.json`. Move it to `.mcp.json` at the root of the workspace (see [VS Code with GitHub Copilot](#vs-code-with-github-copilot)).
+- **PowerShell: `npm.ps1 cannot be loaded because running scripts is disabled`:** the execution policy blocks the npm script. Use `npm.cmd` and `npx.cmd` in place of `npm` and `npx`, or run the commands in `cmd`.
 
 ## Limits
 
