@@ -1,4 +1,4 @@
-import { basisOf, retireNotice, warningsOf } from "../basis.js";
+import { basisOf, noticeFirst, retireNotice, warningsOf } from "../basis.js";
 import type { Context } from "../context.js";
 import { byTypeAndName, compareText, type ExportObject } from "../model.js";
 import { nameMatcher } from "../pattern.js";
@@ -41,10 +41,11 @@ export function listObjects(context: Context, input: ListObjectsInput): ListObje
 
   const page = pageOf(rows, input.limit, input.offset, 50, 200);
   const objects = page.rows.map((o) => objectRow(o, authors));
+  const notice = retireNotice(objects);
   return {
     basis: basisOf(loaded),
-    warnings: warningsOf(loaded),
-    ...retireNotice(objects),
+    warnings: noticeFirst(warningsOf(loaded), notice),
+    ...notice,
     total: page.total,
     offset: page.offset,
     limit: page.limit,

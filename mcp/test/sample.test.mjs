@@ -86,6 +86,7 @@ test("list_objects: by debt score, ties by type and name", () => {
     "FUGR ZSALES_RFC",
   ]);
   assert.equal(result.notice, RETIRE_NOTICE);
+  assert.deepEqual(result.warnings, [RETIRE_NOTICE]);
   assert.deepEqual(result.objects[0], {
     type: "CLAS",
     name: "ZCL_SALES_PRICING",
@@ -159,7 +160,9 @@ test("list_objects: paging", () => {
   assert.equal(listObjects(context, { offset: 30 }).objects.length, 0);
   assert.equal(listObjects(context, {}).limit, 50);
   // a page without a Retire proposal carries no notice
-  assert.equal(listObjects(context, { level: ["A"], usage: ["USED"] }).notice, undefined);
+  const noRetire = listObjects(context, { level: ["A"], usage: ["USED"] });
+  assert.equal(noRetire.notice, undefined);
+  assert.deepEqual(noRetire.warnings, []);
 });
 
 test("list_objects and the other tools show user names only when asked", () => {
@@ -220,7 +223,12 @@ test("get_object: procedures that never ran, a Retire notice, unknown objects", 
   const legacy = getObject(context, { type: "CLAS", name: "ZCL_SALES_LEGACY_API" });
   assert.deepEqual(legacy.object.idleProcedures, ["ZCL_SALES_LEGACY_API=>EXPORT_TO_FILE"]);
   assert.deepEqual(legacy.warnings, []);
-  assert.equal(getObject(context, { type: "PROG", name: "ZSALES_OLD_EXPORT" }).notice, RETIRE_NOTICE);
+  const retire = getObject(context, { type: "PROG", name: "ZSALES_OLD_EXPORT" });
+  assert.equal(retire.notice, RETIRE_NOTICE);
+  assert.deepEqual(retire.warnings, [
+    RETIRE_NOTICE,
+    "findings[] lists 0 of the findings that the counts of this object give (1).",
+  ]);
   assert.throws(
     () => getObject(context, { type: "PROG", name: "ZC_SALESORDER" }),
     (error) =>
@@ -234,6 +242,8 @@ test("retire_candidates: the notice also when no object is a candidate", () => {
   const result = retireCandidates(context, { package: "ZNONE*" });
   assert.equal(result.totals.objects, 0);
   assert.equal(result.notice, RETIRE_NOTICE);
+  // clients pass warnings on: the notice is the first one
+  assert.deepEqual(result.warnings, [RETIRE_NOTICE]);
 });
 
 test("retire_candidates: by package, the cluster together, the notice", () => {
@@ -378,6 +388,7 @@ test("a Retire proposal on an UNKNOWN object is left out, with a warning", () =>
   const result = retireCandidates(changed, {});
   assert.equal(result.totals.objects, 4);
   assert.deepEqual(result.warnings, [
+    RETIRE_NOTICE,
     "Retire proposals left out because the usage is not NOT USED (1): DDLS ZI_SALESARCHIVE (UNKNOWN).",
   ]);
   assert.equal(summary(changed, {}).totals.retireCandidates, 4);

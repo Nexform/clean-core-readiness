@@ -155,7 +155,7 @@ With more than one file, every tool except `compare` and `list_exports` takes `e
 
 - **Basis:** the file, the ATC run (title, ID, checked system) and the usage data (description, system, period, days).
 - **Warnings:** usage data of less than a year; usage data of the checked system itself; counts of the summary that differ from the objects of the file; findings that the file does not list. The agent passes them on.
-- **Notice:** an answer that lists a Retire proposal says "Retire is a candidate, not a decision. The owner of the code decides."
+- **Notice:** an answer that lists a Retire proposal, and every answer of `retire_candidates`, even with no candidates, says "Retire is a candidate, not a decision. The owner of the code decides." The notice is also the first warning, because some clients pass warnings on but drop other members and do not give the server instructions to the model.
 
 An object with usage `UNKNOWN` is never reported as unused: its usage cannot be measured. An error comes back as plain text with the reason, for example `Unknown object CLAS ZCL_X in clean-core-sample.json.` or the path of a member that fails the schema check.
 

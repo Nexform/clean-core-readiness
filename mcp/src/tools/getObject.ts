@@ -1,4 +1,4 @@
-import { basisOf, retireNotice, warningsOf } from "../basis.js";
+import { basisOf, noticeFirst, retireNotice, warningsOf } from "../basis.js";
 import type { Context } from "../context.js";
 import { ToolError } from "../errors.js";
 import { findingsCounted, findingsListed, objectKey } from "../model.js";
@@ -28,10 +28,11 @@ export function getObject(context: Context, input: GetObjectInput): GetObjectOut
         `(${findingsCounted(object)}).`,
     );
   }
+  const notice = retireNotice([object]);
   return {
     basis: basisOf(loaded),
-    warnings,
-    ...retireNotice([object]),
+    warnings: noticeFirst(warnings, notice),
+    ...notice,
     object: {
       type: object.type,
       name: object.name,
