@@ -17,13 +17,17 @@ INTERFACE zif_ccr_atc_runner PUBLIC.
       team    TYPE abap_bool,
     END OF permissions.
 
+  TYPES package_range TYPE RANGE OF devclass.
+
   TYPES:
     "! A stored series. BY_PACKAGES is false for a series of another kind (a Code Inspector
-    "! object set): the report then treats it as one that checks something else.
+    "! object set): the report then treats it as one that checks something else. PACKAGES is
+    "! its package query as stored, with patterns; SETUP has each entry as a name of its own.
     BEGIN OF stored_series,
       found       TYPE abap_bool,
       by_packages TYPE abap_bool,
       setup       TYPE zif_ccr_series_rules=>series_setup,
+      packages    TYPE package_range,
     END OF stored_series.
 
   TYPES:

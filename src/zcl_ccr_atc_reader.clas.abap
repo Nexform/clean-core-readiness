@@ -16,7 +16,7 @@ CLASS zcl_ccr_atc_reader DEFINITION
     INTERFACES zif_ccr_atc_reader.
 
   PRIVATE SECTION.
-    TYPES package_names TYPE SORTED TABLE OF devclass WITH UNIQUE KEY table_line.
+    TYPES package_names TYPE zif_ccr_atc_reader=>package_list.
     TYPES: BEGIN OF package_link,
              parent TYPE devclass,
              child  TYPE devclass,
@@ -1024,6 +1024,14 @@ CLASS zcl_ccr_atc_reader IMPLEMENTATION.
         AND delflag   = @abap_false
         AND genflag   = @not_generated
       APPENDING TABLE @objects.
+  ENDMETHOD.
+
+
+  METHOD zif_ccr_atc_reader~packages.
+    " an empty range would select the packages of the whole system
+    IF packages IS NOT INITIAL.
+      result = with_subpackages( packages ).
+    ENDIF.
   ENDMETHOD.
 
 
