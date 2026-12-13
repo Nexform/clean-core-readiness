@@ -41,9 +41,12 @@ export const INSTRUCTIONS =
   "Answers questions about JSON exports of the Clean Core Readiness report (Z_CCR_READINESS): SAP custom " +
   "objects with their clean core level A-D, their ATC findings and their usage. The server computes every " +
   "figure: quote the figures, do not compute them again. Each answer names its basis (ATC run, checked " +
-  "system, usage period) and warnings; pass the warnings on. Usage UNKNOWN means it cannot be measured: never " +
-  "call such an object unused. Retire is a candidate, not a decision: the owner of the code decides. Start " +
-  "with summary; list_exports lists the loaded files.";
+  "system, usage period) and warnings; pass the warnings on. State the basis as the answer gives it: do not " +
+  "guess what kind of system the checked system is (development, test, production). Usage UNKNOWN means it " +
+  "cannot be measured: never call such an object unused. Retire is a candidate, not a decision: the owner of " +
+  "the code decides. When an answer carries a notice, repeat it word for word; when the user asks what to " +
+  "retire or delete, repeat it even if there are no candidates. Start with summary; list_exports lists the " +
+  "loaded files.";
 
 const READ_ONLY = { readOnlyHint: true, idempotentHint: true, openWorldHint: false };
 
