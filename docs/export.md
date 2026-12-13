@@ -95,3 +95,7 @@ The page shows:
 ## Agent skill
 
 [`skills/clean-core-readiness/SKILL.md`](../skills/clean-core-readiness/SKILL.md) tells an AI agent (Claude and others that read agent skills) how to read the JSON and plan the work.
+
+## MCP server
+
+The read-only MCP server in [`mcp`](../mcp) loads one or more JSON files and answers an agent's questions about them, with figures it computes itself. Installation and tools: [mcp.md](mcp.md).

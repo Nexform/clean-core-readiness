@@ -4,6 +4,8 @@ A read-only MCP server for the JSON exports of the report `Z_CCR_READINESS` ([Cl
 
 The server reads export files only. It does not connect to SAP and changes nothing.
 
+Installation in VS Code, Claude Desktop, Claude Code and Eclipse, the privacy note and the check with the MCP Inspector: [docs/mcp.md](../docs/mcp.md).
+
 ## Build
 
 Node.js 20 or higher.
