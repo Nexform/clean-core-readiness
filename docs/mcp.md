@@ -20,7 +20,7 @@ npm ci
 npm run build
 ```
 
-The server is then `mcp/dist/index.js`, and a client starts it with `node <repository>/mcp/dist/index.js`. The package is not on npm yet. Once it is, `npx -y clean-core-readiness-mcp` takes the place of `node <repository>/mcp/dist/index.js`.
+The server is then `mcp/dist/index.js`, and a client starts it with `node <repository>/mcp/dist/index.js`. The package `clean-core-readiness-mcp` is not on npm yet. Once it is, `npx -y clean-core-readiness-mcp` takes the place of `node <repository>/mcp/dist/index.js`, with the same environment; its version is the version of the report.
 
 ## Configuration
 
@@ -203,4 +203,4 @@ npx @modelcontextprotocol/inspector --cli -e CCR_FILES=<path to an export> node 
 
 ## Development
 
-The code is in [`mcp/src`](../mcp/src), the tests in [`mcp/test`](../mcp/test): every tool on [`docs/sample`](sample/clean-core-sample.json), a synthetic export of 10,000 objects made in the test, broken files, the MCP client of the SDK, and the built server over stdio. `npm run build`, then `npm test`. CI runs them on Node.js 22 and 24 (workflow `mcp`). The build copies the [JSON Schema](schema/clean-core-readiness.schema.json) into `mcp/dist`.
+The code is in [`mcp/src`](../mcp/src), the tests in [`mcp/test`](../mcp/test): every tool on [`docs/sample`](sample/clean-core-sample.json), a synthetic export of 10,000 objects made in the test, broken files, the MCP client of the SDK, and the built server over stdio. `npm run build`, then `npm test`. CI runs them on Node.js 22 and 24 (workflow `mcp`). The build copies the [JSON Schema](schema/clean-core-readiness.schema.json) into `mcp/dist` and the `LICENSE` into `mcp`. Release and publishing: [`mcp/README.md`](../mcp/README.md#release).

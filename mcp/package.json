@@ -1,8 +1,21 @@
 {
   "name": "clean-core-readiness-mcp",
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "mcpName": "io.github.Nexform/clean-core-readiness",
   "description": "Read-only MCP server for the JSON exports of Clean Core Readiness (report Z_CCR_READINESS)",
   "license": "MIT",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "sap",
+    "abap",
+    "clean-core",
+    "atc"
+  ],
+  "homepage": "https://github.com/Nexform/clean-core-readiness/blob/main/docs/mcp.md",
+  "bugs": {
+    "url": "https://github.com/Nexform/clean-core-readiness/issues"
+  },
   "type": "module",
   "bin": {
     "clean-core-readiness-mcp": "dist/index.js"
@@ -21,7 +34,8 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test \"test/*.test.mjs\""
+    "test": "node --test \"test/*.test.mjs\"",
+    "prepublishOnly": "npm run build && npm test"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.5.0",

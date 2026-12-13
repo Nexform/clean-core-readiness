@@ -2,3 +2,4 @@ node_modules/
 deps/
 output/
 mcp/dist/
+mcp/LICENSE
