@@ -1,0 +1,270 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Nexform/clean-core-readiness/main/docs/schema/clean-core-readiness.schema.json",
+  "title": "Clean Core Readiness: JSON export, schema version 2",
+  "description": "The JSON file of the report Z_CCR_READINESS from release 1.0. Every member that release 1.0 writes is required. Later releases may add members, so every object allows members that are not listed here. See docs/export.md.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "tool",
+    "version",
+    "createdOn",
+    "run",
+    "usage",
+    "summary",
+    "packageDepth",
+    "packages",
+    "trend",
+    "objects"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "description": "2. A file without schemaVersion is version 1 (release 0.7). A change that would break a reader gets a new version.",
+      "const": 2
+    },
+    "tool": { "const": "clean-core-readiness" },
+    "version": {
+      "description": "Release of the tool that wrote the file",
+      "type": "string"
+    },
+    "createdOn": { "$ref": "#/$defs/date" },
+    "run": {
+      "description": "The ATC run that was assessed",
+      "type": "object",
+      "required": ["title", "id", "checkedSystem"],
+      "properties": {
+        "title": { "type": "string" },
+        "id": { "type": "string" },
+        "checkedSystem": { "type": "string" }
+      }
+    },
+    "usage": {
+      "description": "The usage data. With several data sets: description and system joined with ' + ', from the earliest and to the latest day, days those of the longest data set",
+      "type": "object",
+      "required": ["description", "system", "from", "to", "days"],
+      "properties": {
+        "description": { "type": "string" },
+        "system": { "type": "string" },
+        "from": { "$ref": "#/$defs/date" },
+        "to": { "$ref": "#/$defs/date" },
+        "days": { "$ref": "#/$defs/count" }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["cleanCoreShare", "unusedShare", "debtWeights", "levels"],
+      "properties": {
+        "cleanCoreShare": { "$ref": "#/$defs/percent" },
+        "unusedShare": { "$ref": "#/$defs/percent" },
+        "debtWeights": {
+          "description": "The weight of one finding per level behind every debtScore and potentialScore of the file",
+          "type": "object",
+          "required": ["b", "c", "d"],
+          "properties": {
+            "b": { "$ref": "#/$defs/count" },
+            "c": { "$ref": "#/$defs/count" },
+            "d": { "$ref": "#/$defs/count" }
+          }
+        },
+        "levels": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/levelLine" }
+        }
+      }
+    },
+    "packageDepth": {
+      "description": "Depth of the package tree to which packages is rolled up; 0 when every package stands for itself",
+      "$ref": "#/$defs/count"
+    },
+    "packages": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/package" }
+    },
+    "trend": {
+      "description": "One element per run of the ATC run series up to the assessed run, oldest first; empty without a run series",
+      "type": "array",
+      "items": { "$ref": "#/$defs/trendPoint" }
+    },
+    "objects": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/object" }
+    }
+  },
+  "$defs": {
+    "date": {
+      "description": "YYYY-MM-DD, or null when not known",
+      "type": ["string", "null"],
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "percent": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "level": {
+      "description": "Clean core level",
+      "enum": ["A", "B", "C", "D"]
+    },
+    "usage": {
+      "description": "UNKNOWN means the usage cannot be measured: it is never NOT USED",
+      "enum": ["USED", "DERIVED", "UNKNOWN", "NOT USED"]
+    },
+    "proposal": {
+      "enum": ["KEEP", "REMEDIATE", "REMEDIATE FIRST", "RETIRE", "RETIRE WITH BDEF", "RETIRE WITH ENHO"]
+    },
+    "nextStep": {
+      "enum": ["RETIRE", "DELETE PROCEDURE", "USE SUCCESSOR", "REMEDIATE", "NONE"]
+    },
+    "levelLine": {
+      "description": "Objects of one level; used counts measured and derived usage, derived is the part of it that is derived",
+      "type": "object",
+      "required": ["level", "objects", "used", "derived", "unknown", "notUsed", "debtScore", "potentialScore"],
+      "properties": {
+        "level": { "$ref": "#/$defs/level" },
+        "objects": { "$ref": "#/$defs/count" },
+        "used": { "$ref": "#/$defs/count" },
+        "derived": { "$ref": "#/$defs/count" },
+        "unknown": { "$ref": "#/$defs/count" },
+        "notUsed": { "$ref": "#/$defs/count" },
+        "debtScore": { "$ref": "#/$defs/count" },
+        "potentialScore": { "$ref": "#/$defs/count" }
+      }
+    },
+    "package": {
+      "type": "object",
+      "required": ["package", "objects", "cleanCoreShare", "debtScore", "potentialScore", "used", "unknown", "notUsed"],
+      "properties": {
+        "package": { "type": "string" },
+        "objects": { "$ref": "#/$defs/count" },
+        "cleanCoreShare": { "$ref": "#/$defs/percent" },
+        "debtScore": { "$ref": "#/$defs/count" },
+        "potentialScore": { "$ref": "#/$defs/count" },
+        "used": { "$ref": "#/$defs/count" },
+        "unknown": { "$ref": "#/$defs/count" },
+        "notUsed": { "$ref": "#/$defs/count" }
+      }
+    },
+    "trendPoint": {
+      "type": "object",
+      "required": ["date", "run", "cleanCoreShare", "debtScore"],
+      "properties": {
+        "date": { "$ref": "#/$defs/date" },
+        "run": { "type": "string" },
+        "cleanCoreShare": { "$ref": "#/$defs/percent" },
+        "debtScore": { "$ref": "#/$defs/count" }
+      }
+    },
+    "object": {
+      "description": "One custom object of the scope",
+      "type": "object",
+      "required": [
+        "type",
+        "name",
+        "level",
+        "findingsB",
+        "findingsC",
+        "findingsD",
+        "findingsUpgrade",
+        "findingsSuccessor",
+        "findingsNeverRan",
+        "debtScore",
+        "potentialScore",
+        "usage",
+        "executions",
+        "lastUsed",
+        "proposal",
+        "nextStep",
+        "relatedBy",
+        "relatedObject",
+        "retireCluster",
+        "package",
+        "author",
+        "idleProcedures",
+        "findings",
+        "entryPoints"
+      ],
+      "properties": {
+        "type": { "type": "string" },
+        "name": { "type": "string" },
+        "level": { "$ref": "#/$defs/level" },
+        "findingsB": { "$ref": "#/$defs/count" },
+        "findingsC": { "$ref": "#/$defs/count" },
+        "findingsD": { "$ref": "#/$defs/count" },
+        "findingsUpgrade": { "$ref": "#/$defs/count" },
+        "findingsSuccessor": { "$ref": "#/$defs/count" },
+        "findingsNeverRan": { "$ref": "#/$defs/count" },
+        "debtScore": { "$ref": "#/$defs/count" },
+        "potentialScore": { "$ref": "#/$defs/count" },
+        "usage": { "$ref": "#/$defs/usage" },
+        "executions": { "$ref": "#/$defs/count" },
+        "lastUsed": { "$ref": "#/$defs/date" },
+        "proposal": { "$ref": "#/$defs/proposal" },
+        "nextStep": { "$ref": "#/$defs/nextStep" },
+        "relatedBy": {
+          "description": "Why the usage is unknown or derived, or empty. An open set: a later release may add values",
+          "type": "string"
+        },
+        "relatedObject": { "type": "string" },
+        "retireCluster": {
+          "description": "Number of the group of objects to retire that refer to each other; 0 for every other object",
+          "$ref": "#/$defs/count"
+        },
+        "package": { "type": "string" },
+        "author": {
+          "description": "The user who created the object (TADIR)",
+          "type": "string"
+        },
+        "idleProcedures": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "findings": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/finding" }
+        },
+        "entryPoints": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/entryPoint" }
+        }
+      }
+    },
+    "finding": {
+      "description": "A clean core finding of the object",
+      "type": "object",
+      "required": ["check", "code", "level", "include", "line", "message", "sapObjectType", "sapObject", "successor"],
+      "properties": {
+        "check": { "type": "string" },
+        "code": { "type": "string" },
+        "level": { "$ref": "#/$defs/level" },
+        "include": { "type": "string" },
+        "line": { "$ref": "#/$defs/count" },
+        "message": { "type": "string" },
+        "sapObjectType": { "type": "string" },
+        "sapObject": { "type": "string" },
+        "successor": {
+          "description": "The successors that ATC names, separated by a comma, or empty",
+          "type": "string"
+        }
+      }
+    },
+    "entryPoint": {
+      "description": "What started the code of the object in the usage data",
+      "type": "object",
+      "required": ["type", "kind", "name", "executions", "lastUsed"],
+      "properties": {
+        "type": {
+          "description": "Root type of the usage data, e.g. T transaction, S report, B batch job. An open set",
+          "type": "string"
+        },
+        "kind": { "type": "string" },
+        "name": { "type": "string" },
+        "executions": { "$ref": "#/$defs/count" },
+        "lastUsed": { "$ref": "#/$defs/date" }
+      }
+    }
+  }
+}

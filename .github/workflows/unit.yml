@@ -41,3 +41,7 @@ jobs:
       # of the rules or of the export must come with the new sample (npm run sample)
       - name: Check that the sample output is up to date
         run: node scripts/build-sample.mjs && git diff --exit-code docs/sample
+      # docs/schema holds the JSON Schema of the export (schema version 2); the sample must pass
+      # it, and three broken copies of the sample must fail it
+      - name: Check the sample against the JSON Schema
+        run: npm run schema
