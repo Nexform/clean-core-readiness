@@ -4,7 +4,7 @@ A read-only MCP server for the JSON exports of the report `Z_CCR_READINESS` ([Cl
 
 The server reads export files only. It does not connect to SAP and changes nothing.
 
-Installation in VS Code, Claude Desktop, Claude Code and Eclipse, the privacy note and the check with the MCP Inspector: [docs/mcp.md](../docs/mcp.md).
+Installation in VS Code, Claude Desktop, Claude Code and Eclipse, the privacy note and the check with the MCP Inspector: [docs/mcp.md](https://github.com/Nexform/clean-core-readiness/blob/main/docs/mcp.md).
 
 ## Build
 
@@ -25,7 +25,7 @@ An MCP client starts the server with the command `node <repository>/mcp/dist/ind
 | `CCR_FILES` | One or more JSON exports, or a folder with `clean-core-*.json` files. Separate several with `;` on Windows and `:` elsewhere. Use absolute paths. |
 | `CCR_SHOW_AUTHORS` | `true` shows the user names of the authors. By default they are `AUTHOR-1`, `AUTHOR-2`, ..., in the order they first appear: tool results go to the provider of the model, and the author is personal data. |
 
-The files are loaded once, at start: restart the server after a new export. Each file is checked against the JSON Schema of schema version 2 ([`docs/schema`](../docs/schema/clean-core-readiness.schema.json)). A file that fails is listed by `list_exports` with the reason; the others load. A file of release 0.7 (no `schemaVersion`) gives counts only.
+The files are loaded once, at start: restart the server after a new export. Each file is checked against the JSON Schema of schema version 2 ([`docs/schema`](https://github.com/Nexform/clean-core-readiness/blob/main/docs/schema/clean-core-readiness.schema.json)). A file that fails is listed by `list_exports` with the reason; the others load. A file of release 0.7 (no `schemaVersion`) gives counts only.
 
 ## Tools
 
@@ -52,10 +52,19 @@ npm run build
 npm test
 ```
 
-The tests run every tool on [`docs/sample`](../docs/sample/clean-core-sample.json), on a synthetic export of 10,000 objects made in the test, and on broken files; they start the built server over stdio. CI runs them on Node.js 22 and 24 (workflow `mcp`).
+The tests run every tool on [`docs/sample`](https://github.com/Nexform/clean-core-readiness/blob/main/docs/sample/clean-core-sample.json), on a synthetic export of 10,000 objects made in the test, and on broken files; they start the built server over stdio. CI runs them on Node.js 22 and 24 (workflow `mcp`).
 
 To try the server by hand, the [MCP Inspector](https://github.com/modelcontextprotocol/inspector) needs Node.js 22.23 or higher:
 
 ```sh
 npx @modelcontextprotocol/inspector -e CCR_FILES=<path to an export> node dist/index.js
 ```
+
+## Release
+
+The version of this package is the version of the report: `version` in `package.json` equals `tool_version` of `ZIF_CCR_ASSESSMENT`, and a test fails when they differ. For a release:
+
+1. Set the new version in `src/core/zif_ccr_assessment.intf.abap`, in `mcp/package.json` (`npm version <version> --no-git-tag-version` in `mcp`, which also sets `package-lock.json`) and twice in `mcp/server.json` (`version` and `packages[0].version`).
+2. `npm publish` in `mcp`. `prepublishOnly` builds the server and runs the tests first; the build copies the schema and the `LICENSE` of the repository into the package.
+3. For the [MCP Registry](https://registry.modelcontextprotocol.io): `mcp-publisher login github` with an account that is an owner of the organization `Nexform`, then `mcp-publisher publish` in `mcp`. The registry checks that `mcpName` in the published `package.json` equals `name` in `server.json`, so the npm version goes first.
+

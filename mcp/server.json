@@ -1,0 +1,41 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Nexform/clean-core-readiness",
+  "title": "Clean Core Readiness",
+  "description": "Read-only answers on SAP custom code by clean core level A-D, from exports of Clean Core Readiness.",
+  "repository": {
+    "url": "https://github.com/Nexform/clean-core-readiness",
+    "source": "github",
+    "subfolder": "mcp"
+  },
+  "websiteUrl": "https://github.com/Nexform/clean-core-readiness/blob/main/docs/mcp.md",
+  "version": "1.0.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "clean-core-readiness-mcp",
+      "version": "1.0.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "CCR_FILES",
+          "description": "JSON exports of the report Z_CCR_READINESS, or a folder with clean-core-*.json files; several separated by ; on Windows and : elsewhere",
+          "isRequired": true,
+          "format": "filepath",
+          "isSecret": false
+        },
+        {
+          "name": "CCR_SHOW_AUTHORS",
+          "description": "true shows the user names of the authors; by default they are AUTHOR-1, AUTHOR-2, ...",
+          "isRequired": false,
+          "format": "boolean",
+          "isSecret": false,
+          "default": "false"
+        }
+      ]
+    }
+  ]
+}
