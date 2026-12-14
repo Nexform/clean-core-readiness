@@ -2,7 +2,7 @@
 
 Open-source ABAP tool that shows where the custom code of an SAP S/4HANA system stands on the clean core levels A–D, and which of that code is still in use.
 
-> **Status: version 1.0.** Tested on one release, S/4HANA 2025 Private Edition. It changes no custom code: it reads the system, and writes only when you start an ATC run from it ([Run ATC from the report](#run-atc-from-the-report)). See [Limits](#limits).
+> **Status: version 1.1.** Tested on one release, S/4HANA 2025 Private Edition. It changes no custom code: it reads the system, and writes only when you start an ATC run from it ([Run ATC from the report](#run-atc-from-the-report)). See [Limits](#limits).
 
 ## What it does
 

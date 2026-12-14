@@ -5,6 +5,13 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-14
+
+The report starts the ATC run itself, and an MCP server answers questions about the JSON
+exports. The JSON file keeps schema version 2. Tested on one release, S/4HANA 2025 Private
+Edition. The version of the MCP server on npm and in the MCP Registry is the version of the
+report.
+
 ### Added
 
 - Run ATC from the report. The new block *Run ATC* of the selection screen stores an ATC run
@@ -31,11 +38,11 @@ All notable changes to this project are listed here. The format follows
   with a Retire proposal says that the owner of the code decides. Authors are `AUTHOR-1`,
   `AUTHOR-2`, ... unless `CCR_SHOW_AUTHORS=true`. TypeScript with the official MCP SDK v2, for
   Node.js 20 or higher; its tests run in the new workflow `mcp` on Node.js 22 and 24.
-  Installation in VS Code, Claude Desktop, Claude Code and Eclipse: `docs/mcp.md`. Published
-  on npm as `@nexform/clean-core-readiness-mcp` 1.0.0 (scope of the npm organization
-  `nexform`); a client starts it with `npx -y @nexform/clean-core-readiness-mcp`. Ready for the
-  MCP Registry as `io.github.Nexform/clean-core-readiness`. The version is the version of the
-  report.
+  Installation in VS Code, Claude Desktop, Claude Code and Eclipse: `docs/mcp.md`. On npm as
+  `@nexform/clean-core-readiness-mcp` (scope of the npm organization `nexform`; first published
+  as 1.0.0 for release 1.0.0); a client starts it with
+  `npx -y @nexform/clean-core-readiness-mcp`. In the MCP Registry as
+  `io.github.Nexform/clean-core-readiness`. The version is the version of the report.
 - JSON Schema of the export. `docs/schema/clean-core-readiness.schema.json` (draft 2020-12)
   describes schema version 2. CI checks the sample against it; `node scripts/check-schema.mjs
   <file>` checks a file of yours.
@@ -345,6 +352,7 @@ Versions 0.3 to 0.6 were milestones without a release; their changes are listed 
 - `Z_CCR_READINESS`: the length of the selection texts in the program XML is the one the
   system writes (text plus 8), so abapGit shows no difference after a pull.
 
+[1.1.0]: https://github.com/Nexform/clean-core-readiness/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Nexform/clean-core-readiness/releases/tag/v1.0.0
 [0.7.0]: https://github.com/Nexform/clean-core-readiness/releases/tag/v0.7.0
 [0.2.0]: https://github.com/Nexform/clean-core-readiness/releases/tag/v0.2.0

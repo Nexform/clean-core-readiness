@@ -17,7 +17,7 @@ The figures below are those of the sample; `…` stands for content left out her
 {
   "schemaVersion": 2,
   "tool": "clean-core-readiness",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "createdOn": "2026-12-06",
   "run": { "title": "…", "id": "…", "checkedSystem": "DEV" },
   "usage": { "description": "…", "system": "PRD", "from": "2025-12-01", "to": "2026-11-30", "days": 365 },
