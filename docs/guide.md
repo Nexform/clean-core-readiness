@@ -40,6 +40,8 @@ On S/4HANA 2025 the second parameter, `releasedAPIDataSource`, defaults to `chec
 
 Run ATC as a run series: it leaves a stored central result that covers many packages and can be read again later.
 
+The report `Z_CCR_READINESS` of this repository does steps 2 to 5 for you: its block *Run ATC* stores a run series for the packages with all their subpackages, with Consider Baseline off, starts it, and enters the complete run as *ATC run* (see [Run ATC from the report](../README.md#run-atc-from-the-report)). Do step 1 first all the same. The steps below do the same by hand in transaction `ATC`.
+
 1. **Prove the setup on one object.** In ADT, right-click a class that calls SAP standard, then Run As, ABAP Test Cockpit With, and pick the variant. Expect at least one information or warning finding.
 2. **Create the run series.** Transaction `ATC`, Runs, Schedule Runs, Create. Enter the check variant and the packages to check.
 3. **Include subpackages.** The Package field selects objects assigned directly to that package. Use a pattern such as `Z_SALES*` to reach the packages below it.
@@ -147,6 +149,9 @@ A result with zero findings on classic code usually means nothing was checked, n
 | Priority 1 on data elements and domains | The old three-tier checks are still in the variant | Rebuild the variant from the four clean core checks |
 | Findings look incomplete | Dependent notes are missing | Rerun the Note Analyzer, also after each support package |
 | The newest run has no clean core finding | It is a small run started from ADT, stored next to the run series | Choose the run series result explicitly |
+| *Start ATC run*: "Series … must not be changed" | The series of that name belongs to another tool (an owner other than ATC) | Enter another *Run series* name |
+| *Start ATC run*: job created but not released | No authorization to release background jobs | `S_BTCH_JOB`; or start the series in transaction `ATC` |
+| *Start ATC run* asks before every start | The series checks other packages: a pattern made in transaction ATC, or a package created since the last start | Answer Yes once; the series then holds the packages of the selection |
 | Many objects not used | Local usage data of a development system, or a short period | Use usage data imported from production, a full year; the report notes both cases above the list |
 | Thousands of /1…/ or CLR\_ classes in `$TMP` | Classes the system generated | Left out by the report (generation flag) |
 
@@ -166,6 +171,10 @@ Confirmed on S/4HANA 2025 Private Edition with a diagnostic program run on the t
 - [x] `TVDIR-AREA` is the function group of the maintenance dialog of a table or view; the generator also creates `TABLEFRAME_<function group>` (SE16 on the test system: 12 dialogs, all of them used; the seven function groups without any reference are other function groups, without `TABLEFRAME`).
 - [x] The changelog of SAP objects is in `SYCM_CHLG_HEADER` (release and patch level from and to); without it, "Usage of APIs" reports no deleted SAP object (codes `DFUNC`, `DFUNCPA`, `DMETH`, `DMETHPA`, `DTYPE`). The test system has none loaded.
 - [x] The system a run checked: `SATC_AC_SYS-SYSTEM_ID` of the run's system context (`SATC_AC_RESULTH-SYSTEM_IX`); the object provider of the run (`SATC_AC_RESULTH-DATA_SOURCE_ID`) is empty for objects of this system. `IS_CENTRAL_RUN` only makes a result visible to everybody.
+
+- [x] A run series can be stored and started from a program, as SAP's own code does: configuration `CL_SATC_CI_CFG_SERIES_PKG_SLCT` (package query, behavior, run title), repository `CL_SATC_CI_CFG_SERIES_RPSTRY`, and the report `SATC_CI_CFG_SERIES_SCHEDULE` in a background job, which starts the job `ATC:<run title>`. The result carries the name of the series (`SATC_AC_RESULTH-RUN_SERIES_NAME`) and says when it is complete (`IS_COMPLETE`).
+- [x] The repository must be created with the owner ATC (`IF_SATC_CI_CFG_SERIES_RPSTRY=>CO_CLIENT-ATC`), as transaction ATC does. Without an owner, a new series is stored with an empty owner, which counts as ATC afterwards, and the repository then refuses to store it again ("must not be changed").
+- [x] Whether a user may schedule a central or a team run: `CL_SATC_ACCESS_CONTROL_FACTORY=>GET_RUN_ACCESS_CONTROL( )`, methods `SCHEDULE_CENTRAL_RUN` and `SCHEDULE_TEAM_RUN`.
 
 Still marked verify:
 
