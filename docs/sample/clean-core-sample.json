@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "tool": "clean-core-readiness",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "createdOn": "2026-12-06",
   "run": {
     "title": "Sample run (synthetic data)",

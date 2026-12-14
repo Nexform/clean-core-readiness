@@ -9,13 +9,13 @@
     "subfolder": "mcp"
   },
   "websiteUrl": "https://github.com/Nexform/clean-core-readiness/blob/main/docs/mcp.md",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@nexform/clean-core-readiness-mcp",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "transport": {
         "type": "stdio"
       },

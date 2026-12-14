@@ -29,7 +29,7 @@ test("summary: basis, shares, weights and the lines per level of the sample", ()
   assert.deepEqual(result.basis, {
     export: "clean-core-sample.json",
     schemaVersion: 2,
-    toolVersion: "1.0.0",
+    toolVersion: "1.1.0",
     createdOn: "2026-12-06",
     run: { title: "Sample run (synthetic data)", id: "5A4D504C450000000000000000000001", checkedSystem: "DEV" },
     usage: { description: "Production, snapshot", system: "PRD", from: "2025-12-01", to: "2026-11-30", days: 365 },

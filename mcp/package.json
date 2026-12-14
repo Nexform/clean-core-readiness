@@ -1,6 +1,6 @@
 {
   "name": "@nexform/clean-core-readiness-mcp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "mcpName": "io.github.Nexform/clean-core-readiness",
   "description": "Read-only MCP server for the JSON exports of Clean Core Readiness (report Z_CCR_READINESS)",
   "license": "MIT",
