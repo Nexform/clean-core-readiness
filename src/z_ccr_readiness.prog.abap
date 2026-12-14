@@ -922,9 +922,9 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
     METHODS selection_is_complete
       RETURNING VALUE(result) TYPE abap_bool.
 
-    "! The packages of the run: those on the screen, or without any those of its run series.
-    "! Warns when the packages on the screen differ from those of the series. False after a
-    "! message when there are none.
+    "! The packages of the run: those on the screen, or those of its run series when the screen
+    "! has none or only *. Warns when the packages on the screen differ from those of the series.
+    "! False after a message when there are none.
     METHODS packages_known
       IMPORTING atc_run       TYPE zif_ccr_atc_reader=>run
       RETURNING VALUE(result) TYPE abap_bool.
@@ -934,6 +934,11 @@ CLASS lcl_application DEFINITION FINAL CREATE PUBLIC.
     METHODS series_of_run
       IMPORTING atc_run       TYPE zif_ccr_atc_reader=>run
       RETURNING VALUE(result) TYPE zif_ccr_atc_runner=>stored_series.
+
+    "! The range is only *: every package of the system, which a run series never meant.
+    METHODS only_all_packages
+      IMPORTING packages      TYPE zif_ccr_atc_reader=>package_range
+      RETURNING VALUE(result) TYPE abap_bool.
 
     "! The packages on the screen reach other packages than the series, subpackages included.
     METHODS differs_from_series
@@ -2460,7 +2465,8 @@ CLASS lcl_application IMPLEMENTATION.
 
   METHOD packages_known.
     DATA(series) = series_of_run( atc_run ).
-    IF selection-packages IS INITIAL AND series-packages IS NOT INITIAL.
+    IF series-packages IS NOT INITIAL
+       AND ( selection-packages IS INITIAL OR only_all_packages( selection-packages ) = abap_true ).
       selection-packages = series-packages.
       MESSAGE |{ TEXT-a05 } { atc_run-run_series }| TYPE 'S'.
     ELSEIF series-packages IS NOT INITIAL AND differs_from_series( series ) = abap_true.
@@ -2488,6 +2494,15 @@ CLASS lcl_application IMPLEMENTATION.
     " a series changed to another variant may check other packages than this run did
     IF stored-by_packages = abap_true AND stored-setup-check_variant = selection-check_variant.
       result = stored.
+    ENDIF.
+  ENDMETHOD.
+
+
+  METHOD only_all_packages.
+    IF lines( packages ) = 1.
+      DATA(entry) = packages[ 1 ].
+      result = xsdbool( entry-sign = 'I' AND entry-low = '*' AND entry-high IS INITIAL
+                        AND ( entry-option = 'CP' OR entry-option = 'EQ' ) ).
     ENDIF.
   ENDMETHOD.
 
