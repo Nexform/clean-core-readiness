@@ -27,6 +27,9 @@ CLASS zcl_ccr_atc_runner DEFINITION
 
     DATA rules TYPE REF TO zif_ccr_series_rules.
 
+    "! The series repository as transaction ATC uses it: owner ATC. Without an owner the
+    "! repository stores a new series with an empty owner, reads that as ATC later and then
+    "! refuses to store the series again ("must not be changed").
     METHODS repository
       RETURNING VALUE(result) TYPE REF TO if_satc_ci_cfg_series_rpstry.
 
@@ -171,7 +174,7 @@ CLASS zcl_ccr_atc_runner IMPLEMENTATION.
 
 
   METHOD repository.
-    result = NEW cl_satc_ci_cfg_series_rpstry( ).
+    result = NEW cl_satc_ci_cfg_series_rpstry( i_client = if_satc_ci_cfg_series_rpstry=>co_client-atc ).
   ENDMETHOD.
 
 
