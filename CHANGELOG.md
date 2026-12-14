@@ -7,6 +7,21 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Run ATC from the report. The new block *Run ATC* of the selection screen stores an ATC run
+  series for the packages on the screen, with all their subpackages and *Consider Baseline*
+  off, and starts it: as a central run where the user may schedule one, else as a team run.
+  The name of the series is proposed from the first package (`ZCCR_...`, F4 lists the series
+  of the check variant). *Start in background* returns at once, and *Refresh* shows the state
+  and enters the complete run as *ATC run*. *Start and wait* waits for the run (30 minutes by
+  default, 55 at most) and shows the list at once when a usage data set is entered. The report
+  asks before it changes a stored series that checks something else, and before a start with
+  more than 1,000 packages. New: `ZIF_CCR_ATC_RUNNER` and its adapter `ZCL_CCR_ATC_RUNNER`
+  (exception `ZCX_CCR_RUN_FAILURE`), the rules in `ZCL_CCR_SERIES_RULES` with unit tests, and
+  `ZIF_CCR_ATC_READER~PACKAGES`. The report creates the runner at run time, so it activates
+  where the ATC run series classes are missing.
+- Packages of the run from its run series. For a run of a run series, an empty *Packages of the
+  run* or `*` takes the packages of the series. Packages that reach other packages than the
+  series give a warning: objects that the run did not check show as level A.
 - MCP server. A read-only MCP server in `mcp/` answers an agent's questions about one or more
   JSON exports, with figures it computes itself: `summary`, `list_objects`, `get_object`,
   `retire_candidates`, `quick_wins`, `impact_by_sap_object`, `packages_and_trend`, `compare`
@@ -26,6 +41,13 @@ All notable changes to this project are listed here. The format follows
   <file>` checks a file of yours.
 - Agent skill: when the MCP server is connected, the skill takes its figures from the tools
   instead of reading the file.
+
+### Changed
+
+- The report is no longer read-only: *Start ATC run* stores and schedules an ATC run series,
+  and ATC writes its result and jobs. The report still changes no custom code. README, guide
+  and the steps of *How to run ATC* say so; the README no longer says that the report starts no
+  ATC run.
 
 ### Fixed
 

@@ -2,16 +2,16 @@
 
 Open-source ABAP tool that shows where the custom code of an SAP S/4HANA system stands on the clean core levels A–D, and which of that code is still in use.
 
-> **Status: version 1.0.** Tested on one release, S/4HANA 2025 Private Edition. It reads the system and changes nothing in it. See [Limits](#limits).
+> **Status: version 1.0.** Tested on one release, S/4HANA 2025 Private Edition. It changes no custom code: it reads the system, and writes only when you start an ATC run from it ([Run ATC from the report](#run-atc-from-the-report)). See [Limits](#limits).
 
 ## What it does
 
-1. Reads the result of an ATC run made with the clean core check variant.
+1. Starts an ATC run with the clean core check variant on the packages you enter, if you ask it to, and reads the result of that run or of a run made in transaction ATC.
 2. Reads the aggregated usage data of the system (transaction `SUSG`).
 3. Joins both per custom object.
 4. Reports every object with its clean core level and a proposal: **keep**, **remediate** or **retire**.
 
-The tool is read-only. It changes no custom code and deletes nothing.
+The tool changes no custom code and deletes nothing. It only reads, except when you press *Start ATC run*: it then stores an ATC run series for your packages and schedules it, as transaction ATC does, and ATC writes its result and its jobs.
 
 To see the output without a system: [`docs/sample`](docs/sample) holds the JSON and the HTML summary that the tool writes for a made-up package `ZSALES` with 18 objects. They are built in CI from the real assessment and export classes ([`test/sample`](test/sample/zcl_ccr_sample.clas.abap), `npm run sample`); object names and figures are synthetic.
 
@@ -75,12 +75,13 @@ This rule is the proposal of this project, not an SAP rule. *Retire* marks a can
 ## Requirements
 
 - SAP S/4HANA 2023 or higher, private cloud or on-premise, on SAP HANA. The clean core ATC checks are delivered with S/4HANA 2025; on 2023 they come with SAP Note 3565942.
-- An ATC result of a run with the clean core check variant (`ABAP_CLEAN_CORE_DEVELOPMENT` or your own copy).
+- The clean core check variant (`ABAP_CLEAN_CORE_DEVELOPMENT` or your own copy). The report starts the ATC run with it, or reads a run made in transaction ATC.
 - Usage data collected with `SCMON` and aggregated with `SUSG`, best imported from the production system.
 - [abapGit](https://abapgit.org) to install.
 - For the user who runs the tool: the authorization to display development objects (`S_DEVELOP`, activity 03), which transaction ATC also asks for. The tool shows findings and source of every package you enter, and refuses to run without it.
+- To start ATC runs from the report: the authorization to schedule ATC runs, as in transaction ATC (a central run where you may schedule one, else a team run), and to release background jobs (`S_BTCH_JOB`). Without the second, the job of the run is created but not released, and the report says so.
 
-The tool is written in Standard ABAP because it reads ATC and SUSG objects that are not released. It does not run in ABAP Cloud or in S/4HANA Cloud Public Edition. Development and testing happen on S/4HANA 2025 Private Edition.
+The tool is written in Standard ABAP because it reads ATC and SUSG objects and stores ATC run series through classes that are not released. It does not run in ABAP Cloud or in S/4HANA Cloud Public Edition. Development and testing happen on S/4HANA 2025 Private Edition.
 
 ## Installation
 
@@ -93,20 +94,35 @@ Then activate the objects. The package `Z_CCR_CORE` holds the logic and its ABAP
 
 Start transaction `Z_CCR`, or run the report `Z_CCR_READINESS`.
 
-No ATC run yet? The two buttons at the top of the selection screen help: **How to run ATC** lists the steps to create a run series with the clean core variant, and **Open transaction ATC** goes there. The report itself starts no ATC run.
-
 | Field | What to enter |
 |---|---|
 | Check variant | The variant of the ATC run, default `ABAP_CLEAN_CORE_DEVELOPMENT` |
 | ATC run | F4 lists the complete runs of that variant with title, run series, time and the system they checked |
-| Packages of the run | The packages the ATC run checked; their subpackages are included |
+| Packages of the run | The packages the ATC run checked; their subpackages are included. For a run of a run series, leave it empty or enter `*`: the report takes the packages of the series |
 | Object types | Default CLAS, INTF, PROG, FUGR, DDLS, BDEF, ENHO: the types that carry logic, as SAP Cloud ALM counts "focus object types" for its extensibility KPIs. Dictionary types carry no code and would all be level A |
 | Usage data set | F4 lists the usage data sets of `SUSG` with system and period |
 | More usage data | Further data sets as single values, e.g. of other production systems or older snapshots; F4 as above. An object ran when it ran in one of the data sets |
+| Run series, Start in background, Start and wait, Wait at most | Start a new ATC run: see [Run ATC from the report](#run-atc-from-the-report) |
 | Weight of a B, C, D finding | The weight of one finding per level in the debt score; default 1, 3, 10 |
 | Package depth | For *By package*, JSON and HTML: packages below this depth of the package tree count in the package above them; 0 for every package by itself |
 
-ATC run, packages and usage data set are required; the report says so when one is missing.
+ATC run and usage data set are required, and the packages unless the run belongs to a run series of packages; the report says so when one is missing. When the packages on the screen reach other packages than the run series, the report warns: objects that the run did not check show as level A.
+
+### Run ATC from the report
+
+The block *Run ATC* starts the ATC run, so you need not go to transaction ATC. Enter the check variant and the packages above it, then press **Start ATC run**:
+
+- The report stores an ATC run series for the packages with all their subpackages, each package by itself, with *Consider Baseline* off, and starts it: as a central run where you may schedule one, else as a team run. ATC keeps the results as long as its default life span says.
+- *Run series* names the series. Left empty, it becomes `ZCCR_` and the last part of the first package, 16 characters at most. F4 lists the series that have complete runs of the check variant. The series show in transaction ATC under Schedule Runs, where you can change or delete them.
+- When a stored series of that name checks other packages, another variant or a Code Inspector object set, the report asks before it changes it. It asks too before a start with more than 1,000 packages.
+- *Start in background*: the report returns at once and names the series and its job. **Refresh** shows the state, and enters the run as *ATC run* once it is complete. Without a start in this session, Refresh takes the newest complete run of the series on the screen.
+- *Start and wait*: the report waits for the run, at most the minutes in *Wait at most* (30 by default, 55 at most), enters it as *ATC run* and, when a usage data set is entered, shows the list at once.
+
+Either way the run executes in background jobs: the job `CCR_ATC_<series>` schedules the series, and ATC starts its own job `ATC:<title of the run>`. The new run is compared with the run before it in its series.
+
+To run ATC yourself instead: **How to run ATC** lists the steps, and **Open transaction ATC** goes there.
+
+### The result
 
 The ALV list shows one row per object: type, name, level, findings per level (B, C, D), usage state, executions, last use, proposal, and the related object: why an object that did not run is usage unknown, or which idle code goes with an object proposed for retirement. The column "Debt score" weighs the findings of an object (B 1, C 3, D 10); the summary above the list sums it per level, and the total line gives the clean core share (objects at level A or B). A column counts the findings that use an SAP object deleted in an upgrade (changelog of SAP objects); the popup flags them. Above the list: the ATC run and the system it checked, the period and system of the usage data, whether a changelog of SAP objects is loaded, and a note when that data is weak ground for retirement (less than a year, or local data of this system). Objects the system generated (TADIR generation flag set) are left out. Export the list with the ALV toolbar (Export, Spreadsheet).
 
@@ -142,12 +158,14 @@ The folder [`mcp`](mcp) holds a read-only MCP server for the JSON files. An agen
 
 ## Limits
 
-- An ATC result does not list the objects it checked. The report takes the objects of the packages and object types you enter; they are the scope, and findings of objects outside them are left out. Enter the packages of the ATC run, or a part of them to assess that part.
+- An ATC result does not list the objects it checked. The report takes the objects of the packages and object types you enter; they are the scope, and findings of objects outside them are left out. Enter the packages of the ATC run, or a part of them to assess that part; for a run of a run series, an empty field takes the packages of the series.
 - The objects are read in the system where the report runs, so the ATC run must have checked this system. A run of a central ATC system on a remote system (another system ID, or an object provider) stops with a message.
 - *Retire* is proposed per object, and only when nothing keeps the object: a class whose superclass ran, a behavior pool whose behavior definition another pool serves, an AMDP class (database procedures leave no usage data), the function group of a table maintenance dialog, and an object that other code refers to (where-used: `WBCROSSGT`, `CROSS`, `D010INC`) is usage unknown when that code ran or cannot be judged. Other dynamic calls and references from configuration (BOPF, workflow) are not in the where-used index. Behavior pools are marked *Retire with BDEF*, BAdI implementation classes *Retire with ENHO*. Objects to retire that refer to each other carry the same number in the column *Cluster*: they go together or not at all.
 - *Used (derived)* covers OData V4 and V2 calls of service bindings, behavior pools, BAdI classes, implementing classes, the where-used index and the CDS views that a view in use reads. Only the DDL sources of the assessed packages are read: a view that only a view of another package reads stays unknown, and can be marked `NO CONSUMER`. Metadata extensions and access controls are not read. A service whose entry point SUSG cut at the front stays unknown too.
 - The procedure of a finding is read from the source (`METHOD`, `FORM`, `FUNCTION`); findings in dialog modules and declarations have none. Usage per procedure counts only for objects whose usage is measured.
 - The downloads (JSON, HTML) need SAP GUI: they do not run in the background.
+- *Start ATC run* stores the packages of the series one by one, subpackages included, as they are at the start: a package created later makes the next start ask, as the series then checks other packages. A series made in transaction ATC with a package pattern is replaced by single packages when you start it from the report (after the question). In the foreground the report waits 55 minutes at most and keeps the SAP GUI session busy meanwhile; start a large scope in the background.
+- The block *Run ATC* uses ATC classes that are not released (`CL_SATC_CI_CFG_SERIES_PKG_SLCT`, `CL_SATC_CI_CFG_SERIES_RPSTRY`) and the scheduling report `SATC_CI_CFG_SERIES_SCHEDULE`, confirmed on the test system only. Where they are missing, the class `ZCL_CCR_ATC_RUNNER` does not activate; the rest of the report activates and works, and the block says that it cannot start runs.
 - Local usage data of a development system says little about production. Use usage data imported from production, covering a full business year.
 - Exempted ATC findings: the test system had none, so it is not confirmed whether they are left out.
 - One release is tested: S/4HANA 2025 Private Edition, on one system. The SAP tables and the ATC API that the tool reads were confirmed there only. On another release, run the unit tests of `ZCL_CCR_READER_TESTS` first (see [Installation](#installation)), and please report what you find.
@@ -157,9 +175,10 @@ The folder [`mcp`](mcp) holds a read-only MCP server for the JSON files. An agen
 ## Design
 
 - The assessment is plain ABAP behind interfaces, covered by ABAP Unit (package `Z_CCR_CORE`): `ZCL_CCR_ASSESSMENT` runs it from the two readers to the result, and the rules lie in the classes it calls (levels, classification, proposal, procedures, comparison, impact, export). The unit tests also run off-stack in GitHub Actions, on every pull request; there the readers are test doubles, and `test/stubs` holds stand-ins for the SAP dictionary types of the reader interfaces.
-- ATC and SUSG are reached through two reader interfaces with one adapter each (`ZCL_CCR_ATC_READER`, `ZCL_CCR_USAGE_READER`), so the SAP internals stay in two classes; an exception of the ATC API leaves its adapter as `ZCX_CCR_READ_FAILURE`, the one exception class of the tool. Every SAP table and API they use was first confirmed on a test system with a diagnostic program (see [Open points](docs/guide.md#open-points) in the guide).
+- ATC and SUSG are reached through two reader interfaces with one adapter each (`ZCL_CCR_ATC_READER`, `ZCL_CCR_USAGE_READER`), so the SAP internals stay in few classes; an exception of the ATC API leaves its adapter as `ZCX_CCR_READ_FAILURE`. Every SAP table, class and API the adapters use was first confirmed on a test system with a diagnostic program (see [Open points](docs/guide.md#open-points) in the guide).
+- Starting a run goes through a third interface, `ZIF_CCR_ATC_RUNNER`, with its adapter `ZCL_CCR_ATC_RUNNER`: it stores the run series and starts it in a background job, and a run that cannot be started leaves it as `ZCX_CCR_RUN_FAILURE`. The report creates the runner at run time, so it activates where the run series classes are missing. The rules for the name of a series, a change of it, the run title and the wait limit are plain ABAP with unit tests (`ZCL_CCR_SERIES_RULES`).
 - The SQL of the two adapters is tested in the system: the test classes of `ZCL_CCR_READER_TESTS` run them against test doubles of the SAP tables (`CL_OSQL_TEST_ENVIRONMENT`), so they need no data of the system and change none. They cover the object list with subpackages, the package tree, function modules, the relations of classes, DDL sources, and usage per object, procedure and entry point. Not covered: reading the ATC result through its API, and the where-used lists.
-- User interface: the classic report `Z_CCR_READINESS` with ALV. It holds the selection screen, the value helps, the lists and the download, and no step of the assessment.
+- User interface: the classic report `Z_CCR_READINESS` with ALV. It holds the selection screen with the block *Run ATC*, the value helps, the lists and the download, and no step of the assessment.
 
 ## Roadmap
 
@@ -178,13 +197,12 @@ The folder [`mcp`](mcp) holds a read-only MCP server for the JSON files. An agen
 | Hand-off: JSON schema version 2, console class, brief of an object, agent skill | Done |
 | Authorization check, transaction `Z_CCR`, tests of the readers in the system, release 1.0 | Done |
 | JSON Schema of the export, MCP server for the JSON files (on npm) | Done |
+| Start the ATC run from the report: run series, in the background or waiting for it | Done |
 | A second system and release, with a compatibility table | After 1.0 |
 | A run of a central check system on a remote system | After 1.0 |
 | Background run with the result by mail | After 1.0 |
 | Exempted findings | After 1.0 |
 | The agent loop of the skill, tried end to end | After 1.0 |
-
-The report starts no ATC run and will not: transaction ATC does that, and the selection screen leads there.
 
 ## Contributing
 

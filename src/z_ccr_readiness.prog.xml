@@ -967,8 +967,8 @@
     <item>
      <ID>I</ID>
      <KEY>S01</KEY>
-     <ENTRY>Transaction ATC: Runs, Schedule Runs, create a run series (or use the button &apos;Open transaction ATC&apos;).</ENTRY>
-     <LENGTH>101</LENGTH>
+     <ENTRY>By hand: transaction ATC, Runs, Schedule Runs, create a run series. &apos;Start ATC run&apos; in this report does steps 1 to 5 for you.</ENTRY>
+     <LENGTH>125</LENGTH>
     </item>
     <item>
      <ID>I</ID>
@@ -1003,8 +1003,8 @@
     <item>
      <ID>I</ID>
      <KEY>S07</KEY>
-     <ENTRY>Enter the same packages as in the run series. F4 on &apos;Usage data set&apos;: prefer usage data from production.</ENTRY>
-     <LENGTH>104</LENGTH>
+     <ENTRY>Leave &apos;Packages of the run&apos; empty: the report takes the packages of the run series. F4 on &apos;Usage data set&apos;: prefer production.</ENTRY>
+     <LENGTH>126</LENGTH>
     </item>
     <item>
      <ID>I</ID>
