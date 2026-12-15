@@ -1,0 +1,74 @@
+name: mcp-registry
+
+# Publishes mcp/server.json to the official MCP Registry (registry.modelcontextprotocol.io) as
+# io.github.Nexform/clean-core-readiness. It signs in with GitHub OIDC (mcp-publisher login
+# github-oidc): no token and no secret. The registry grants the namespace io.github.Nexform/*
+# because this repository belongs to the organization Nexform. That grant covers every server
+# under io.github.Nexform/*, so this workflow runs only here, only for a tag v* or by hand.
+#
+# It does not publish to npm. The registry reads mcpName from the published npm package, so the
+# npm version comes first. scripts/check-registry-release.mjs stops the job when server.json and
+# package.json disagree, when the tag is not v<version>, or when npm lacks the version; it skips
+# the publish when the registry already has the version.
+#
+# Runs when a tag v* is pushed (also a tag made with a GitHub release), and by hand: Actions,
+# mcp-registry, Run workflow, on a tag or on main. A tag made before this workflow existed does
+# not hold it: run it on main while main still has that version in server.json.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'Nexform/clean-core-readiness'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # GitHub OIDC for the MCP Registry
+    defaults:
+      run:
+        working-directory: mcp
+    env:
+      # Bump both together, in a reviewed pull request. The SHA-256 is the line of
+      # mcp-publisher_linux_amd64.tar.gz in registry_<version>_checksums.txt of that release.
+      MCP_PUBLISHER_VERSION: "1.8.1"
+      MCP_PUBLISHER_SHA256: "a06c9096dcb9727c13555b6be26c7effa707b01f06a4c561ba7a3635443cf2cc"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Check server.json, the tag, npm and the registry
+        id: check
+        run: node scripts/check-registry-release.mjs
+      - name: Install mcp-publisher (pinned, SHA-256 checked)
+        if: steps.check.outputs.publish == 'true'
+        run: |
+          asset=mcp-publisher_linux_amd64.tar.gz
+          curl -fsSL -o "$RUNNER_TEMP/$asset" \
+            "https://github.com/modelcontextprotocol/registry/releases/download/v${MCP_PUBLISHER_VERSION}/${asset}"
+          echo "${MCP_PUBLISHER_SHA256}  $RUNNER_TEMP/$asset" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$asset" -C "$RUNNER_TEMP" mcp-publisher
+          "$RUNNER_TEMP/mcp-publisher" --help > /dev/null
+      - name: Sign in to the MCP Registry (GitHub OIDC)
+        if: steps.check.outputs.publish == 'true'
+        run: '"$RUNNER_TEMP/mcp-publisher" login github-oidc'
+      - name: Publish server.json
+        if: steps.check.outputs.publish == 'true'
+        env:
+          SERVER_NAME: ${{ steps.check.outputs.name }}
+          SERVER_VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          "$RUNNER_TEMP/mcp-publisher" publish
+          echo "Published $SERVER_NAME $SERVER_VERSION to the MCP Registry." >> "$GITHUB_STEP_SUMMARY"

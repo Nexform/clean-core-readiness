@@ -5,6 +5,13 @@ All notable changes to this project are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Workflow `mcp-registry`: a tag `v<version>` publishes `mcp/server.json` to the MCP Registry
+  with GitHub OIDC, after `mcp/scripts/check-registry-release.mjs` has checked that
+  `server.json`, `package.json`, the tag and the version on npm agree. It also runs by hand.
+  The release steps in `mcp/README.md` follow it.
+
 ## [1.1.0] - 2026-12-14
 
 The report starts the ATC run itself, and an MCP server answers questions about the JSON
