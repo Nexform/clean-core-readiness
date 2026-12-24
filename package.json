@@ -25,6 +25,6 @@
     "@abaplint/transpiler-cli": "^2.14.33",
     "ajv": "^8.20.0",
     "open-abap-core": "github:open-abap/open-abap-core#0c495ec0d059be72adc76b97848c6cc5ad8a1fe8",
-    "rimraf": "^6.1.4"
+    "rimraf": "^6.1.5"
   }
 }
