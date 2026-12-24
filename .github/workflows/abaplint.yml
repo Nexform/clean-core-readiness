@@ -24,12 +24,16 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      # abaplint.json is the On-Prem configuration of greltel/abap-llm-rulebook, unchanged.
-      # It checks /src, the tool itself.
-      - name: Run abaplint (On-Prem rules, syntax of ABAP 7.58)
-        run: npx --yes @abaplint/cli@2.120.107 abaplint.json
-      # Two kinds of name clash that abaplint accepts and the ABAP compiler refuses: a type and a
-      # method of the same name in one class or interface, and a FOR variable declared again as
-      # a data object in the same method. Plain Node, no dependency.
-      - name: Check names that do not activate in a system
-        run: node scripts/check-names.mjs src
+          cache: npm
+      # Installs abaplint at the version of package-lock.json, the same one "npm run lint"
+      # uses locally. Dependabot raises it there.
+      - name: Install toolchain
+        run: npm ci
+      # "npm run lint" does two things:
+      # 1. abaplint with abaplint.json, the On-Prem configuration of greltel/abap-llm-rulebook,
+      #    unchanged. It checks /src, the tool itself.
+      # 2. scripts/check-names.mjs: two kinds of name clash that abaplint accepts and the ABAP
+      #    compiler refuses - a type and a method of the same name in one class or interface,
+      #    and a FOR variable declared again as a data object in the same method.
+      - name: Run abaplint (On-Prem rules, syntax of ABAP 7.58) and check names
+        run: npm run lint
