@@ -1,3 +1,5 @@
+# If the abaplint group fails in "transpile": raise the open-abap-core commit in the same PR.
+# Dependabot does not update a dependency that is pinned to a commit.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -20,6 +22,13 @@ updates:
       timezone: Europe/Athens
     cooldown:
       default-days: 5
+    groups:
+      mcp:
+        patterns:
+          - "@modelcontextprotocol/*"
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
